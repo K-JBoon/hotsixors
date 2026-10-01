@@ -208,6 +208,26 @@ margin: auto;
   display: none;
 }
 
+#nexus-board {
+  flex: none;
+  padding: 0 0.7rem;
+  border: 1px solid #c8961e;
+  background: rgba(12, 16, 26, 0.85);
+  color: #f1cf5a;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+#nexus-board:hover {
+  background: rgba(40, 34, 14, 0.9);
+}
+
+#nexus-board[hidden] {
+  display: none;
+}
+
 @media (max-width: 600px) {
   .nexus-overlay {
     padding: var(--space-xs) var(--space-sm);

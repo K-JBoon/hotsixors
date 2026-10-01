@@ -366,6 +366,9 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
   let loadToken = 0;
   // The backdrop is far wider than the map, so framing measures the ground.
   let groundBox = null;
+  let groundNode = null;
+  let heightField = null;
+  let groundSettled = false;
 
   function loadGltf(url) {
     return new Promise((resolve) => loader.load(url, resolve, undefined, () => resolve(null)));
@@ -960,6 +963,9 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     emitters.length = 0;
     emitterSource = null;
     groundBox = null;
+    groundNode = null;
+    heightField = null;
+    groundSettled = false;
     const geometries = new Set();
     const materials = new Set();
     world.traverse((node) => {
@@ -1017,6 +1023,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
         world.add(ground.scene);
         freeze(ground.scene);
         groundBox = new THREE.Box3().setFromObject(ground.scene);
+        groundNode = ground.scene;
         // Only the maps that hang in daylight name one; elsewhere the scene's
         // own background is what belongs under the cut.
         if (terrain.backdrop) world.add(freeze(backdropMesh(groundBox, terrain.backdrop)));
@@ -1077,6 +1084,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
       mixers.push({ node, parts, mixer, reach, idle: 0, awake: true });
     }
 
+    groundSettled = true;
     emitterSource = { instances: placed.instances, models, wanted };
     if (particlesWanted) addEmitters();
     markShadows();
@@ -1575,6 +1583,175 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
 
   let onWispPick = null;
 
+  // The tactics board's minis, ink and pings. Off `world`, so a map reload
+  // keeps them; its nodes move, so their matrices update every frame.
+  const boardGroup = new THREE.Group();
+  scene.add(boardGroup);
+  const frameHooks = new Set();
+
+  let heroesPromise = null;
+  const heroSources = new Map();
+  function heroIndex() {
+    heroesPromise ||= fetchJson(asset('/lost-in-the-nexus/models/heroes.json')).then((v) => v?.units || {});
+    return heroesPromise;
+  }
+
+  // A posed, lit copy of a hero's model with its stand clip playing. The caller
+  // owns the node and advances the mixer.
+  async function loadHero(unit, { skin = 'base', team } = {}) {
+    const [units, models] = await Promise.all([heroIndex(), modelsIndex()]);
+    const slug = units[unit]?.skins?.[skin]?.m;
+    const entry = slug && models?.models?.[slug];
+    if (!entry?.gltf) return null;
+    if (!heroSources.has(slug)) {
+      heroSources.set(slug, loadGltf(asset(entry.gltf)).then((gltf) => {
+        if (gltf) applyGlow(gltf.scene);
+        return gltf;
+      }));
+    }
+    const gltf = await heroSources.get(slug);
+    if (!gltf) return null;
+    const node = cloneSkinned(gltf.scene);
+    if (entry.team && team !== undefined) applyTeam(node, team);
+    node.traverse((child) => {
+      child.layers.set(MOVING);
+      if (!child.isMesh) return;
+      child.castShadow = !(child.material?.transparent);
+      child.receiveShadow = true;
+      // The bind pose's bounds say nothing about where the clip puts the mesh.
+      child.frustumCulled = false;
+    });
+    const clip = gltf.animations[0];
+    let mixer = null;
+    if (clip) {
+      mixer = new THREE.AnimationMixer(node);
+      const action = mixer.clipAction(clip);
+      action.play();
+      action.time = Math.random() * clip.duration;
+    }
+    return { node, mixer, radius: units[unit].radius, hero: units[unit].hero };
+  }
+
+  // Ground height in game units, rendered once per map from above: the top
+  // surface of the terrain mesh, cliffs and patches included, doodads not.
+  const HEIGHT_STEP = 0.5;
+  function bakeHeights() {
+    if (!groundSettled || !groundNode || !groundBox) return null;
+    const { min, max } = groundBox;
+    const w = Math.min(2048, Math.ceil((max.x - min.x) / HEIGHT_STEP));
+    const h = Math.min(2048, Math.ceil((max.z - min.z) / HEIGHT_STEP));
+    const target = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType });
+    const cam = new THREE.OrthographicCamera(min.x, max.x, -min.z, -max.z, 1, max.y - min.y + 20);
+    cam.position.set(0, max.y + 10, 0);
+    cam.up.set(0, 0, -1);
+    cam.lookAt(0, min.y, 0);
+    cam.updateMatrixWorld();
+    const material = new THREE.ShaderMaterial({
+      vertexShader: `varying float vHeight;
+        void main() {
+          vec4 at = modelMatrix * vec4( position, 1.0 );
+          vHeight = at.y;
+          gl_Position = projectionMatrix * viewMatrix * at;
+        }`,
+      fragmentShader: `varying float vHeight;
+        void main() { gl_FragColor = vec4( vHeight, 0.0, 0.0, 1.0 ); }`,
+      side: THREE.DoubleSide,
+    });
+    const holder = new THREE.Scene();
+    holder.overrideMaterial = material;
+    const parent = groundNode.parent;
+    holder.add(groundNode);
+    const clear = renderer.getClearColor(new THREE.Color());
+    const clearAlpha = renderer.getClearAlpha();
+    const previous = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(holder, cam);
+    const data = new Float32Array(w * h * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, w, h, data);
+    renderer.setRenderTarget(previous);
+    renderer.setClearColor(clear, clearAlpha);
+    parent?.add(groundNode);
+    target.dispose();
+    material.dispose();
+    return { data, w, h, minX: min.x, maxZ: max.z, sx: (max.x - min.x) / w, sz: (max.z - min.z) / h };
+  }
+
+  // Row 0 of the readback is the south edge, the camera's bottom.
+  function groundAt(x, y) {
+    heightField ||= bakeHeights();
+    const f = heightField;
+    if (!f) return null;
+    const u = (x - f.minX) / f.sx - 0.5;
+    const v = (f.maxZ + y) / f.sz - 0.5;
+    const c = Math.max(0, Math.min(f.w - 2, Math.floor(u)));
+    const r = Math.max(0, Math.min(f.h - 2, Math.floor(v)));
+    const fu = Math.max(0, Math.min(1, u - c));
+    const fv = Math.max(0, Math.min(1, v - r));
+    let sum = 0;
+    let weight = 0;
+    for (const [dc, dr, k] of [[0, 0, (1 - fu) * (1 - fv)], [1, 0, fu * (1 - fv)], [0, 1, (1 - fu) * fv], [1, 1, fu * fv]]) {
+      const i = ((r + dr) * f.w + c + dc) * 4;
+      if (!f.data[i + 3] || !k) continue;
+      sum += f.data[i] * k;
+      weight += k;
+    }
+    return weight ? sum / weight : null;
+  }
+
+  // Where the pointer meets the ground: marched along the ray against the
+  // height field, then bisected.
+  const groundRay = new THREE.Raycaster();
+  function pickGround(clientX, clientY) {
+    if (!groundBox) return null;
+    const rect = renderer.domElement.getBoundingClientRect();
+    groundRay.setFromCamera(
+      new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1),
+      camera
+    );
+    const { origin, direction } = groundRay.ray;
+    if (direction.y >= -1e-4) return null;
+    const above = (t) => {
+      const h = groundAt(origin.x + direction.x * t, -(origin.z + direction.z * t));
+      return h === null ? null : origin.y + direction.y * t - h;
+    };
+    let t = Math.max(0, (groundBox.max.y + 1 - origin.y) / direction.y);
+    const end = (groundBox.min.y - 1 - origin.y) / direction.y;
+    const step = HEIGHT_STEP * 0.5;
+    let last = t;
+    for (; t <= end; t += step) {
+      const gap = above(t);
+      if (gap === null || gap > 0) {
+        last = t;
+        continue;
+      }
+      let lo = last;
+      let hi = t;
+      for (let i = 0; i < 8; i++) {
+        const mid = (lo + hi) / 2;
+        const g = above(mid);
+        if (g === null || g > 0) lo = mid;
+        else hi = mid;
+      }
+      const x = origin.x + direction.x * hi;
+      const y = -(origin.z + direction.z * hi);
+      return { x, y, z: groundAt(x, y) ?? origin.y + direction.y * hi };
+    }
+    return null;
+  }
+
+  // Game coordinates to CSS pixels in the view; `ahead` is false behind the lens.
+  const projected = new THREE.Vector3();
+  function toScreen(x, y, z) {
+    projected.set(x, z, -y).project(camera);
+    return {
+      x: (projected.x + 1) / 2 * view.clientWidth,
+      y: (1 - projected.y) / 2 * view.clientHeight,
+      ahead: projected.z < 1,
+    };
+  }
+
   function setWisps(entries, onPick) {
     onWispPick = onPick;
     const seen = new Set();
@@ -1839,7 +2016,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
   // and a dormant layer keeps them out of both shadow passes.
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
-  const loose = [ambient, sun, sunMoving, sun.target, fill, back, wispGroup];
+  const loose = [ambient, sun, sunMoving, sun.target, fill, back, wispGroup, boardGroup];
 
   function animate(dt, view = camera) {
     for (const node of loose) node.updateMatrixWorld();
@@ -1866,6 +2043,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     frameStats?.begin();
     const dt = Math.min(timer.update(timestamp).getDelta(), 0.1);
     fly(dt);
+    for (const hook of frameHooks) hook(dt);
     for (const { map, scroll } of scrollers) {
       map.offset.set((map.offset.x + scroll[0] * dt) % 1, (map.offset.y + scroll[1] * dt) % 1);
     }
@@ -1924,6 +2102,19 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     setStats,
     statsText,
     // Lets a headless check confirm the keys move the camera.
+    board: boardGroup,
+    onFrame: (hook) => {
+      frameHooks.add(hook);
+      return () => frameHooks.delete(hook);
+    },
+    heroIndex,
+    loadHero,
+    groundAt,
+    pickGround,
+    toScreen,
+    getCamera: () => camera,
+    controls,
+    movingLayer: MOVING,
     probe: () => controls.target.toArray().map((v) => Math.round(v)),
   };
 }

@@ -1,0 +1,375 @@
+.nexus-page.is-board .nexus-hint {
+  display: none;
+}
+
+.nb {
+  --nb-panel: rgba(12, 16, 26, 0.9);
+  --nb-line: rgba(140, 160, 220, 0.3);
+  --nb-muted: #8f99b3;
+  --nb-on: rgba(70, 105, 185, 0.75);
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  font-size: 0.88rem;
+}
+
+.nb button {
+  font: inherit;
+  color: inherit;
+}
+
+.nb-roster,
+.nb-picker,
+.nb-toolbar {
+  border: 1px solid var(--nb-line);
+  border-radius: 8px;
+  background: var(--nb-panel);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  pointer-events: auto;
+}
+
+.nb-roster {
+  position: absolute;
+  top: 3.6rem;
+  right: 1rem;
+  display: grid;
+  gap: 0.5rem;
+  width: 15rem;
+  padding: 0.7rem;
+}
+
+.nb-roster__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nb-roster.is-collapsed .nb-people,
+.nb-roster.is-collapsed .nb-roster__actions {
+  display: none;
+}
+
+.nb-code {
+  letter-spacing: 0.25em;
+  color: #cfe0ff;
+}
+
+.nb-people {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nb-person {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 1.8rem;
+}
+
+.nb-person.is-self .nb-person__name {
+  font-weight: 700;
+}
+
+.nb-person__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nb-dot {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+}
+
+.nb-edit {
+  flex: none;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--nb-line);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.nb-edit.is-on {
+  border-color: #4cd97a;
+  background: rgba(76, 217, 122, 0.18);
+}
+
+.nb-roster__actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.nb-bottom {
+  position: absolute;
+  inset: auto 0 1rem 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+}
+
+.nb-hint {
+  color: #dce3f5;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.nb-hint:empty {
+  display: none;
+}
+
+.nb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  max-width: min(60rem, 100%);
+  padding: 0.4rem;
+}
+
+.nb-toolbar[hidden] {
+  display: none;
+}
+
+.nb-tool {
+  min-width: 2.2rem;
+  height: 2rem;
+  padding: 0 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: rgba(30, 38, 58, 0.8);
+  cursor: pointer;
+}
+
+.nb-tool:hover {
+  background: rgba(50, 65, 100, 0.9);
+}
+
+.nb-tool.is-on {
+  border-color: rgba(140, 180, 255, 0.8);
+  background: var(--nb-on);
+}
+
+.nb-sep {
+  width: 1px;
+  height: 1.4rem;
+  margin: 0 0.2rem;
+  background: var(--nb-line);
+}
+
+.nb-swatches {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.nb-swatch {
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 2px solid rgba(0, 0, 0, 0.5);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.nb-swatch.is-on {
+  border-color: #fff;
+}
+
+.nb-picker {
+  position: absolute;
+  top: 3.6rem;
+  bottom: 6.5rem;
+  left: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 17rem;
+  padding: 0.7rem;
+}
+
+.nb-picker[hidden] {
+  display: none;
+}
+
+.nb-picker__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nb-search {
+  text-align: left;
+}
+
+.nb-team {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+}
+
+.nb-team__btn {
+  height: 1.9rem;
+  border: 1px solid var(--nb-line);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.nb-team__btn--blue.is-on {
+  border-color: #3f7bff;
+  background: rgba(63, 123, 255, 0.35);
+}
+
+.nb-team__btn--red.is-on {
+  border-color: #e0383e;
+  background: rgba(224, 56, 62, 0.35);
+}
+
+.nb-variants {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.nb-variants:empty {
+  display: none;
+}
+
+.nb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr));
+  gap: 0.35rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.nb-hero {
+  display: grid;
+  gap: 0.15rem;
+  justify-items: center;
+  padding: 0.2rem;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.nb-hero:hover {
+  background: rgba(50, 65, 100, 0.6);
+}
+
+.nb-hero.is-on {
+  border-color: rgba(140, 180, 255, 0.8);
+}
+
+.nb-hero img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.nb-hero span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nb-arrows {
+  position: absolute;
+  inset: 0;
+}
+
+.nb-arrow {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: none;
+  background: none;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.nb-arrow__head {
+  width: 0;
+  height: 0;
+  border-top: 0.6rem solid transparent;
+  border-bottom: 0.6rem solid transparent;
+  border-left: 1.1rem solid var(--nb-color);
+  filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.9));
+  animation: nb-pulse 0.8s ease-in-out infinite alternate;
+}
+
+.nb-arrow__name {
+  position: absolute;
+  top: 100%;
+  white-space: nowrap;
+  color: var(--nb-color);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+
+@keyframes nb-pulse {
+  to {
+    opacity: 0.55;
+  }
+}
+
+.nb-toast {
+  position: absolute;
+  top: 3.6rem;
+  left: 50%;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--nb-line);
+  border-radius: 6px;
+  background: var(--nb-panel);
+  transform: translateX(-50%);
+}
+
+@media (max-width: 700px) {
+  .nb-roster {
+    top: 6.6rem;
+    right: 0.75rem;
+    width: 13rem;
+  }
+
+  .nb-toast {
+    top: 9.6rem;
+  }
+
+  .nb-picker {
+    top: 6.6rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+    bottom: 8rem;
+  }
+
+  .nb-bottom {
+    bottom: 0.6rem;
+    padding: 0 0.75rem;
+  }
+}

@@ -34,6 +34,8 @@ const [maps, terrainIndex] = await Promise.all([
 
 let nexus = null;
 let scenePromise = null;
+let board = null;
+let loadedSlug = null;
 
 // ~900 KB of three.js and its examples, so it waits for a real request.
 function sceneReady() {
@@ -73,6 +75,8 @@ async function loadMap(slug) {
     flat: params.get('cam') === 'flat',
   });
   status.hidden = true;
+  loadedSlug = slug;
+  board?.mapLoaded(slug);
 }
 
 function remember(key, value) {
@@ -308,6 +312,7 @@ async function startGame(lobbyCode) {
   if (gameStarted) return;
   gameStarted = true;
   gameButton.hidden = true;
+  boardButton.hidden = true;
   gate.hidden = true;
   const scene = await sceneReady();
   status.hidden = true;
@@ -320,10 +325,44 @@ gameButton.onclick = () => {
   startGame(null);
 };
 
+const boardButton = document.getElementById('nexus-board');
+async function startBoard(lobbyCode) {
+  if (gameStarted) return;
+  gameStarted = true;
+  gameButton.hidden = true;
+  boardButton.hidden = true;
+  const scene = await sceneReady();
+  if (!loadedSlug) setStatus('');
+  const { createNexusBoard } = await import('/lost-in-the-nexus/nexus-board.js');
+  board = createNexusBoard({
+    nexus: scene,
+    page: document.querySelector('.nexus-page'),
+    view,
+    lobbyCode,
+    currentMap: () => loadedSlug,
+    // A joiner asked for this map by joining, so the size warning is skipped.
+    openMap: (slug) => {
+      if (!maps[slug]) return;
+      picker.value = slug;
+      gate.hidden = true;
+      start(slug);
+    },
+    lockPicker: (on) => {
+      picker.disabled = on;
+    },
+  });
+}
+boardButton.onclick = () => {
+  boardButton.blur();
+  startBoard(null);
+};
+
 if (!slugs.length) {
   setStatus('No battlegrounds available.');
 } else if (params.get('game')) {
   await startGame(params.get('game'));
+} else if (params.get('board')) {
+  await startBoard(params.get('board'));
 } else if (picker.value) {
   requestMap(picker.value);
 } else {
