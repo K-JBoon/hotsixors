@@ -44,6 +44,8 @@ export const TASKS: Task[] = [
   { name: "gen-gamedata-entries", stage: "parsed", needs: ["gen-gamedata", "gen-heroes"] },
   { name: "gen-cross-references", stage: "parsed", needs: ["gen-heroes", "gen-mechanics"] },
   { name: "gen-draft-data", stage: "parsed", needs: ["gen-heroes", "gen-battlegrounds"] },
+  { name: "gen-board-abilities", stage: "parsed", needs: ["gen-heroes", "gen-draft-data"] },
+  { name: "gen-board-vfx", stage: "parsed", needs: ["gen-board-abilities"] },
   { name: "gen-lastmod", stage: "parsed", needs: ["gen-gamedata", "gen-heroes", "gen-battlegrounds"] },
   { name: "gen-search", stage: "parsed", needs: ["gen-gamedata", "gen-mechanics", "gen-minions", "gen-structures", "gen-heroes", "gen-cross-references", "gen-battlegrounds"] },
 ];

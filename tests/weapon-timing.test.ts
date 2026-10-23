@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCatalogIndex, readBuffModification, readWeaponDamageMultiplier } from "../scripts/lib/weapon-timing.ts";
+import { buildCatalogIndex, readAbilityMissile, readBuffModification, readWeaponDamageMultiplier } from "../scripts/lib/weapon-timing.ts";
 
 const catalog = (body: string) => buildCatalogIndex([{ content: `<Catalog>${body}</Catalog>` }]);
 
@@ -44,4 +44,18 @@ test("buff modification reads max life and weapon toggles", () => {
     weaponDisable: ["RangedWeapon", "MeleeWeapon"],
   });
   assert.equal(readBuffModification(index, "Missing"), null);
+});
+
+test("ability missile speed reads skill-shot movers and flags the default mover", () => {
+  const index = catalog(`
+    <CMoverMissile id="MissileDefault"><MotionPhases><Speed value="10" /></MotionPhases></CMoverMissile>
+    <CMoverSkillShot id="StarMover"><Speed value="15" /><MaxSpeed value="15" /></CMoverSkillShot>
+    <CAbilEffectTarget id="Star"><Effect value="StarSet" /></CAbilEffectTarget>
+    <CEffectSet id="StarSet"><EffectArray value="StarLaunch" /></CEffectSet>
+    <CEffectLaunchMissile id="StarLaunch"><Movers Link="StarMover" /></CEffectLaunchMissile>
+    <CAbilEffectTarget id="Bolt"><Effect value="BoltLaunch" /></CAbilEffectTarget>
+    <CEffectLaunchMissile id="BoltLaunch" />
+  `);
+  assert.deepEqual(readAbilityMissile(index, "Star"), { speed: 15 });
+  assert.deepEqual(readAbilityMissile(index, "Bolt"), { speed: 10, speedGuess: true });
 });

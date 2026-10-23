@@ -11,6 +11,9 @@ import {
 
 const place = { t: "place", id: "m1", unit: "HeroRaynor", team: 0, x: 10, y: 20, r: 0 };
 const stroke = { t: "stroke", id: "s1", kind: "pen", color: "#e6474c", width: 0.6, points: [[0, 0], [5, 5]] };
+const target = { t: "place", id: "m2", unit: "HeroStitches", team: 1, x: 14, y: 20, r: 0 };
+const flamestrike = { t: "cast", id: "c1", mini: "m1", abil: "KaelthasFlamestrike", x: 12, y: 22 };
+const bomb = { t: "cast", id: "c2", mini: "m1", abil: "KaelthasLivingBomb", target: "m2" };
 
 function replay(ops) {
   return ops.reduce((state, op) => applyOp(state, op).state, emptyBoard());
@@ -32,6 +35,37 @@ test("every op is undone by its inverse", () => {
   }
 });
 
+test("cast ops are undone by their inverse", () => {
+  const start = replay([place, target, flamestrike, bomb]);
+  for (const op of [
+    { ...flamestrike, x: 15, y: 25 },
+    { t: "uncast", id: "c1" },
+    { t: "cast", id: "c3", mini: "m2", abil: "StitchesHook", x: 0, y: 0 },
+    { t: "remove", id: "m2" },
+    { t: "remove", id: "m1" },
+    { t: "clear" },
+  ]) {
+    const { state, inverse } = applyOp(start, op);
+    assert.notDeepEqual(state, start, op.t);
+    assert.deepEqual(applyOp(state, inverse).state, start, op.t);
+  }
+});
+
+test("removing a mini removes its casts and the casts aimed at it", () => {
+  const start = replay([place, target, flamestrike, bomb]);
+  assert.deepEqual(Object.keys(applyOp(start, { t: "remove", id: "m2" }).state.casts), ["c1"]);
+  assert.deepEqual(applyOp(start, { t: "remove", id: "m1" }).state.casts, {});
+});
+
+test("casts need their minis", () => {
+  const board = replay([place]);
+  for (const op of [{ ...flamestrike, mini: "x" }, { ...bomb, target: "x" }, { t: "uncast", id: "x" }]) {
+    const { state, inverse } = applyOp(board, op);
+    assert.equal(state, board);
+    assert.equal(inverse, null);
+  }
+});
+
 test("ops on missing minis and strokes change nothing", () => {
   const board = emptyBoard();
   for (const op of [{ t: "move", id: "x", x: 1, y: 1 }, { t: "remove", id: "x" }, { t: "erase", id: "x" }]) {
@@ -42,9 +76,10 @@ test("ops on missing minis and strokes change nothing", () => {
 });
 
 test("changing the map empties the board and cannot be undone", () => {
-  const { state, inverse } = applyOp(replay([place, stroke]), { t: "map", slug: "cursed-hollow" });
+  const { state, inverse } = applyOp(replay([place, stroke, flamestrike]), { t: "map", slug: "cursed-hollow" });
   assert.deepEqual(state.minis, {});
   assert.deepEqual(state.strokes, {});
+  assert.deepEqual(state.casts, {});
   assert.equal(state.map, "cursed-hollow");
   assert.equal(inverse, null);
 });
@@ -84,6 +119,11 @@ test("malformed ops are rejected", () => {
   assert.equal(validOp({ ...place, team: 2 }), false);
   assert.equal(validOp({ ...stroke, points: [[0, 0]] }), false);
   assert.equal(validOp({ ...stroke, color: "red" }), false);
+  assert.equal(validOp(flamestrike), true);
+  assert.equal(validOp(bomb), true);
+  assert.equal(validOp({ ...bomb, x: 1, y: 1 }), false);
+  assert.equal(validOp({ ...flamestrike, y: undefined }), false);
+  assert.equal(validOp({ t: "restore", minis: {}, strokes: {}, casts: [] }), false);
   assert.equal(validOp({ t: "explode" }), false);
   assert.equal(validOp(null), false);
 });

@@ -6,7 +6,7 @@ import { MeshoptDecoder } from '/nexus-vendor/meshopt_decoder.module.js';
 import { EffectComposer } from '/nexus-vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '/nexus-vendor/postprocessing/RenderPass.js';
 import { OutputPass } from '/nexus-vendor/postprocessing/OutputPass.js';
-import { emitterMesh } from '/lost-in-the-nexus/nexus-particles.js';
+import { burstPeak, emitterMesh } from '/lost-in-the-nexus/nexus-particles.js';
 import { BloomPass } from '/lost-in-the-nexus/nexus-bloom.js';
 import { applySplat, roughnessOf } from '/lost-in-the-nexus/nexus-terrain.js';
 import { STAGES, LAST_SHADING_STAGE, stageFeatures, stageMaterial } from '/lost-in-the-nexus/nexus-stages.js';
@@ -986,10 +986,29 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     sharedArt.clear();
   }
 
+  // A flat gridded floor for testing board effects.
+  const SANDBOX_GRID = 'sandbox-grid';
+
   async function loadMap(slug, onStatus = () => {}, { skip } = {}) {
     const token = ++loadToken;
     clearWorld();
     onStatus('Loading terrain…');
+
+    if (slug === SANDBOX_GRID) {
+      setLighting(undefined);
+      const ground = new THREE.Group();
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ color: 0x4a5a3a }));
+      plane.rotation.x = -Math.PI / 2;
+      plane.receiveShadow = true;
+      ground.add(plane, new THREE.GridHelper(240, 48, 0xffffff, 0x8a9a7a));
+      world.add(ground);
+      freeze(ground);
+      groundBox = new THREE.Box3(new THREE.Vector3(-120, -1, -120), new THREE.Vector3(120, 0, 120));
+      groundNode = ground;
+      groundSettled = true;
+      markShadows();
+      return true;
+    }
 
     const [placed, models] = await Promise.all([
       fetchJson(asset(`/lost-in-the-nexus/maps3d/${slug}.json`)),
@@ -1621,15 +1640,79 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
       // The bind pose's bounds say nothing about where the clip puts the mesh.
       child.frustumCulled = false;
     });
-    const clip = gltf.animations[0];
+    const own = units[unit].skins[skin];
+    const clips = new Map(gltf.animations.map((c) => [c.name, c]));
+    const clip = clips.get(own.clip) ?? gltf.animations[0];
     let mixer = null;
+    let stand = null;
     if (clip) {
       mixer = new THREE.AnimationMixer(node);
-      const action = mixer.clipAction(clip);
-      action.play();
-      action.time = Math.random() * clip.duration;
+      stand = mixer.clipAction(clip);
+      stand.play();
+      stand.time = Math.random() * clip.duration;
     }
-    return { node, mixer, radius: units[unit].radius, hero: units[unit].hero };
+    return {
+      node, mixer, stand, clips, casts: own.casts || {}, attach: own.attach || {},
+      radius: units[unit].radius, hero: units[unit].hero,
+    };
+  }
+
+  let abilitiesPromise = null;
+  const abilitiesFile = () => {
+    abilitiesPromise ||= fetchJson(asset('/lost-in-the-nexus/models/abilities.json')).then((v) => v || {});
+    return abilitiesPromise;
+  };
+  const abilityVfxIndex = () => abilitiesFile().then((v) => v.abilities || {});
+  const abilityGuideIndex = () => abilitiesFile().then((v) => v.guides || {});
+
+  // A copy of an ability effect model, its clips by name, a builder for its
+  // particle systems at one placement and its ribbons. A looping copy keeps
+  // only the systems that run steadily. The caller owns all of it.
+  async function loadVfx(slug, { loop = false } = {}) {
+    const entry = (await modelsIndex())?.models?.[slug];
+    if (!entry) return null;
+    let node = null;
+    let mixer = null;
+    let clips = new Map();
+    if (entry.gltf) {
+      if (!heroSources.has(slug)) {
+        heroSources.set(slug, loadGltf(asset(entry.gltf)).then((gltf) => {
+          if (gltf) applyGlow(gltf.scene);
+          return gltf;
+        }));
+      }
+      const gltf = await heroSources.get(slug);
+      if (gltf) {
+        node = cloneSkinned(gltf.scene);
+        node.traverse((child) => {
+          child.layers.set(MOVING);
+          if (!child.isMesh) return;
+          child.castShadow = false;
+          child.frustumCulled = false;
+        });
+        clips = new Map(gltf.animations.map((c) => [c.name, c]));
+        if (clips.size) mixer = new THREE.AnimationMixer(node);
+      }
+    }
+    const specs = (entry.particles || []).filter((spec) => (loop ? !spec.births && spec.rate > 0 : true));
+    const particles = (placement, travel = null) => specs
+      .map((spec) => emitterMesh(spec, sharedTexture(asset('/lost-in-the-nexus/models/' + spec.uri)), [placement], {
+        oriented: true,
+        travel,
+        masks: [spec.mask, spec.mask2?.uri].map((uri) => (uri ? sharedTexture(asset('/lost-in-the-nexus/models/' + uri)) : null)),
+      }))
+      .filter(Boolean);
+    const ribbons = (entry.ribbons || []).map((spec) => ({
+      ...spec,
+      map: sharedTexture(asset('/lost-in-the-nexus/models/' + spec.uri)),
+      alphaMap: spec.mask ? sharedTexture(asset('/lost-in-the-nexus/models/' + spec.mask)) : null,
+    }));
+    const decals = (entry.decals || []).map((spec) => ({ ...spec, map: sharedTexture(asset('/lost-in-the-nexus/models/' + spec.uri)) }));
+    const peak = Math.max(0, ...specs.map(burstPeak));
+    return {
+      node, mixer, clips, particles: specs.length ? particles : null, peak, ribbons, decals,
+      radius: entry.radius ?? 1, height: entry.height ?? 0,
+    };
   }
 
   // Ground height in game units, rendered once per map from above: the top
@@ -2109,6 +2192,9 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     },
     heroIndex,
     loadHero,
+    abilityVfxIndex,
+    abilityGuideIndex,
+    loadVfx,
     groundAt,
     pickGround,
     toScreen,

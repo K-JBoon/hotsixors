@@ -8,7 +8,7 @@ import { loadGamedataXmlFiles, type GamedataFile } from "./gamedata-paths.ts";
 import { DATA_ROOT } from "./paths.ts";
 import type { HeroStatsMissilePhase, HeroStatsWeaponTiming } from "../types.ts";
 
-interface CatalogNode {
+export interface CatalogNode {
   tag: string;
   attrs: Record<string, string>;
   children: CatalogNode[];
@@ -19,9 +19,9 @@ export interface CatalogIndex {
   consts: Constants;
 }
 
-type Family = "CWeapon" | "CEffect" | "CMover" | "CUnit" | "CBehavior";
+export type Family = "CWeapon" | "CEffect" | "CMover" | "CUnit" | "CBehavior" | "CAbil" | "CActor" | "CModel" | "CAttachMethod";
 
-const FAMILY_RE = /^C(Weapon|Effect|Mover|Unit|Behavior)/;
+const FAMILY_RE = /^C(Weapon|Effect|Mover|Unit|Behavior|Abil|Actor|Model|AttachMethod)/;
 
 // Effect fields that run on launch, before any missile impact.
 const LAUNCH_VALUE_FIELDS = new Set(["EffectArray", "CaseDefault", "InitialEffect", "PeriodicEffectArray"]);
@@ -100,7 +100,7 @@ export function buildCatalogIndex(files: { content: string }[]): CatalogIndex {
 }
 
 // Declarations from most to least specific: own (latest first), parents, class defaults.
-function* chain(index: CatalogIndex, family: Family, id: string): Iterable<CatalogNode> {
+export function* chain(index: CatalogIndex, family: Family, id: string): Iterable<CatalogNode> {
   const seen = new Set<string>();
   let tag: string | undefined;
   for (let at: string | undefined = id; at && !seen.has(at); ) {
@@ -115,7 +115,7 @@ function* chain(index: CatalogIndex, family: Family, id: string): Iterable<Catal
   if (tag !== family) yield* index.entries.get(`${family}#default`) ?? [];
 }
 
-function fieldNode(index: CatalogIndex, family: Family, id: string, field: string): CatalogNode | null {
+export function fieldNode(index: CatalogIndex, family: Family, id: string, field: string): CatalogNode | null {
   for (const node of chain(index, family, id)) {
     const hit = findLast(node.children, (c) => c.tag === field);
     if (hit) return hit;
@@ -212,6 +212,16 @@ function phaseSpeed(index: CatalogIndex, phase: Record<string, string>): number 
   return Math.min(Math.max(speed, min ?? speed), max ?? speed);
 }
 
+// CMoverSkillShot keeps its speed fields at the top level, without MotionPhases.
+function skillShotSpeed(index: CatalogIndex, moverId: string): number | null {
+  const phase: Record<string, string> = {};
+  for (const field of ["Speed", "MinSpeed", "MaxSpeed", "Acceleration"]) {
+    const value = fieldNode(index, "CMover", moverId, field)?.attrs.value;
+    if (value !== undefined) phase[field] = value;
+  }
+  return phaseSpeed(index, phase);
+}
+
 // Outro is BlendAt[,StopAt]; negative values count back from the target, positive from launch.
 function outroDistance(index: CatalogIndex, phase: Record<string, string>): number[] | null {
   const values = (phase.Outro ?? "").split(",").map((v) => resolveNumber(v, index.consts));
@@ -253,6 +263,17 @@ export function readWeaponTiming(index: CatalogIndex, weaponId: string): HeroSta
     backswing: num("Backswing"),
     missilePhases: launchId ? missilePhases(index, launchId) : null,
   };
+}
+
+// First missile the ability's effect tree launches; speedGuess marks the engine default mover.
+export function readAbilityMissile(index: CatalogIndex, abilId: string): { speed: number; speedGuess?: true } | null {
+  const effectId = fieldNode(index, "CAbil", abilId, "Effect")?.attrs.value;
+  const launchId = effectId ? findLaunchMissile(index, effectId) : null;
+  if (!launchId) return null;
+  const moverId = launchMover(index, launchId);
+  const speed = missilePhases(index, launchId)[0]?.speed ?? skillShotSpeed(index, moverId);
+  if (speed === null) return null;
+  return moverId === DEFAULT_MOVER ? { speed, speedGuess: true } : { speed };
 }
 
 // Modifiers without a validator always apply, e.g. Greymane's Worgen weapon deals 40% more.

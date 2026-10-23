@@ -32,6 +32,8 @@ const [maps, terrainIndex] = await Promise.all([
   fetchJson(`${ASSETS}/lost-in-the-nexus/terrain/index.json`).then((v) => v || {}),
 ]);
 
+maps['sandbox-grid'] ||= { name: 'Blank grid', bytes: 1 };
+
 let nexus = null;
 let scenePromise = null;
 let board = null;

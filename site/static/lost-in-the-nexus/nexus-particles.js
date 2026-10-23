@@ -11,6 +11,10 @@ const VERTEX = /* glsl */ `
   uniform vec3 uMid;          // where the middle key sits: colour, alpha, size
   uniform vec3 uHold;         // how long it holds there
   uniform vec2 uGrid;         // flipbook rows, columns
+  uniform float uOnce;        // 1: aPhase is a birth time in seconds and nothing respawns
+  uniform float uType;        // m3 particle type: 5 and 6 lie flat on the ground
+  uniform vec4 uTravel;       // a missile's unit direction and speed; zero speed stays put
+  uniform float uTravelDist;  // how far it flies
 
   attribute vec3 aOrigin;     // where this particle is born, in world units
   attribute vec3 aDir;        // its launch direction
@@ -23,6 +27,7 @@ const VERTEX = /* glsl */ `
   attribute float aCell;      // flipbook cell
 
   varying vec2 vUv;
+  varying vec2 vQuad;
   varying vec4 vColour;
 
   // A three-key ramp: rise to the middle, hold, then fall to the end.
@@ -42,7 +47,11 @@ const VERTEX = /* glsl */ `
   }
 
   void main() {
-    float age = mod( uTime + aPhase * aLife, aLife );
+    float age = uOnce > 0.5 ? uTime - aPhase : mod( uTime + aPhase * aLife, aLife );
+    if ( age < 0.0 || age > aLife ) {
+      gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+      return;
+    }
     float t = age / aLife;
 
     // Constant launch velocity with a linear drag, and gravity on world up.
@@ -51,6 +60,9 @@ const VERTEX = /* glsl */ `
       : age;
     vec3 centre = aOrigin + aDir * ( aSpeed * travel );
     centre.y += 0.5 * uGravity * age * age;
+    // Each particle is born where the missile was at that moment.
+    float born = uTime - age;
+    centre += uTravel.xyz * min( max( born, 0.0 ) * uTravel.w, uTravelDist );
 
     float size = ramp1( keyed( t, uMid.z, uHold.z ), aScale.x, aScale.y, aScale.z );
     float turn = aSpin.x + aSpin.y * age;
@@ -70,15 +82,20 @@ const VERTEX = /* glsl */ `
 
     // Billboard: the quad's corners are laid out in view space, so a particle
     // always faces the camera whatever the model under it is doing.
-    vec4 view = modelViewMatrix * vec4( centre, 1.0 );
     float c = cos( turn );
     float s = sin( turn );
     vec2 corner = vec2(
       position.x * c - position.y * s,
       position.x * s + position.y * c
     ) * size;
-    view.xy += corner;
-    gl_Position = projectionMatrix * view;
+    if ( uType > 4.5 && uType < 6.5 ) {
+      gl_Position = projectionMatrix * modelViewMatrix * vec4( centre + vec3( corner.x, 0.0, -corner.y ), 1.0 );
+    } else {
+      vec4 view = modelViewMatrix * vec4( centre, 1.0 );
+      view.xy += corner;
+      gl_Position = projectionMatrix * view;
+    }
+    vQuad = uv;
 
     // The flipbook is a grid of cells over the one texture.
     float cell = floor( aCell );
@@ -90,13 +107,22 @@ const VERTEX = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   uniform sampler2D uMap;
   uniform float uAdditive;
+  uniform sampler2D uMask;    // shapes the quad; a second one multiplies it
+  uniform sampler2D uMask2;
+  uniform vec2 uHasMask;
+  uniform vec2 uMaskCells;    // 1: the mask follows the flipbook cell, else it spans the quad
+  uniform float uGain;
   varying vec2 vUv;
+  varying vec2 vQuad;
   varying vec4 vColour;
 
   void main() {
     vec4 art = texture2D( uMap, vUv );
-    vec3 rgb = art.rgb * vColour.rgb;
-    float alpha = art.a * vColour.a;
+    vec3 rgb = art.rgb * vColour.rgb * uGain;
+    float cover = uHasMask.x + uHasMask.y > 0.5 ? 1.0 : art.a;
+    if ( uHasMask.x > 0.5 ) cover *= texture2D( uMask, uMaskCells.x > 0.5 ? vUv : vQuad ).r;
+    if ( uHasMask.y > 0.5 ) cover *= texture2D( uMask2, uMaskCells.y > 0.5 ? vUv : vQuad ).r;
+    float alpha = cover * vColour.a;
     if ( alpha < 0.004 ) discard;
     // Additive art carries its brightness in the colour, not in coverage.
     gl_FragColor = vec4( uAdditive > 0.5 ? rgb * alpha : rgb, alpha );
@@ -142,15 +168,30 @@ function toWorld([x, y, z]) {
 // A system runs for the length of its longest life, and holds `rate` a second
 // alive at any moment. The model's own cap is the ceiling.
 function population(spec) {
+  if (spec.births) return spec.births.length;
   const life = Math.max(spec.life[0], spec.life[1]);
   return Math.max(1, Math.min(spec.max, Math.ceil(spec.rate * life)));
+}
+
+function trackAt(track, t) {
+  const next = track.findIndex((p) => p[0] >= t);
+  if (next < 0) return track[track.length - 1].slice(1);
+  const i = Math.max(0, next - 1);
+  const [a, b] = [track[i], track[Math.min(i + 1, track.length - 1)]];
+  const k = b[0] > a[0] ? Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))) : 0;
+  return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * k);
+}
+
+// Seconds into a one-shot system at which the most of it shows.
+export function burstPeak(spec) {
+  return spec.births ? spec.births[spec.births.length - 1] + 0.4 * Math.min(spec.life[0], spec.life[1]) : 0;
 }
 
 /**
  * One instanced mesh drawing `spec` at every one of `placements`.
  * A placement is { x, y, z, r } in game coordinates, as the map files store it.
  */
-export function emitterMesh(spec, texture, placements) {
+export function emitterMesh(spec, texture, placements, { oriented = false, masks = [null, null], travel = null } = {}) {
   const per = population(spec);
   const count = per * placements.length;
   if (!count) return null;
@@ -183,14 +224,21 @@ export function emitterMesh(spec, texture, placements) {
   for (let p = 0; p < placements.length; p++) {
     const place = placements[p];
     const turn = place.r || 0;
-    // The emitter hangs off a bone of the model, which turns with the placement.
-    const bx = at[0] * Math.cos(turn) + at[2] * Math.sin(turn);
-    const bz = -at[0] * Math.sin(turn) + at[2] * Math.cos(turn);
     for (let i = 0; i < per; i++) {
       const n = p * per + i;
-      const [ox, oy, oz] = toWorld(shape(spec, roll));
+      // A one-shot emitter riding a moving bone lets each particle go where the bone is at its birth.
+      const from = spec.track && spec.births ? toWorld(trackAt(spec.track, spec.births[i])) : at;
+      const bx = from[0] * Math.cos(turn) + from[2] * Math.sin(turn);
+      const bz = -from[0] * Math.sin(turn) + from[2] * Math.cos(turn);
+      // Oriented systems emit in their bone's frame: its +Z, turned with the placement.
+      const orient = ([x, y, z]) => {
+        const m = [0, 1, 2].map((k) => spec.axes[0][k] * x + spec.axes[1][k] * y + spec.axes[2][k] * z);
+        const [wx, wy, wz] = toWorld(m);
+        return [wx * Math.cos(turn) + wz * Math.sin(turn), wy, -wx * Math.sin(turn) + wz * Math.cos(turn)];
+      };
+      const [ox, oy, oz] = oriented ? orient(shape(spec, roll)) : toWorld(shape(spec, roll));
       origin[n * 3] = place.x + bx + ox;
-      origin[n * 3 + 1] = place.z + at[1] + oy;
+      origin[n * 3 + 1] = place.z + from[1] + oy;
       origin[n * 3 + 2] = -place.y + bz + oz;
 
       // The spread is a cone about the emitter's own up; a negative speed is
@@ -198,13 +246,24 @@ export function emitterMesh(spec, texture, placements) {
       const cone = Math.max(spec.spread[0], spec.spread[1]);
       const tilt = cone * Math.sqrt(roll());
       const about = roll() * Math.PI * 2;
-      dir[n * 3] = Math.sin(tilt) * Math.cos(about);
-      dir[n * 3 + 1] = Math.cos(tilt);
-      dir[n * 3 + 2] = Math.sin(tilt) * Math.sin(about);
+      if (oriented) {
+        // The cone leans off +Z by the emission angles, in degrees about X then Y.
+        const [ax, ay] = spec.angle.map((v) => (v * Math.PI) / 180);
+        let [x, y, z] = [Math.sin(tilt) * Math.cos(about), Math.sin(tilt) * Math.sin(about), Math.cos(tilt)];
+        [y, z] = [y * Math.cos(ax) - z * Math.sin(ax), y * Math.sin(ax) + z * Math.cos(ax)];
+        [x, z] = [x * Math.cos(ay) + z * Math.sin(ay), -x * Math.sin(ay) + z * Math.cos(ay)];
+        const d = orient([x, y, z]);
+        const length = Math.hypot(...d) || 1;
+        for (let k = 0; k < 3; k++) dir[n * 3 + k] = d[k] / length;
+      } else {
+        dir[n * 3] = Math.sin(tilt) * Math.cos(about);
+        dir[n * 3 + 1] = Math.cos(tilt);
+        dir[n * 3 + 2] = Math.sin(tilt) * Math.sin(about);
+      }
 
       speed[n] = spec.speed[0] + (spec.speed[1] - spec.speed[0]) * roll();
       life[n] = Math.max(0.05, spec.life[0] + (spec.life[1] - spec.life[0]) * roll());
-      phase[n] = roll();
+      phase[n] = spec.births ? spec.births[i] : roll();
       const s = roll();
       for (let k = 0; k < 3; k++) {
         scale[n * 3 + k] = spec.scale[0][k] + (spec.scale[1][k] - spec.scale[0][k]) * s;
@@ -245,6 +304,15 @@ export function emitterMesh(spec, texture, placements) {
       uMid: { value: new THREE.Vector3(...spec.mid) },
       uHold: { value: new THREE.Vector3(...spec.hold) },
       uGrid: { value: new THREE.Vector2(rows, columns) },
+      uOnce: { value: spec.births ? 1 : 0 },
+      uType: { value: oriented ? spec.type : 0 },
+      uTravel: { value: new THREE.Vector4(...(travel ? travel.dir : [0, 0, 0]), travel ? travel.speed : 0) },
+      uTravelDist: { value: travel ? travel.distance : 0 },
+      uMask: { value: masks[0] },
+      uMask2: { value: masks[1] },
+      uHasMask: { value: new THREE.Vector2(masks[0] ? 1 : 0, masks[1] ? 1 : 0) },
+      uMaskCells: { value: new THREE.Vector2(spec.maskCells ? 1 : 0, spec.mask2?.cells ? 1 : 0) },
+      uGain: { value: oriented ? spec.gain ?? 1 : 1 },
       uMap: { value: texture },
       uAdditive: { value: additive ? 1 : 0 },
     },

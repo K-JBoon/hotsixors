@@ -37,6 +37,7 @@ site/data/*.json
 site/data/battlegrounds/*.json
 site/data/heroes/
 site/static/draft/draft-data.json
+site/static/lost-in-the-nexus/board-abilities.json
 site/static/replay/footprints.json
 site/static/replay/summons.json
 site/static/replay/abillinks/

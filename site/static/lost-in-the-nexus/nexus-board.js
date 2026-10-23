@@ -2,6 +2,7 @@ import { createNet } from '/draft/draft-net.js';
 import { createStorage } from '/draft/draft-storage.js';
 import { createGameUi, el, noticePanel } from '/lost-in-the-nexus/nexus-game-ui.js';
 import { createBoardScene } from '/lost-in-the-nexus/nexus-board-scene.js';
+import { findAbility, loadBoardAbilities, slotColor, slotKey, threatRings, unitKit } from '/lost-in-the-nexus/nexus-board-abilities.js';
 import {
   allowed,
   applyOp,
@@ -25,6 +26,7 @@ const CAM_HEARTBEAT_MS = 2000;
 const PING_GAP_MS = 1000;
 const LOCK_MS = 5000;
 const TURN_STEP = Math.PI / 12;
+const CAST_PREVIEW = '~cast';
 const FOLLOW_RATE = 6;
 const EDGE_PAD = 36;
 
@@ -88,6 +90,8 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
   let placing = null; // { unit, team }
   let placeTeam = 0;
   let selected = null;
+  let threatOn = false;
+  let armed = null; // { id, ability }
   let gesture = null;
   let following = true;
   let camShot = null;
@@ -95,6 +99,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
   const pingTimes = new Map();
   const locks = new Map(); // mini id -> { by, at }
   const previews = new Map(); // stroke id -> last update time
+  const castPreviews = new Set(); // cast ids drawn from a live drag, not from state
 
   const me = () => players.find((p) => p.peerId === selfPeerId);
   const colorOf = (peerId) => players.find((p) => p.peerId === peerId)?.color || '#ffffff';
@@ -110,7 +115,8 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
   const hint = el('div', { class: 'nb-hint' });
   const picker = el('aside', { class: 'nb-picker', hidden: true });
   const arrows = el('div', { class: 'nb-arrows' });
-  const bottom = el('div', { class: 'nb-bottom' }, [hint, toolbar]);
+  const abilityBar = el('div', { class: 'nb-abilities', hidden: true });
+  const bottom = el('div', { class: 'nb-bottom' }, [abilityBar, hint, toolbar]);
   layer.append(roster, picker, arrows, bottom);
   page.append(layer);
   page.classList.add('is-board');
@@ -206,7 +212,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
         if (msg.host !== from || (hostPeerId && hostPeerId !== from)) return;
         hostPeerId = from;
         players = Array.isArray(msg.players) ? msg.players : players;
-        commit(msg.board || emptyBoard());
+        commit(msg.board || emptyBoard(), { replay: true });
         if (!joined) {
           joined = true;
           clearTimeout(joinTimer);
@@ -238,6 +244,17 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
         break;
       case 'drop':
         releaseLock(msg.id);
+        break;
+      case 'castdrag': {
+        const cast = board.casts[msg.id];
+        const ability = cast && castAbility(cast);
+        if (!canEdit(board, from, hostPeerId) || !ability || cast.target || ![msg.x, msg.y].every(Number.isFinite)) return;
+        castPreviews.add(msg.id);
+        drawn.setCast(msg.id, { ...cast, x: msg.x, y: msg.y, ability }, { preview: true });
+        break;
+      }
+      case 'castdrop':
+        if (castPreviews.has(msg.id)) drawCasts();
         break;
       case 'ink': {
         if (!canEdit(board, from, hostPeerId) || board.strokes[msg.id]) return;
@@ -297,7 +314,8 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
 
   // --- state -> scene -------------------------------------------------------
 
-  function commit(next) {
+  // `replay` marks a whole-board sync, whose casts show their end state rather than play.
+  function commit(next, { replay = false } = {}) {
     const prev = board;
     board = next;
     if (board.map && board.map !== loadedMap && board.map !== requestedMap) {
@@ -318,37 +336,73 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
       previews.delete(id);
       drawn.setStroke(id, stroke);
     }
+    drawCasts(prev, replay);
     if (selected && !board.minis[selected]) select(null);
     if (prev.editors !== board.editors || prev.map !== board.map) renderAll();
+  }
+
+  function castAbility(cast) {
+    const caster = board.minis[cast.mini];
+    return caster ? findAbility(kitOf(caster.unit), cast.abil) : null;
+  }
+
+  function drawCasts(prev = null, replay = true) {
+    for (const id of drawn.castIds()) if (id !== CAST_PREVIEW && !board.casts[id]) drawn.removeCast(id);
+    for (const [id, cast] of Object.entries(board.casts)) {
+      if (prev && prev.casts[id] === cast && drawn.castIds().includes(id) && !castPreviews.has(id)) continue;
+      // A drag ends with castPreviews set, so only fresh casts and recasts play.
+      const play = !replay && Boolean(prev) && !castPreviews.has(id);
+      castPreviews.delete(id);
+      const ability = castAbility(cast);
+      if (ability) drawn.setCast(id, { ...cast, ability }, { play });
+    }
   }
 
   // --- heroes ---------------------------------------------------------------
 
   let radii = {};
+  let unitHeroes = {};
+  let abilityData = { heroes: {}, units: {} };
   let heroList = [];
   const heroesReady = (async () => {
-    const [units, draft] = await Promise.all([
+    const [units, draft, abilities] = await Promise.all([
       nexus.heroIndex(),
       fetch('/draft/draft-data.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      loadBoardAbilities(),
     ]);
+    abilityData = abilities;
     radii = Object.fromEntries(Object.entries(units).map(([unit, u]) => [unit, u.radius]));
+    unitHeroes = Object.fromEntries(Object.entries(units).map(([unit, u]) => [unit, u.hero]));
     const byHero = new Map();
     for (const [unit, u] of Object.entries(units)) {
       if (!byHero.has(u.hero)) byHero.set(u.hero, []);
       byHero.get(u.hero).push(unit);
     }
-    const names = {};
     heroList = (draft?.heroes || [])
       .filter((h) => byHero.has(h.id))
       .map((h) => {
         const list = byHero.get(h.id).sort((a, b) => Number(!a.startsWith('Hero')) - Number(!b.startsWith('Hero')) || a.length - b.length);
         const variants = list.map((unit) => ({ unit, label: variantLabel(unit, h) }));
-        for (const v of variants) names[v.unit] = v.label === h.name || list.length === 1 ? h.name : `${h.name} (${v.label})`;
         return { ...h, variants };
       });
-    drawn.setUnitNames(names);
     for (const [id, mini] of Object.entries(board.minis)) drawn.setMini(id, { ...mini, radius: radii[mini.unit] });
+    refreshThreat();
+    renderAbilityBar();
+    drawCasts();
   })();
+
+  const kitOf = (unit) => unitKit(abilityData, unit, unitHeroes[unit]);
+
+  function refreshThreat() {
+    const mini = threatOn && selected && board.minis[selected];
+    drawn.setThreat(mini ? { id: selected, rings: threatRings(kitOf(mini.unit), radii[mini.unit]) } : null);
+  }
+
+  function toggleThreat() {
+    threatOn = !threatOn;
+    refreshThreat();
+    renderToolbar();
+  }
 
   // HeroDVaMech -> "Mech"; the hero's own unit reads as the hero's name.
   function variantLabel(unit, hero) {
@@ -358,7 +412,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
   }
 
   function renderPicker() {
-    const search = el('input', { class: 'ng-input nb-search', type: 'search', placeholder: 'Search heroes' });
+    const search = el('input', { class: 'input ng-input nb-search', type: 'search', placeholder: 'Search heroes' });
     const grid = el('div', { class: 'nb-grid' });
     const variantsRow = el('div', { class: 'nb-variants' });
     const teamRow = el('div', { class: 'nb-team' }, [0, 1].map((team) => el('button', {
@@ -392,7 +446,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
             variantsRow.replaceChildren(
               el('span', { class: 'ng-muted', text: h.name }),
               ...h.variants.map((v) => el('button', {
-                class: 'ng-btn ng-btn--small',
+                class: 'btn btn--sm',
                 text: v.label,
                 onClick: () => {
                   choose(h, v.unit);
@@ -412,7 +466,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
     picker.replaceChildren(
       el('div', { class: 'nb-picker__head' }, [
         el('strong', { text: 'Add a hero' }),
-        el('button', { class: 'ng-btn ng-btn--quiet ng-btn--small', text: 'Close', onClick: () => togglePicker(false) }),
+        el('button', { class: 'btn btn--sm ng-btn--quiet', text: 'Close', onClick: () => togglePicker(false) }),
       ]),
       teamRow,
       search,
@@ -441,7 +495,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
   let rosterCollapsed = matchMedia('(max-width: 700px)').matches;
   function renderRoster() {
     const link = `${location.origin}${location.pathname}?board=${code}`;
-    const copy = el('button', { class: 'ng-btn ng-btn--small', text: 'Copy invite link' });
+    const copy = el('button', { class: 'btn btn--sm', text: 'Copy invite link' });
     copy.onclick = () => navigator.clipboard?.writeText(link).then(() => { copy.textContent = 'Copied'; });
     roster.classList.toggle('is-collapsed', rosterCollapsed);
     roster.replaceChildren(
@@ -475,7 +529,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
       })),
       el('div', { class: 'nb-roster__actions' }, [
         copy,
-        el('button', { class: 'ng-btn ng-btn--quiet ng-btn--small', text: 'Leave', onClick: leave }),
+        el('button', { class: 'btn btn--sm ng-btn--quiet', text: 'Leave', onClick: leave }),
       ]),
     );
   }
@@ -486,6 +540,15 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
       title: `${label} (${key})`,
       text: label,
       onClick: () => setTool(name),
+    });
+  }
+
+  function threatButton() {
+    return el('button', {
+      class: 'nb-tool' + (threatOn ? ' is-on' : ''),
+      text: 'Ranges',
+      title: 'Show attack and ability ranges (T)',
+      onClick: toggleThreat,
     });
   }
 
@@ -516,6 +579,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
       if (selected) {
         items.push(
           el('span', { class: 'nb-sep' }),
+          threatButton(),
           el('button', { class: 'nb-tool', text: '⟲', title: 'Turn left ([)', onClick: () => turnSelected(TURN_STEP) }),
           el('button', { class: 'nb-tool', text: '⟳', title: 'Turn right (])', onClick: () => turnSelected(-TURN_STEP) }),
           el('button', { class: 'nb-tool', text: 'Remove', title: 'Remove (Delete)', onClick: removeSelected }),
@@ -532,6 +596,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
       items.push(el('span', { class: 'nb-sep' }));
     }
     if (hasMap) items.push(toolButton('ping', 'Ping', '5'));
+    if (selected && !editing) items.push(threatButton());
     if (!isHost && joined) {
       items.push(el('button', {
         class: 'nb-tool' + (following ? ' is-on' : ''),
@@ -547,6 +612,9 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
     let text = '';
     if (!loadedMap) text = isHost ? 'Pick a map to start the board.' : 'Waiting for the host to pick a map.';
     else if (placing) text = `Click the map to place ${placing.name}. Esc to stop.`;
+    else if (armed) text = armed.ability.kind === 'unit'
+      ? `Click a hero to cast ${armed.ability.name}. Esc to stop.`
+      : `Click the map to cast ${armed.ability.name}. Esc to stop.`;
     else if (tool === 'pen') text = 'Drag to draw.';
     else if (tool === 'arrow') text = 'Drag to draw an arrow.';
     else if (tool === 'erase') text = 'Click or drag over a drawing to erase it.';
@@ -559,6 +627,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
   function renderAll() {
     renderRoster();
     renderToolbar();
+    renderAbilityBar();
     renderHint();
     if (!iCanEdit() && !picker.hidden) togglePicker(false);
     if (!iCanEdit() && ['pen', 'arrow', 'erase'].includes(tool)) setTool('select');
@@ -572,9 +641,74 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
   }
 
   function select(id) {
+    if (id !== selected && armed) {
+      armed = null;
+      drawn.removeCast(CAST_PREVIEW);
+    }
     selected = id;
     drawn.setSelected(id);
+    refreshThreat();
     renderToolbar();
+    renderAbilityBar();
+    renderHint();
+  }
+
+  function arm(ability) {
+    armed = ability && armed?.ability !== ability ? { id: selected, ability } : null;
+    if (armed) placing = null;
+    drawn.removeCast(CAST_PREVIEW);
+    renderAbilityBar();
+    renderHint();
+  }
+
+  const round = (v) => Math.round(v * 100) / 100;
+
+  // The cast the armed ability would make at this pointer position, or null.
+  function aimCast(e, point) {
+    const caster = armed && board.minis[armed.id];
+    if (!caster) return null;
+    const { ability } = armed;
+    const cast = { mini: armed.id, abil: ability.id };
+    if (ability.kind === 'unit') {
+      const target = drawn.pickMini(e.clientX, e.clientY, canvas);
+      if (target && target !== armed.id) return { ...cast, target };
+      return point ? { ...cast, x: round(point.x), y: round(point.y), loose: true } : null;
+    }
+    if (ability.kind === 'self') return { ...cast, x: round(caster.x), y: round(caster.y) };
+    return point ? { ...cast, x: round(point.x), y: round(point.y) } : null;
+  }
+
+  function previewCast(e, point) {
+    const cast = aimCast(e, point);
+    if (cast) drawn.setCast(CAST_PREVIEW, { ...cast, ability: armed.ability }, { preview: true });
+    else drawn.removeCast(CAST_PREVIEW);
+  }
+
+  function placeCast(e, point) {
+    const { loose, ...cast } = aimCast(e, point) ?? { loose: true };
+    if (loose) return;
+    const same = Object.keys(board.casts).find((id) => board.casts[id].mini === cast.mini && board.casts[id].abil === cast.abil);
+    submit({ t: 'cast', id: same ?? newId(), ...cast });
+    arm(null);
+  }
+
+  function renderAbilityBar() {
+    const mini = selected && board.minis[selected];
+    const abilities = mini && iCanEdit() ? kitOf(mini.unit).abilities : [];
+    if (armed && !abilities.includes(armed.ability)) {
+      armed = null;
+      drawn.removeCast(CAST_PREVIEW);
+    }
+    abilityBar.hidden = !abilities.length;
+    abilityBar.replaceChildren(...abilities.map((a) => el('button', {
+      class: 'nb-ability' + (armed?.ability === a ? ' is-on' : ''),
+      title: `${a.name}${a.range ? ` · range ${a.range}` : ''}${a.radius ? ` · radius ${a.radius}` : ''}`,
+      style: { '--nb-slot': slotColor(a) },
+      onClick: () => arm(a),
+    }, [
+      el('span', { class: 'nb-ability__hex' }, [el('img', { src: `/images/abilitytalents/${a.icon}`, alt: a.name })]),
+      el('span', { class: 'nb-ability__key', text: slotKey(a) }),
+    ])));
   }
 
   function turnSelected(delta) {
@@ -716,7 +850,15 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
       return;
     }
     if (!iCanEdit()) {
-      setFollowing(false);
+      const id = drawn.pickMini(e.clientX, e.clientY, canvas);
+      if (id) consume(e);
+      else setFollowing(false);
+      select(id);
+      return;
+    }
+    if (armed) {
+      consume(e);
+      placeCast(e, point);
       return;
     }
     if (placing) {
@@ -739,6 +881,13 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
         const mini = board.minis[id];
         gesture = { kind: 'drag', id, start: point, x: mini.x, y: mini.y, r: mini.r, moved: false, sentAt: 0 };
         locks.set(id, { by: selfPeerId, at: performance.now() });
+        return;
+      }
+      const castId = point && drawn.castAt(point.x, point.y);
+      if (castId) {
+        consume(e);
+        gesture = { kind: 'cast', id: castId, cast: board.casts[castId], x: point.x, y: point.y, moved: false, sentAt: 0 };
+        castPreviews.add(castId);
         return;
       }
       select(null);
@@ -767,8 +916,14 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
 
   function onMove(e) {
     if (!gesture) {
+      if (e.target === canvas && armed) {
+        previewCast(e, nexus.pickGround(e.clientX, e.clientY));
+        return;
+      }
       if (e.target === canvas && tool === 'select' && iCanEdit() && !placing) {
-        canvas.style.cursor = drawn.pickMini(e.clientX, e.clientY, canvas) ? 'grab' : '';
+        const point = nexus.pickGround(e.clientX, e.clientY);
+        const grabbable = drawn.pickMini(e.clientX, e.clientY, canvas) || (point && drawn.castAt(point.x, point.y));
+        canvas.style.cursor = grabbable ? 'grab' : '';
       }
       return;
     }
@@ -784,6 +939,18 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
       if (now - gesture.sentAt > DRAG_SEND_MS) {
         gesture.sentAt = now;
         shout({ kind: 'drag', id: gesture.id, x: point.x, y: point.y, r: gesture.r });
+      }
+      return;
+    }
+    if (gesture.kind === 'cast') {
+      const ability = castAbility(gesture.cast);
+      if (!ability) return;
+      Object.assign(gesture, { x: point.x, y: point.y, moved: true });
+      canvas.style.cursor = 'grabbing';
+      drawn.setCast(gesture.id, { ...gesture.cast, x: point.x, y: point.y, ability }, { preview: true });
+      if (now - gesture.sentAt > DRAG_SEND_MS) {
+        gesture.sentAt = now;
+        shout({ kind: 'castdrag', id: gesture.id, x: point.x, y: point.y });
       }
       return;
     }
@@ -815,6 +982,14 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
       if (done.moved) submit({ t: 'move', id: done.id, x: done.x, y: done.y });
       return;
     }
+    if (done.kind === 'cast') {
+      shout({ kind: 'castdrop', id: done.id });
+      if (done.moved && board.casts[done.id]) {
+        submit({ t: 'cast', id: done.id, ...board.casts[done.id], x: Math.round(done.x * 100) / 100, y: Math.round(done.y * 100) / 100 });
+      }
+      drawCasts();
+      return;
+    }
     if (done.kind === 'ink') {
       const [a, b] = [done.points[0], done.points[done.points.length - 1]];
       const long = done.points.length > 2 || Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.5;
@@ -843,12 +1018,14 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (key === 'escape') {
       placing = null;
+      arm(null);
       select(null);
       setTool('select');
       if (!picker.hidden) renderPicker();
       return;
     }
     if (key === '5') setTool('ping');
+    if (key === 't' && selected) toggleThreat();
     if (!iCanEdit()) return;
     if (key === '1') setTool('select');
     if (key === '2') setTool('pen');
@@ -878,7 +1055,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
   }
 
   function namePanel() {
-    const input = el('input', { class: 'ng-input', type: 'text', maxlength: '18', value: storage.getName() || '', placeholder: 'Your name' });
+    const input = el('input', { class: 'input ng-input', type: 'text', maxlength: '18', value: storage.getName() || '', placeholder: 'Your name' });
     const submitName = async () => {
       const value = input.value.trim();
       if (!value) return;
@@ -894,13 +1071,13 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
     };
     queueMicrotask(() => input.focus());
     nexus.setFlyEnabled(false);
-    ui.setPanel(el('div', { class: 'ng-panel' }, [
+    ui.setPanel(el('div', { class: 'panel ng-panel' }, [
       el('h2', { text: code ? `Join board ${code}` : 'Tactics board' }),
       el('p', { class: 'ng-muted', text: 'Place heroes on the map, draw rotations and ping spots together. The host decides who can edit; everyone can ping.' }),
       input,
       el('div', { class: 'ng-row' }, [
-        el('button', { class: 'ng-btn ng-btn--primary', text: code ? 'Join' : 'Create board', onClick: submitName }),
-        el('button', { class: 'ng-btn ng-btn--quiet', text: 'Cancel', onClick: leave }),
+        el('button', { class: 'btn btn--primary', text: code ? 'Join' : 'Create board', onClick: submitName }),
+        el('button', { class: 'btn ng-btn--quiet', text: 'Cancel', onClick: leave }),
       ]),
     ]));
   }
@@ -928,12 +1105,12 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
     clearTimeout(joinTimer);
     joinTimer = setTimeout(() => {
       if (joined) return;
-      ui.setPanel(el('div', { class: 'ng-panel' }, [
+      ui.setPanel(el('div', { class: 'panel ng-panel' }, [
         el('h2', { text: 'No board found' }),
         el('p', { class: 'ng-muted', text: `Board ${code} doesn't exist, or the host has left.` }),
         el('div', { class: 'ng-row' }, [
           el('button', {
-            class: 'ng-btn ng-btn--primary',
+            class: 'btn btn--primary',
             text: 'Create a new board',
             onClick: async () => {
               try { net?.leave(); } catch { /* already gone */ }
@@ -944,7 +1121,7 @@ export function createNexusBoard({ nexus, page, view, lobbyCode, openMap, curren
               await host();
             },
           }),
-          el('button', { class: 'ng-btn ng-btn--quiet', text: 'Leave', onClick: leave }),
+          el('button', { class: 'btn ng-btn--quiet', text: 'Leave', onClick: leave }),
         ]),
       ]));
     }, JOIN_TIMEOUT_MS);

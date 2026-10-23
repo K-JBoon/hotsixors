@@ -7,12 +7,14 @@ const MAX_ID = 40;
 const HISTORY = 200;
 
 export function emptyBoard() {
-  return { map: null, minis: {}, strokes: {}, editors: [] };
+  return { map: null, minis: {}, strokes: {}, casts: {}, editors: [] };
 }
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const id = (v) => typeof v === 'string' && v.length > 0 && v.length <= MAX_ID;
 const colour = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const abil = (v) => typeof v === 'string' && v.length > 0 && v.length <= 80;
+const object = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
 // Network input: shape checks only, so a malformed op cannot poison state.
 export function validOp(op) {
@@ -26,7 +28,11 @@ export function validOp(op) {
       return id(op.id) && finite(op.r);
     case 'remove':
     case 'erase':
+    case 'uncast':
       return id(op.id);
+    case 'cast':
+      return id(op.id) && id(op.mini) && abil(op.abil) &&
+        (op.target === undefined ? finite(op.x) && finite(op.y) : id(op.target) && op.x === undefined && op.y === undefined);
     case 'stroke':
       return id(op.id) && (op.kind === 'pen' || op.kind === 'arrow') && colour(op.color) && finite(op.width) &&
         Array.isArray(op.points) && op.points.length >= 2 && op.points.length <= MAX_POINTS &&
@@ -34,7 +40,7 @@ export function validOp(op) {
     case 'clear':
       return true;
     case 'restore':
-      return op.minis && typeof op.minis === 'object' && op.strokes && typeof op.strokes === 'object';
+      return object(op.minis) && object(op.strokes) && (op.casts === undefined || object(op.casts));
     case 'map':
       return typeof op.slug === 'string' && op.slug.length <= 80;
     case 'grant':
@@ -48,6 +54,12 @@ const without = (items, key) => {
   const { [key]: _, ...rest } = items;
   return rest;
 };
+
+const castsOf = (casts, miniId) =>
+  Object.fromEntries(Object.entries(casts).filter(([, c]) => c.mini === miniId || c.target === miniId));
+
+// A unit-target cast stores its target mini; a ground cast stores a point.
+const castData = ({ mini, abil, target, x, y }) => (target === undefined ? { mini, abil, x, y } : { mini, abil, target });
 
 // Returns the next state and the op that undoes this one (null when none).
 export function applyOp(state, op) {
@@ -78,9 +90,30 @@ export function applyOp(state, op) {
     case 'remove': {
       const mini = state.minis[op.id];
       if (!mini) return { state, inverse: null };
+      const linked = castsOf(state.casts, op.id);
+      const casts = Object.fromEntries(Object.entries(state.casts).filter(([key]) => !linked[key]));
       return {
-        state: { ...state, minis: without(state.minis, op.id) },
-        inverse: { t: 'place', id: op.id, ...mini },
+        state: { ...state, minis: without(state.minis, op.id), casts },
+        inverse: Object.keys(linked).length
+          ? { t: 'restore', minis: { [op.id]: mini }, strokes: {}, casts: linked }
+          : { t: 'place', id: op.id, ...mini },
+      };
+    }
+    case 'cast': {
+      const { mini, target } = op;
+      if (!state.minis[mini] || (target !== undefined && !state.minis[target])) return { state, inverse: null };
+      const previous = state.casts[op.id];
+      return {
+        state: { ...state, casts: { ...state.casts, [op.id]: castData(op) } },
+        inverse: previous ? { t: 'cast', id: op.id, ...previous } : { t: 'uncast', id: op.id },
+      };
+    }
+    case 'uncast': {
+      const cast = state.casts[op.id];
+      if (!cast) return { state, inverse: null };
+      return {
+        state: { ...state, casts: without(state.casts, op.id) },
+        inverse: { t: 'cast', id: op.id, ...cast },
       };
     }
     case 'stroke': {
@@ -100,17 +133,22 @@ export function applyOp(state, op) {
     }
     case 'clear':
       return {
-        state: { ...state, minis: {}, strokes: {} },
-        inverse: { t: 'restore', minis: state.minis, strokes: state.strokes },
+        state: { ...state, minis: {}, strokes: {}, casts: {} },
+        inverse: { t: 'restore', minis: state.minis, strokes: state.strokes, casts: state.casts },
       };
     case 'restore':
       return {
-        state: { ...state, minis: { ...state.minis, ...op.minis }, strokes: { ...state.strokes, ...op.strokes } },
+        state: {
+          ...state,
+          minis: { ...state.minis, ...op.minis },
+          strokes: { ...state.strokes, ...op.strokes },
+          casts: { ...state.casts, ...op.casts },
+        },
         inverse: null,
       };
     case 'map':
       if (op.slug === state.map) return { state, inverse: null };
-      return { state: { ...state, map: op.slug, minis: {}, strokes: {} }, inverse: null };
+      return { state: { ...state, map: op.slug, minis: {}, strokes: {}, casts: {} }, inverse: null };
     case 'grant': {
       const editors = state.editors.filter((p) => p !== op.peerId);
       return { state: { ...state, editors: op.edit ? [...editors, op.peerId] : editors }, inverse: null };

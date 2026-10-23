@@ -592,3 +592,24 @@ export type DraftDataFile = {
   heroes: DraftHero[];
   battlegrounds: DraftBattleground[];
 };
+
+export type BoardAbilityKind = "line" | "cone" | "point" | "self" | "unit";
+
+export interface BoardAbility {
+  id: string;
+  kind: BoardAbilityKind;
+  slot: string;
+  name: string;
+  icon: string;
+  range: number | null;
+  radius: number | null;
+  width: number | null;
+  castIntroTime: number | null;
+  speed?: number;                   // line missiles only
+  speedGuess?: true;                // speed is the engine default mover's
+}
+
+export interface BoardAbilityFile {
+  heroes: Record<string, { attackRange: number | null; abilities: BoardAbility[] }>;
+  units: Record<string, BoardAbility[]>; // hero units with their own bar, e.g. HeroDVaPilot
+}
