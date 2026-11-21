@@ -281,7 +281,14 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
   const placeholderValue = (cat: string, id: string, tag?: string, at?: string): string | null =>
     cat === "Galaxy" ? allConsts.get(id)?.value.toString() ?? null
+      : cat === "Persistent" ? persistentDuration(id)
       : catalogs[cat] && tag ? catalogValue(catalogs[cat], `C${cat}`, id, tag, at) : null;
+
+  const persistentDuration = (id: string): string | null => {
+    const count = catalogValue(effectXmls, "CEffect", id, "PeriodCount");
+    const period = catalogValue(effectXmls, "CEffect", id, "PeriodicPeriodArray");
+    return count && period ? String(+(parseFloat(count) * parseFloat(period)).toFixed(4)) : null;
+  };
 
   // Values print as magnitudes; a trailing % prints a factor as a percent.
   const fillCatalogText = (text: string, where: string, scales: (effect: string) => boolean = () => false): string =>
@@ -442,7 +449,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
           const label = `${side}${counts.length > 1 ? `: ${name}` : ""}${n > 1 ? ` ×${n}` : ""}`;
           const relPaths = sources.map(f => path.relative(GAMEDATA_DIR, f));
           const linkable = relPaths.find(r => shouldIncludeGamedataPath(`mods/${r}`));
-          const variant = await processVariant({ unitId, label, unitXmlRelPath: linkable ?? relPaths[0] }, undefined, sources.map(fileText), catalogXmls);
+          const variant = await processVariant({ unitId, label, unitXmlRelPath: linkable ?? relPaths[0], abilityText: cfg.campAbilityText }, undefined, sources.map(fileText), catalogXmls);
           variants.push(linkable ? variant : { ...variant, xmlPath: null });
         }
       }

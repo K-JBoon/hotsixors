@@ -134,6 +134,8 @@ export interface BattlegroundConfig {
   campRewards?: Record<string, EffectCardConfig>;
   /** Camp titles that differ from the default for their camp type. */
   campNames?: Record<string, string>;
+  /** Ability text for camp units, keyed by button face. `{Persistent:Id}` prints PeriodCount × period. */
+  campAbilityText?: Record<string, string>;
   mechanics: MechanicSpec[];
 }
 
@@ -1605,6 +1607,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       nextRound: "2:10 after the last Zerg wave dies.",
     },
     modPaths: ["braxisholdout.stormmod", "braxisholdoutdata.stormmod"],
+    campAbilityText: {
+      TerranArchangelBulletstorm: "Unleash a hail of bullets in a line in front of the caster, dealing {Effect:TerranArchangelDefenderBulletstormImpactDamage.Amount} damage over {Persistent:TerranArchangelDefenderBulletstormCreateDamagePersistent}s.",
+    },
     timers: [
       { label: "First Beacons", seconds: 90, note: "a 1:00 timer plus the 30-second warning" },
       { label: "Beacon Cycle", galaxyConst: "libSCHO_gv_mMHO_AttackEventDuration_C", note: "starts when the previous Zerg wave dies; the warning follows" },
