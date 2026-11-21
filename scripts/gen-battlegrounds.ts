@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
-import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundWeapon, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, Gamestrings } from "./types.ts";
+import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundWeapon, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type BattlegroundConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES } from "./lib/paths.ts";
 import { loadGamestrings, loadMapGamestringPatches } from "./lib/heroes-data.ts";
@@ -31,6 +31,17 @@ const LOADING_SCREENS: Record<string, string> = {
   "warhead-junction": "storm_ui_homescreenbackground_warhead.png",
   "braxis-holdout": "storm_ui_homescreenbackground_braxisholdout.png",
 };
+
+/** Pairs the official objective cards with the loop text, in card order. */
+function loopSteps(objectives: BattlegroundObjective[], loop: BattlegroundData["loop"]): BattlegroundStep[] {
+  const texts: Array<[string, string]> = [
+    ["Objective", loop.objective],
+    ["How to win it", loop.howToWin],
+    ["Reward", loop.reward],
+  ];
+  if (objectives.length !== texts.length) throw new Error(`expected ${texts.length} objective cards, got ${objectives.length}`);
+  return objectives.map((o, i) => ({ label: texts[i][0], title: o.title, image: o.image, text: texts[i][1] }));
+}
 
 const BATTLEGROUND_MODS_DIR = path.join(GAMEDATA_DIR, "heroesmapmods/battlegroundmapmods");
 const HEROES_GAMEDATA_DIR = path.join(GAMEDATA_DIR, "heroesdata.stormmod/base.stormdata/gamedata");
@@ -278,7 +289,12 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         console.warn(`  WARNING: mechanic source file not found: ${galaxyFile}`);
       }
     }
-    mechanics.push({ title: ms.title, body: ms.body, codeBlock });
+    mechanics.push({
+      title: ms.title,
+      intro: ms.intro,
+      rows: ms.rows.map(([label, value]) => ({ label, value })),
+      codeBlock,
+    });
   }
 
   const seen = new Set<string>();
@@ -300,7 +316,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     franchise: cfg.franchise,
     description: cfg.description,
     objectives,
-    summary: cfg.summary,
+    loop: cfg.loop,
+    steps: loopSteps(objectives, cfg.loop),
     mechanics,
     timers,
     codeBlocks,

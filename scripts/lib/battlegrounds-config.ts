@@ -37,8 +37,18 @@ interface MechanicCodeBlockSpec {
 
 interface MechanicSpec {
   title: string;
-  body: string;
+  /** Prose shown above the rows. */
+  intro?: string;
+  /** [label, value] fact rows. */
+  rows: [string, string][];
   codeBlockSpec?: MechanicCodeBlockSpec;
+}
+
+interface LoopConfig {
+  objective: string;
+  howToWin: string;
+  reward: string;
+  nextRound: string;
 }
 
 export interface ObjectiveConfig {
@@ -56,8 +66,8 @@ export interface BattlegroundConfig {
   description: string;
   /** Official "Map Objectives" cards (image, title, description) from blizzard.com. */
   objectives: ObjectiveConfig[];
-  /** Short overview shown at the top of the page. */
-  summary: string[];
+  /** Objective loop shown at the top of the page. */
+  loop: LoopConfig;
   /** .stormmod dirs relative to battlegroundmapmods/ to scan. */
   modPaths: string[];
   timers: TimerConfig[];
@@ -94,13 +104,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Defeat the Enemy", description: "Aid your immortal ally against his foe to claim victory.", image: "battlefield-of-eternity-2.jpg" },
       { title: "Devastate Forts", description: "Rally to your immortal as he wreaks havoc on the enemy's forts!", image: "battlefield-of-eternity-3.jpg" },
     ],
-    summary: [
-      "Two Immortals spawn in the middle and fight each other.",
-      "Hit the enemy Immortal and keep yours alive. Both Immortals use Cleave and Explosions. Watch the ground markers.",
-      "When either Immortal drops to 50% Health, both stop, turn untargetable, and fly to new spots in the arena. The fight starts again a few seconds later.",
-      "The winner pushes the enemy lane with the least Structure damage. It gets a Shield based on the % Health it had left in the duel.",
-      "The next duel starts 105 seconds after the pushing Immortal dies.",
-    ],
+    loop: {
+      objective: "Two Immortals duel in the middle. Help yours and damage the enemy one.",
+      howToWin: "Kill the enemy Immortal before yours dies.",
+      reward: "Your Immortal pushes the enemy lane with the most Structure Health left. Its leftover Health becomes a Shield.",
+      nextRound: "105s after the pushing Immortal dies.",
+    },
     modPaths: ["battlefieldofeternity.stormmod", "heavenhell.stormmod"],
     timers: [
       { label: "First Immortal Spawn", galaxyConst: "libMLBD_gv_mMBossDuelInitialDelay_C" },
@@ -127,8 +136,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     ],
     mechanics: [
       {
-        title: "The Duel",
-        body: "An Angelic and a Demonic Immortal spawn in the middle and fight each other. Damage the enemy Immortal and protect yours. Both use Cleave and Explosions, and both show a ground marker first. Explosions go for Heroes first, then summons, then minions and mercs, then Structures.\n\nWhen either Immortal drops to 50% Health, both stop, turn invulnerable and untargetable, and fly to a new pair of spots in the arena. The new spots are never the ones they started on. In the first duel of the match they always start north and south, then move east and west.\n\nThe first Immortal to hit 0 Health loses. The winning team gets 2 Regen Globes in the middle, and its Immortal waits 15 seconds before it starts to push.",
+        title: "The duel",
+        intro: "The Immortals fight in a small arena in the middle. When one drops to 50%, both freeze, go untargetable and fly to new spots, and the fight picks up again about 11s later. The first duel always goes south vs north, then east vs west. After the first round their starting location is random, and at 50% they will randomly pick new positions.",
+        rows: [
+          ["Winning team", "2 Regen Globes in the middle"],
+          ["Push delay", "15s"],
+        ],
         codeBlockSpec: {
           galaxyFile: BOE,
           matchPattern: "libMLBD_gv_mMBOEEventWinningTeam = libGame_gf_TeamNumberOfPlayer(UnitGetOwner(lv_winningUnit))",
@@ -136,22 +149,54 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Leftover Health Becomes a Shield",
-        body: "The duel carries over a percentage, not raw Health. The pushing Immortal is a different unit with its own max Health. It spawns with a Shield equal to its max Health times the % Health the winner had left. Its real Health is set to 50, so the Shield is its whole Health pool.",
+        title: "Leftover Health becomes a Shield",
+        intro: "The pushing Immortal is a different unit, so the duel carries over a %, not raw Health. Win the duel at 60% and the pusher gets a Shield worth 60% of its max Health, on top of full Health.",
+        rows: [
+          ["Shield", "Pushing Immortal's max Health × winner's Health % at the end of the duel"],
+        ],
         codeBlockSpec: {
           galaxyFile: BOE,
-          matchPattern: "int libMLBD_gf_MMBOEBossPushingLane",
-          contextLines: 12,
+          matchPattern: "c_unitPropShieldsMax, lv_shieldMax",
+          contextLines: 4,
         },
       },
       {
         title: "Duel XP",
-        body: "The duel is worth 750 XP plus 35 per minute of game time. Winning-team Heroes near the losing Immortal get all of it when it dies. The losing team gets the same total in two parts: Heroes near the winning Immortal get the share of Health it lost in the duel, and the rest comes when they kill the pushing Immortal.",
+        intro: "Both teams get the same total duel XP, but the losing team gets it in two parts.",
+        rows: [
+          ["Total", "750 + 35 per minute of game time"],
+          ["Winning team", "All of it when the losing Immortal dies, to Heroes nearby"],
+          ["Losing team", "The % Health the winning Immortal lost, right away. The rest when they kill the pusher."],
+        ],
         codeBlockSpec: {
           galaxyFile: BOE,
           matchPattern: "lv_bossDuelLoserXPBalance = (libMLBD_gv_mMBOEXPValue * (lv_hPPercent / 100.0))",
           contextLines: 4,
         },
+      },
+      {
+        title: "Immortal (duel)",
+        intro: "An Immortal can't die in the duel. At 0 Health it falls and the other Immortal wins. Both Immortals fight each other and the enemy Heroes near them.",
+        rows: [
+          ["Health", "16,250 at 0:00. Health and ability damage scale with game time."],
+          ["Cleave", "1.5s after the cast, 200 damage to all enemies within 4.5 range, a knockback and a 0.5s stun. 14s cooldown. Cast when an enemy is within 4 range."],
+          ["Explosions", "Marks up to 5 spots. Each explodes after 2s for 400 damage in 2 range and a 2s stun. A second volley follows 4s later. 14s cooldown. Cast when an enemy is within 8 range."],
+          ["Explosion targets", "Heroes 6 to 8.5 range away first, then summons, then minions and mercs. Units closer than 6 range are skipped. Leftover spots land at random points 6 to 8.5 range away."],
+          ["Shared cooldown", "After Explosions, Cleave waits at least 10s. After Cleave, Explosions waits at least 6s."],
+          ["Against non-Heroes", "11× damage to minions and mercs, 3× to Structures, +50% to summons"],
+        ],
+      },
+      {
+        title: "Immortal (pushing)",
+        intro: "The pushing Immortal's Basic Attack only hits Structures. Its abilities hit Heroes.",
+        rows: [
+          ["Health", "10,500 at 0:00, plus the Shield from the duel. Health and damage scale with game time."],
+          ["Basic Attack", "900 damage to Structures every 2s in 1.5 range"],
+          ["Cleave", "1.5s after the cast, 150 damage to all enemies within 4.5 range, a knockback and a 0.5s stun. 16s cooldown. Cast when a Hero is within 4 range, or 3 or more enemies are."],
+          ["Explosions", "Up to 3 spots 6 to 8.5 range away, Heroes first. Each explodes after 2s for 200 damage in 2 range and a 2s stun. 16s cooldown."],
+          ["Shared cooldown", "After Explosions, Cleave waits at least 10s. After Cleave, Explosions waits at least 6s."],
+          ["Against non-Heroes", "11× damage to minions and mercs, 3× to Structures, +50% to summons"],
+        ],
       },
     ],
   },
@@ -165,13 +210,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Turn in Doubloons", description: "Hand your Doubloons over to Blackheart or you will drop them all when you die!", image: "blackhearts-bay-2.jpg" },
       { title: "Bombard your Enemies", description: "After receiving enough Doubloons from your Team, Blackheart will bombard your Enemy's forts!", image: "blackhearts-bay-3.jpg" },
     ],
-    summary: [
-      "Get doubloons from chests, skeleton camps, merc camps, and enemy heroes.",
-      "Turn in enough at Blackheart's ship and he shoots the enemy's structures.",
-      "The first turn-in costs 8 doubloons. Each one after that costs 2 more.",
-      "If you die, you drop half your doubloons (rounded down). Anyone can pick them up.",
-      "You can turn in part of the cost. Your team keeps what it paid until the next bombardment.",
-    ],
+    loop: {
+      objective: "Chests, skeleton camps, merc camps and enemy Heroes drop doubloons.",
+      howToWin: "Pay Blackheart at his ship: 8 doubloons, +2 for each bombardment your team got. Turn-ins add up.",
+      reward: "Blackheart fires 12 cannonballs at enemy Structures.",
+      nextRound: "Chests come back 3:00 after the last chest of a round breaks.",
+    },
     modPaths: ["blackheartsbay.stormmod"],
     timers: [
       { label: "First Chest Spawn", galaxyConst: "libBBAY_gv_mMBBCannonballsTreasureChestFirstTimerDur_C" },
@@ -180,8 +224,14 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     summons: [],
     mechanics: [
       {
-        title: "Doubloon Collection",
-        body: "Chests drop 5 doubloons: some while you hit them, the rest when they break. The big skeleton camp drops 3, small skeleton camps and merc camps drop 2. A dead hero drops half of what they carried (rounded down), and either team can pick it up.",
+        title: "Doubloon collection",
+        intro: "If you die, you drop half your doubloons (rounded down), and either team can pick them up.",
+        rows: [
+          ["Chest", "5, some while you hit it, the rest when it breaks"],
+          ["Big skeleton camp", "3"],
+          ["Small skeleton camp", "2"],
+          ["Merc camp", "2"],
+        ],
         codeBlockSpec: {
           galaxyFile: BBAY,
           matchPattern: "libBBAY_gv_mMBBDoubloonsDropped[lv_player] += (lv_count / 2)",
@@ -189,8 +239,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Turn-In & Escalating Cost",
-        body: "Turn-ins add up. You can pay part of the cost, and your team keeps that progress. You only hand over what your team still needs, so you keep any extra doubloons. When the total hits the cost, the bombardment starts. The ship can't take doubloons while it is firing.\n\nThe cost starts at 8 and goes up by 2 after each of your team's bombardments: 8, 10, 12, and so on.",
+        title: "Turn-in and cost",
+        intro: "Turn-ins add up for your team, so you can pay the cost over several trips. The ship only takes what is still needed, and you keep the rest.",
+        rows: [
+          ["Cost", "8, then +2 after each of your team's bombardments"],
+          ["While firing", "No turn-ins"],
+        ],
         codeBlockSpec: {
           galaxyFile: BBAY,
           matchPattern: "libBBAY_gv_mMBBCannonballsBallsSubmitMaxCurrent[lp_team] += libBBAY_gv_mMBBCannonballsBallsSubmitMaxInc_C",
@@ -198,8 +252,15 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Cannon Target Selection",
-        body: "The ship fires 12 cannonballs at enemy Structures. It hits Forts before Keeps. The Core is only a target once nothing else is left to hit.",
+        title: "Cannonballs",
+        intro: "The ship fires 12 cannonballs at enemy Structures. Each one also hits enemies near the impact.",
+        rows: [
+          ["Damage", "3000 to the target. 2400 against Keeps, Keep-tier Structures and the Core."],
+          ["Splash", "375 damage to enemy Heroes, minions and Structures within 4 range. Mercs take no splash damage."],
+          ["Firing rhythm", "Volleys of 3 shots, 0.75s apart, with 6s between volleys"],
+          ["In a town", "Outer Structures, then inner, then the town hall"],
+          ["Core", "Only when nothing else is left"],
+        ],
         codeBlockSpec: {
           galaxyFile: BBAY,
           matchPattern: "DistanceBetweenPoints(UnitGetPosition(lv_itBuilding), UnitGetPosition(lv_townHall)) > 10.0",
@@ -207,13 +268,26 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Chest Spawns",
-        body: "The first round has 1 chest. Rounds 2 to 4 have 2 chests, and every round after that has 3. The next round comes 3:00 after the last chest of the current round breaks. The chest timer pauses while Blackheart is firing.",
+        title: "Chest spawns",
+        rows: [
+          ["Round 1", "1 chest"],
+          ["Rounds 2-4", "2 chests"],
+          ["Round 5+", "3 chests"],
+          ["Next round", "3:00 after the last chest breaks. Paused while Blackheart fires."],
+        ],
         codeBlockSpec: {
           galaxyFile: BBAY,
           matchPattern: "void libBBAY_gf_InitializePatterns ()",
           contextLines: 20,
         },
+      },
+      {
+        title: "Core",
+        intro: "The Core defends itself against Heroes.",
+        rows: [
+          ["Attack", "Every 4s, hits enemy Heroes within 12 range for 5% of their max Health"],
+          ["Effect", "70% slow for 1.5s and a knockback"],
+        ],
       },
     ],
   },
@@ -227,17 +301,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Curse Your Enemies", description: "Upon capturing three Tributes, the Raven Lord will curse your enemies!", image: "cursed-hollow-2.jpg" },
       { title: "Cursed Forts and Minions", description: "Cursed Forts will not attack, and cursed Minions are reduced to 1 Health.", image: "cursed-hollow-3.jpg" },
     ],
-    summary: [
-      "The Raven Lord spawns Tributes. Only one is up at a time.",
-      "Take 3 Tributes to curse the enemy team for 70 seconds. Their Towers, Forts, and Keeps stop shooting, and their minions drop to 1 Health.",
-      "After a Tribute is taken, the next one spawns 50-90 seconds later.",
-      "After a Curse ends, the next Tribute takes 2:00-2:40.",
-      "Only the cursing team's Tributes reset. The other team keeps its count for the next round.",
-    ],
+    loop: {
+      objective: "The Raven Lord spawns one Tribute at a time. Pick them up for your team.",
+      howToWin: "Be the first team to reach 3 Tributes. Each team keeps its count until it curses.",
+      reward: "Curse for 70s: enemy Towers, Forts and Keeps stop shooting, enemy lane minions drop to 1 Health.",
+      nextRound: "2:00-2:40 after the Curse ends.",
+    },
     modPaths: ["cursedhollow.stormmod"],
     timers: [
       { label: "First Tribute Spawn", seconds: 180, note: "warning appears 30s earlier" },
-      { label: "Tribute Respawn", galaxyConst: "libMapM_gv_mMRavenTributeSpawnTime_C", note: "±20s random variance" },
+      { label: "Tribute Respawn", galaxyConst: "libMapM_gv_mMRavenTributeSpawnTime_C", note: "±20s" },
       { label: "Post-Curse Tribute", seconds: 120, note: "2:00-2:40 after curse ends" },
       { label: "Curse Duration", galaxyConst: "libMapM_gv_mMRavenCurseDuration_C" },
       { label: "Tribute Warning", galaxyConst: "libMapM_gv_mMRavenSpawnWarningTimerTime_C" },
@@ -245,8 +318,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     summons: [],
     mechanics: [
       {
-        title: "Tribute Timing",
-        body: "Tribute timers are random. The next Tribute spawns 50-90 seconds after the last one is taken. After a Curse, it takes 2:00-2:40.",
+        title: "Tribute timing",
+        rows: [
+          ["After a pickup", "50-90s"],
+          ["After a Curse", "2:00-2:40"],
+          ["Spot revealed", "15s after a pickup, 30s after a Curse"],
+        ],
         codeBlockSpec: {
           galaxyFile: MAPM,
           matchPattern: "mMRavenTributeSpawnTimeVariance * -1",
@@ -254,8 +331,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Tribute Spawn Location",
-        body: "There are 6 Tribute spots in a 2x3 grid: a top and a bottom spot in the Left, Middle, and Right columns. The first Tribute always spawns in the Middle column. After that, a Tribute never spawns on the same spot as the last one. 3 Tributes in a row never all spawn in the same row, and no two Tributes in the same set of 3 share a column.\n\nThe map shows the next Tribute spot 15 seconds after a pickup, or 30 seconds after a Curse ends.",
+        title: "Tribute spawn location",
+        intro: "A Tribute never spawns on the same spot twice in a row. 3 in a row never all spawn in the same row, and no two in a set of 3 share a column.",
+        rows: [
+          ["Spots", "6, in a 2x3 grid"],
+          ["First Tribute", "One of 2 fixed spots"],
+        ],
         codeBlockSpec: {
           galaxyFile: MAPM,
           matchPattern: "point libMapM_gf_MMRavenRandomSpawnPoint ()",
@@ -264,7 +345,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "The Curse",
-        body: "3 Tributes curse the enemy team for 70 seconds. Their Towers, Forts, and Keeps stop attacking, and their lane minions drop to 1 Health. Each Tribute also drops a Regen Globe for the team that took it.\n\nWhen the Curse ends, the team that cursed loses 3 Tributes. The cursed team keeps its count, so a team at 2 only needs 1 more.",
+        intro: "Enemy Towers, Forts and Keeps stop shooting and their lane minions drop to 1 Health. Only the cursing team resets its Tributes, so a team at 2 only needs 1 more next round.",
+        rows: [
+          ["Duration", "70s"],
+          ["Per Tribute", "1 Regen Globe for the team that took it"],
+        ],
         codeBlockSpec: {
           galaxyFile: MAPM,
           matchPattern: "UnitBehaviorAdd(lv_structureUnit, \"RavenLordsCurseStructures\"",
@@ -283,13 +368,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Collect Seeds", description: "Upon gathering three Seeds, Garden Terrors will immediately burrow to each lane.", image: "garden-of-terror-2.jpg" },
       { title: "Garden Terrors", description: "Garden Terrors disable enemy towers and forts, so fight alongside them!", image: "garden-of-terror-3.jpg" },
     ],
-    summary: [
-      "When the objective starts, one Seed spawns somewhere on the map.",
-      "First team to 3 Seeds gets three Garden Terrors, one per lane. They all push at once.",
-      "Shamblers guard each Seed. Kill them or pull them away, then channel the Seed.",
-      "After a Seed is taken, the next one spawns 50-80 seconds later. After all Terrors die, it takes 90-120 seconds.",
-      "Only the winning team's Seeds reset. The other team keeps its count for the next round.",
-    ],
+    loop: {
+      objective: "One Seed spawns at a time, guarded by Shamblers. Clear them, then channel the Seed.",
+      howToWin: "Be the first team to reach 3 Seeds. Each team keeps its count until it summons.",
+      reward: "Three Garden Terrors, one per lane. They push all lanes at once.",
+      nextRound: "90-120s after the last Terror dies.",
+    },
     modPaths: ["gardenofterror.stormmod", "gardenofterrordata.stormmod"],
     timers: [
       { label: "Laning Phase", galaxyConst: "libGRDN_gv_laningTimeAtGameStart_C", note: "warning starts here, Seeds spawn 30s later" },
@@ -310,7 +394,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Collecting Seeds",
-        body: "The first objective starts at 2:30, after a 30-second warning. One Seed is up at a time. Shamblers guard it. Kill them or pull them away, then channel for 6 seconds to take the Seed. Taking it kills the Shamblers and drops a Regen Globe. First team to 3 Seeds wins the round and gets three Garden Terrors, one per lane. Only the winners go back to 0 Seeds.",
+        intro: "Shamblers guard each Seed. Kill them or pull them away, then channel the Seed. Taking it kills the Shamblers that are left.",
+        rows: [
+          ["First objective", "2:30, after a 30s warning"],
+          ["Channel", "6s"],
+          ["On pickup", "1 Regen Globe"],
+        ],
         codeBlockSpec: {
           galaxyFile: GRDN,
           matchPattern: "libGRDN_gv_seedsCollected[lv_team] >= libGRDN_gv_seedsNeeded_C",
@@ -318,8 +407,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Seed Respawn Delay",
-        body: "The next Seed spawns a random 50-80 seconds after one is taken. After all Garden Terrors die, it takes 90-120 seconds instead.",
+        title: "Seed respawn delay",
+        rows: [
+          ["After a pickup", "50-80s"],
+          ["After the last Terror dies", "90-120s"],
+        ],
         codeBlockSpec: {
           galaxyFile: GRDN,
           matchPattern: "fixed libGRDN_gf_RandomCursedPacingSeedSpawnDelay",
@@ -327,8 +419,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Seed Spawn Location",
-        body: "There are 6 Seed spots. A new Seed never uses a recent spot, and it always spawns on the other team's side from the last one. It also never spawns in the same half of the map (top or bottom) three times in a row.",
+        title: "Seed spawn location",
+        intro: "The next Seed always spawns on the opposite side of the last one.",
+        rows: [
+          ["Spots", "6"],
+          ["Recent spots", "Never reused"],
+          ["Top/bottom", "Never the same half 3 times in a row"],
+        ],
         codeBlockSpec: {
           galaxyFile: GRDN,
           matchPattern: "int libGRDN_gf_GetNextSeedSpawnLocation ()",
@@ -336,13 +433,27 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Garden Terror Lane Assignment",
-        body: "The winning team gets three Garden Terrors, one per lane. Each one burrows to the front of its lane and pushes.",
+        title: "Garden Terror lanes",
+        rows: [
+          ["Count", "3, one per lane"],
+          ["Spawn", "Burrows to the front of its lane"],
+        ],
         codeBlockSpec: {
           galaxyFile: GRDN,
           matchPattern: "void libGRDN_gf_SpawnGardenTerrors",
           contextLines: 12,
         },
+      },
+      {
+        title: "Garden Terror",
+        intro: "Garden Terrors disable Structures with Overgrowth. Every Structure and Core in its range stops attacking, and the Terror deals triple damage to them. The effect ends when the Overgrowth dies.",
+        rows: [
+          ["Overgrowth", "Plant within 9 range. Structures and the Core within 9 range stop attacking. 25s cooldown."],
+          ["Overgrowth plant", "4600 Health, loses 4% max Health per second (about 25s at most)"],
+          ["Basic Attack vs. Structures", "3× damage while Overgrowth is on them"],
+          ["Lignify", "Turns a target into a tree for 3s, −30% Movement Speed. 6s cooldown."],
+          ["Sprint", "+30% Movement Speed for 3s. 14s cooldown."],
+        ],
       },
     ],
   },
@@ -356,26 +467,29 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Collect the Skulls", description: "Destroy the Undead and collect their Skulls to power your Golems!", image: "haunted-mines-2.jpg" },
       { title: "Unleash the Golems", description: "After the Army has been defeated, the Golems will arise for both teams! The more Skulls your team collects, the stronger your Golem!", image: "haunted-mines-3.jpg" },
     ],
-    summary: [
-      "The mines open on a timer. Both teams go down to kill undead and collect Cursed Skulls.",
-      "Risen Miners drop 2 skulls each. The Grave Golem in the mines drops up to 38 skulls as it loses Health.",
-      "Each team caps at 55 skulls. The mines close as soon as either team hits the cap.",
-      "Each team gets a Grave Golem. More skulls means a stronger Golem.",
-      "Skull counts reset each time the mines open.",
-      "The next mines only open after both lane Golems die.",
-    ],
+    loop: {
+      objective: "The mines open on a timer. Both teams go down to kill undead for Cursed Skulls.",
+      howToWin: "Collect more skulls than the enemy. Skull counts reset each time the mines open.",
+      reward: "Each team gets a Grave Golem that pushes a lane. More skulls make it stronger.",
+      nextRound: "After both lane Golems die.",
+    },
     modPaths: ["hauntedmines.stormmod"],
     timers: [
       { label: "First Mine Warning", galaxyConst: "libMHtM_gv_mMUnderworldStartTime_C" },
-      { label: "Mine Cooldown", galaxyConst: "libMHtM_gv_mMUnderworldEventCooldown_C", note: "real timer is 12s shorter, then the prep phase starts" },
+      { label: "Mine Cooldown", galaxyConst: "libMHtM_gv_mMUnderworldEventCooldown_C", note: "runs 12s shorter, then prep starts" },
       { label: "Prep Phase", galaxyConst: "libMHtM_gv_mMUnderworldPrepDuration_C" },
       { label: "Golem Summon Delay", galaxyConst: "libMHtM_gv_mMUnderworldSummonedBossDuration_C" },
     ],
     summons: [],
     mechanics: [
       {
-        title: "Skull Collection",
-        body: "Collect Cursed Skulls in the mines. Risen Miners drop 2 each. The Grave Golem down there drops skulls at 75%, 50%, and 25% Health, and the rest when it dies. Each team caps at 55 skulls, and the mines close as soon as either team hits the cap.",
+        title: "Skull collection",
+        intro: "Both teams collect skulls in the mines, and each team gets a Golem that scales with its skull count. When either team hits 55, the event ends and the lane Golems spawn.",
+        rows: [
+          ["Risen Miner", "2"],
+          ["Grave Golem in the mines", "At 75%, 50% and 25% Health and on death, up to 38 total"],
+          ["Cap", "55 per team"],
+        ],
         codeBlockSpec: {
           galaxyFile: MHTM,
           matchPattern: "libMHtM_gv_mMUnderworldSkullCollected",
@@ -383,13 +497,33 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Golem Power Scaling",
-        body: "Each team's Grave Golem gets stronger with every skull that team collected.",
+        title: "Grave Golem (lane)",
+        intro: "Each team's Grave Golem spawns 30s after the mines event ends and pushes its lane. Its Basic Attack only hits Structures. Each skull stack makes it stronger, but skulls give less past about 27.",
+        rows: [
+          ["Health", "4,000 before skulls. Health and damage scale with game time."],
+          ["Skull stacks", "floor(−0.0054n² + 1.2913n) for n skulls, e.g. 51 stacks at 50 skulls, 54 at 55"],
+          ["Per stack", "+7% max Health and +7% damage"],
+          ["Basic Attack", "140 damage to Structures every 1.5s in 2 range"],
+          ["Mega Smash", "2s after the cast, 150 damage and a 2s stun to all enemies within 4.5 range. 10s cooldown. Cast when an enemy Hero is within 4.5 range."],
+          ["Binding Roots", "At enemy Heroes 4 to 8 range away. After 1.5s, roots enemies in 2 range for 3s: 50 damage on hit, then 40 per second. 15s cooldown."],
+          ["Against non-Heroes", "Double damage to minions, mercs and summons. Mega Smash also deals double damage to Structures."],
+        ],
         codeBlockSpec: {
           galaxyFile: MHTM,
           matchPattern: "-0.0054",
           contextLines: 10,
         },
+      },
+      {
+        title: "Grave Golem (mines)",
+        intro: "The neutral boss in the mines. It drops 8 skulls each time it falls below 75%, 50% and 25% Health, and 14 when it dies.",
+        rows: [
+          ["Health", "9,000 at 0:00, scales with game time"],
+          ["Basic Attack", "250 damage every 1s in 2 range"],
+          ["Mega Smash", "2s after the cast, 485 damage and a 2s stun to all enemies within 4.5 range. 10s cooldown."],
+          ["Binding Roots", "At a point within 8 range. After 1.5s, roots enemies in 2 range for 3s: 160 damage on hit, then 80 per second. 15s cooldown."],
+          ["Against non-Heroes", "Double damage to minions, mercs and summons"],
+        ],
       },
     ],
   },
@@ -403,12 +537,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Defeat Guardians", description: "Slay 40 Guardians before the enemy team to bring forth a mighty Punisher.", image: "infernal-shrines-2.jpg" },
       { title: "Beware the Punisher", description: "Punishers have one of three devastating powers. Be careful, they focus on attacking Heroes above all else.", image: "infernal-shrines-3.jpg" },
     ],
-    summary: [
-      "Each round, one of three Shrines activates. It is almost never the same Shrine as last round.",
-      "A Hero activates the Shrine to start it. Then both teams race to kill 40 Guardians. First to 40 wins it.",
-      "Winning a Shrine summons an Arcane, Frozen, or Mortar Punisher. It pushes the lane closest to that Shrine.",
-      "The Punisher type almost always changes each round too. It is rerolled together with the Shrine.",
-    ],
+    loop: {
+      objective: "One of three Shrines activates. A Hero channels it to start the fight.",
+      howToWin: "Kill 40 Guardians before the enemy team.",
+      reward: "The winner gets a Punisher (Arcane, Frozen or Mortar) in the lane closest to the Shrine, and 2 Regen Globes.",
+      nextRound: "The Shrine timer restarts when the Punisher dies.",
+    },
     modPaths: ["infernalshrines.stormmod", "infernalshrinesdata.stormmod"],
     timers: [
       { label: "First Shrine Activation", seconds: 180, note: "after a 30s warning" },
@@ -424,8 +558,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     ],
     mechanics: [
       {
-        title: "Shrine and Punisher Rolls",
-        body: "Each round picks one of three Shrines and one of three Punishers (Arcane, Frozen, or Mortar). Both are rolled together. If either one matches last round, the game rolls again, so both usually change. It stops after 15 tries, so a repeat can happen, but it is very rare.",
+        title: "Shrine and Punisher rolls",
+        intro: "The Shrine and Punisher type almost always differ from last round. You will see each Punisher type once before any type repeats.",
+        rows: [],
         codeBlockSpec: {
           galaxyFile: MSHE,
           matchPattern: "libMSHE_gv_mMISLastShrine",
@@ -434,7 +569,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "40 Guardians → Punisher",
-        body: "A Hero channels on the active Shrine to start it. Up to 10 Guardians (also called Skeletal Defenders) are up at once, and the Shrine tops them back up every 5 seconds. Both teams race to 40 kills. The first team there gets a Punisher and 2 Regen Globes.",
+        intro: "A Hero channels the Shrine to start it. Then both teams farm Guardians, and the first to 40 kills wins.",
+        rows: [
+          ["Guardians up at once", "10"],
+          ["Refill", "Every 5s"],
+          ["Reward", "Punisher + 2 Regen Globes"],
+        ],
         codeBlockSpec: {
           galaxyFile: MSHE,
           matchPattern: "libMSHE_gv_mMDiabloShrineCursedEventTotal_C",
@@ -442,13 +582,44 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Punisher Lane Selection",
-        body: "The Punisher pushes the lane closest to its Shrine and goes for enemy Heroes first. It leaps at a Hero and chases them for a while, then goes back to its lane. Its leap targets a point, not a unit. If a Gate is on that point, the leap lands short so the Punisher does not end up on the Gate. The landing still damages Structures in range.",
+        title: "Punisher",
+        intro: "The Punisher pushes the lane closest to its Shrine. Its normal Basic Attack ignores Heroes. It goes after Heroes with Punish, then fixates on one for a few seconds and returns to its lane.",
+        rows: [
+          ["Health", "14,500 at 0:00. Health and damage scale with game time."],
+          ["Basic Attack", "320 damage every 1s in 1.5 range to minions, mercs, summons and Structures. Each hit kills lane minions and summons within 1 range of the target."],
+          ["Punish", "Leaps to the nearest Hero or Town Gate within 10 range. On landing, 1 damage and a 1s stun in 3 range, and kills lane minions and summons. 15s cooldown, first use 5s after spawn."],
+          ["Fixate", "After Punish, chases the nearest Hero within 10 range for up to 4s: 160 damage every 0.5s in 2 range, and reveals the target. Then it stands still for 1.25s. 10s cooldown."],
+          ["Town Gates", "350 damage per hit during Fixate"],
+          ["Slows", "Immune to slows and Attack Speed reductions"],
+        ],
         codeBlockSpec: {
           galaxyFile: MSHE,
           matchPattern: "libMSHE_gv_mMDiabloShrinesPunisherPushLane = AILaneWaypointGetClosestLane",
           contextLines: 8,
         },
+      },
+      {
+        title: "Arcane Punisher",
+        intro: "Spawns orbs that sweep beams in a circle.",
+        rows: [
+          ["Arcane Orb", "Every 2.5s, an orb 3, 7 or 10 range from the Punisher. After 1.5s it sweeps a beam about 6 range long in a circle. Lasts 9s."],
+          ["Beam damage", "53 every 0.25s, half to Structures. +8 per minute of game time."],
+        ],
+      },
+      {
+        title: "Frozen Punisher",
+        intro: "Drops icy blasts on nearby Heroes and around itself.",
+        rows: [
+          ["Frozen blast", "Every 10s, marks each enemy Hero within 8 range and 5 random spots 3 to 7 range away. Each mark explodes after 2s for 120 damage in 3.25 range. +7 per minute of game time."],
+          ["Root and disable", "Roots units for 1.5s. Disables Structures other than the Core for 3s."],
+        ],
+      },
+      {
+        title: "Mortar Punisher",
+        intro: "Shells targets at range while it walks.",
+        rows: [
+          ["Mortar", "Every 3s, up to 2 targets within 12 range, Heroes first, then Structures, then minions. Skips targets within 4.5 range. 3 shells per target, 115 damage each in 1.5 range. +17 per minute of game time."],
+        ],
       },
     ],
   },
@@ -462,12 +633,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Hold the Temples", description: "Stand firm and the Temple will unleash a blistering onslaught on your enemy's forts!", image: "sky-temple-2.jpg" },
       { title: "Defend the Temples", description: "Guardians will try to wrest control of their Temples from your team. Hold them off to keep the Temple's power for yourselves!", image: "sky-temple-3.jpg" },
     ],
-    summary: [
-      "Temples activate through the whole game. Each round has 1 or 2 active Temples.",
-      "A Temple shoots enemy Structures while your team holds it. After 40 shots, the last 5 fire on their own for the team that holds it.",
-      "Guardians wake up in waves to take the Temple back.",
-      "When all active Temples are done, the next round starts 2 minutes later, with a 30-second warning.",
-    ],
+    loop: {
+      objective: "1 or 2 Temples activate. Stand on one to capture it.",
+      howToWin: "The Temple only shoots while your team holds it uncontested.",
+      reward: "Each Temple fires up to 45 shots at enemy Structures. Guardians spawn to take it back.",
+      nextRound: "2:00 after all active Temples are done, with a 30s warning.",
+    },
     modPaths: ["skytemple.stormmod", "skytempledata.stormmod"],
     timers: [
       { label: "First Temple", galaxyConst: "libMLCP_gv_mMSkyTempleFirstTempleStartTime_C" },
@@ -477,8 +648,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     summons: [],
     mechanics: [
       {
-        title: "Temple Capture",
-        body: "Stand on a Temple to take it. It shoots enemy Structures while you hold it uncontested. If the enemy contests it or you leave, it stops. After 40 shots, the last 5 fire fast and on their own for your team.\n\nOnly those last 5 shots fire without you. Before that, the Temple only shoots while your team holds both the Temple and its beacon. Leave early and it stops.\n\nEach Temple has Guardians that wake up to take it back: 1 big Guardian on the first capture, 2 ranged Guardians after 10 shots, and 2 more after 25. They only spawn once per Temple. The big Guardian drops a Regen Globe.",
+        title: "Temple capture",
+        intro: "Stand on the Temple to make it shoot. It only fires while your team holds it and no enemy Heroes contest it. After 40 shots, the last 5 fire on their own, even if you leave. The Temple itself can't be attacked.",
+        rows: [
+          ["Shot", "450 damage to one Structure every 1s. Only hits Structures."],
+          ["Final volley", "After a 4s charge, 5 shots of 450 damage, about 0.2s apart"],
+          ["Scaling", "+20 damage per shot per minute of game time, set when the Temple activates"],
+        ],
         codeBlockSpec: {
           galaxyFile: MLCP,
           matchPattern: "libGame_gf_CapturePointCreate(UnitLastCreated(), libMLCP_gv_mMSkyTempleTempleCaptureRadius_C",
@@ -486,8 +662,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Cannon Target Selection",
-        body: "Each Temple has its own fixed list of enemy towns. It only moves to the next town once the current one is dead. In a town it hits the closest Structure it can: outer buildings first, then the ones around the Fort or Keep, then the Fort or Keep itself. The Core is only a target once every town on the list is gone.",
+        title: "Cannon targets",
+        rows: [
+          ["Town order", "Fixed list per Temple. Next town only when the current one is dead."],
+          ["In a town", "Closest Structure: outer buildings first, then the Fort or Keep group"],
+          ["Core", "Only when every town on the list is gone and the Core isn't invulnerable"],
+        ],
         codeBlockSpec: {
           galaxyFile: MLCP,
           matchPattern: "lv_townOuterLoop, UnitGetPosition(libMLCP_gv_mMSkyTemples",
@@ -495,13 +675,34 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Temple Activation Order",
-        body: "Rounds 1-3 are fixed. Round 1 is Top and Middle, round 2 is Bottom, and round 3 is a random pair (Top+Bottom or Middle+Bottom).\n\nRounds 4-6 balance each other out. Round 4 rolls 1 or 2 Temples, round 5 gets the other count, and round 6 picks the Temples that are behind on activations. From round 7 the count is random, but it can't be the same three rounds in a row. From round 11 on it's fully random and ignores past rounds.",
+        title: "Temple activation order",
+        intro: "The first 3 rounds are always the same. After that the game picks 1 or 2 Temples at random, with a few rules against repeats.",
+        rows: [
+          ["Round 1", "Top + Middle"],
+          ["Round 2", "Bottom"],
+          ["Round 3", "Top + Bottom or Middle + Bottom"],
+          ["Rounds 4-5", "One gets 1 Temple, the other 2"],
+          ["Round 6", "The Temples behind on activations"],
+          ["Round 7+", "1 or 2 at random, never the same count 3 rounds in a row"],
+          ["Same count as last round", "Avoids last round's Temples"],
+        ],
         codeBlockSpec: {
           galaxyFile: MLCP,
           matchPattern: "void libMLCP_gf_MMSkyTempleNextTemplesLogic ()",
           contextLines: 90,
         },
+      },
+      {
+        title: "Temple Guardians",
+        intro: "Guardians wake up when a team starts to capture a Temple and attack both teams. The big Guardian comes first. Two Ranged Guardians join after 10 shots, and two more after 25.",
+        rows: [
+          ["Guardian Health", "4000, +150 per minute"],
+          ["Guardian Basic Attack", "80 damage every 2s in 2.25 range. Also hits other enemies in a 90° arc of 4 range for 40 damage. Double damage to mercs and summons."],
+          ["Mighty Swing", "1.875s wind-up, then 280 damage in a 90° cone of 5 range with a knockback. 8s cooldown. Used when a Hero is within 7 range."],
+          ["Guardian drop", "1 Regen Globe"],
+          ["Ranged Guardian Health", "1200, +35 per minute"],
+          ["Ranged Guardian Basic Attack", "28 damage every 1s in 6 range. Double damage to minions, mercs, summons and Structures."],
+        ],
       },
     ],
   },
@@ -515,13 +716,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Turn in Gems", description: "Relinquish your Gems at one of the Spider Queen's Altars or you will drop them all when you die!", image: "tomb-of-the-spider-queen-2.jpg" },
       { title: "Summon Webweavers", description: "Whichever team turns in enough Gems first will unleash the Webweavers to destroy their enemy's defenses.", image: "tomb-of-the-spider-queen-3.jpg" },
     ],
-    summary: [
-      "Enemy ranged minions drop 1 Gem and enemy Heroes drop 3. Turn them in at the Spider Queen's Altars.",
-      "If you die, you drop every Gem you carried. Only your team can pick them back up, and only in the next 6 seconds.",
-      "Hit the Gem target to summon three Webweavers, one per lane.",
-      "The target starts at 50 Gems, goes up by 5 each time, and caps at 80.",
-      "Webweavers spawn 15 seconds after the turn-in. They lose Health over time, cast Death Wave, and summon Cryptcrawlers.",
-    ],
+    loop: {
+      objective: "Enemy ranged minions drop 1 Gem, enemy Heroes drop 3.",
+      howToWin: "Turn in Gems at the Altars until your team hits its target. It starts at 50.",
+      reward: "Three Webweavers spawn 15s later, one per lane.",
+      nextRound: "Altars open 15s after the last Webweaver dies.",
+    },
     modPaths: ["tombofthespiderqueen.stormmod"],
     timers: [
       { label: "First Altar Activation", galaxyConst: "libMSOC_gv_mMTombSpiderQueenTreasureChestEventDelay_C" },
@@ -535,15 +735,21 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         variants: [{ unitId: "SoulEater", label: "Webweaver" }],
       },
       {
-        label: "Cryptcrawler",
+        label: "Spider",
         modPaths: ["tombofthespiderqueen.stormmod"],
-        variants: [{ unitId: "SoulEaterMinion", label: "Cryptcrawler" }],
+        variants: [{ unitId: "SoulEaterMinion", label: "Spider" }],
       },
     ],
     mechanics: [
       {
-        title: "Gem Turn-In and Escalating Cost",
-        body: "Enemy ranged minions drop 1 Gem. Enemy Heroes drop 3 (Murky and each Lost Viking drop 1). A Hero can carry up to 100 Gems. If you die, your carried Gems drop for your own team to pick back up. Dropped Gems disappear after 6 seconds.\n\nEach team has its own Gem count. Turn in Gems at the Spider Queen's Altars. The target starts at 50, goes up by 5 after each Webweaver wave, and caps at 80.",
+        title: "Gems and cost",
+        intro: "If you die, you drop all your Gems. Only your team can pick them up, and they disappear after 6s.",
+        rows: [
+          ["Ranged minion", "1"],
+          ["Hero", "3 (Murky and each Lost Viking: 1)"],
+          ["Carry cap", "100"],
+          ["Target", "50, +5 for the team that summoned, max 80"],
+        ],
         codeBlockSpec: {
           galaxyFile: MSOC_H,
           matchPattern: "libMSOC_gv_mMTombSpiderQueenActivationAmountStart_C = 50",
@@ -551,13 +757,37 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Webweaver Wave",
-        body: "Hit the target and three Webweavers spawn 15 seconds later, one per lane. They lose Health over time, cast Death Wave, and keep summoning Cryptcrawlers, which last 60 seconds. The Altars close while Webweavers are alive and open again 15 seconds after the last one dies.",
+        title: "Webweaver wave",
+        rows: [
+          ["Spawn", "3, one per lane, 15s after the turn-in"],
+          ["Altars", "Closed while Webweavers live. Open 15s after the last one dies."],
+        ],
         codeBlockSpec: {
           galaxyFile: MSOC,
           matchPattern: "libNtve_gf_CreateUnitsWithDefaultFacing(1, \"SoulEater\", c_unitCreateIgnorePlacement",
           contextLines: 10,
         },
+      },
+      {
+        title: "Webweaver",
+        intro: "A Webweaver walks to its lane at double Movement Speed. It is invulnerable and untargetable until it gets near enemy minions or Structures, and for 4s after. It loses Health every second until it dies. Its Basic Attack never targets Heroes, but Death Wave hits them.",
+        rows: [
+          ["Health", "8000. Health and damage scale with game time."],
+          ["Health loss", "100 every 1s, +1 per minute of game time"],
+          ["Basic Attack", "80 damage every 2s. Double damage to minions, mercs and Structures. Doesn't attack Heroes or summons."],
+          ["Death Wave", "4s cast on a target within 10 range, Structures first, then Heroes. The wave travels 20 range and is 6 wide. 500 damage to each enemy in its path, 665 to minions and mercs. 7s cooldown."],
+          ["Spawn Spiders", "2 Spiders, 2s cast. 20s cooldown."],
+          ["Defensive Structures", "Deal 50% less damage to it"],
+        ],
+      },
+      {
+        title: "Spiders",
+        intro: "Spiders fight in lane for 60s. They attack minions, mercs and Structures, never Heroes.",
+        rows: [
+          ["Health", "900. Health and damage scale with game time."],
+          ["Basic Attack", "80 damage every 1s in melee range. Double damage to minions, mercs and Structures."],
+          ["Defensive Structures", "Deal 50% less damage to them"],
+        ],
       },
     ],
   },
@@ -571,13 +801,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Activate Altars", description: "Periodically Altars will rise across the battlefield. Activate them to have your Bell Towers fire upon the enemy's Core.", image: "towers-of-doom-2.jpg" },
       { title: "Claim Bell Towers", description: "Destroy your enemy's Towers to bring them under your team's control. The more Towers you have, the more damage an altar will do.", image: "towers-of-doom-3.jpg" },
     ],
-    summary: [
-      "You can't attack the enemy Core. It only takes damage from Altars, Sappers, the Headless Horseman, and the Bell Tower barrage when your team holds all 6 Towers.",
-      "An Altar capture deals 1 damage to the enemy Core, plus 1 per Bell Tower your team holds.",
-      "Destroy an enemy Fort to take its whole town. The town rebuilds on your side.",
-      "Bell Towers start as Forts and turn into Keeps when the Waygates open, usually at 12:00.",
-      "Capture the Headless Horseman in the middle to deal 4 damage to the enemy Core.",
-    ],
+    loop: {
+      objective: "Heroes can't attack the enemy Core. Only Altars, Sappers and the Headless Horseman damage it.",
+      howToWin: "Capture Altars when they rise.",
+      reward: "Each Altar capture deals 1 Core damage, +1 per Bell Tower your team holds.",
+      nextRound: "Next Altars after the respawn timer below.",
+    },
     modPaths: ["towersofdoom.stormmod"],
     timers: [
       { label: "First Altars", galaxyConst: "libMTOD_gv_mMToDScoringEventDelay_C" },
@@ -588,8 +817,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     summons: [],
     mechanics: [
       {
-        title: "Altar Captures Deal Core Damage",
-        body: "You can't attack the enemy Core directly. Each Altar capture deals 1 Core damage, plus 1 per Bell Tower your team holds. Sappers and the Headless Horseman also damage the Core.\n\nIf a team holds all 6 Bell Towers, its Core starts shooting the enemy Core. It fires every 6 seconds, then every 3 seconds after the first 6 shots, until the team loses a Tower.",
+        title: "Core damage",
+        intro: "Heroes can't attack the enemy Core. Only Altars, Sappers and the Headless Horseman damage it. If your team holds all 6 Bell Towers, your Core also shoots theirs.",
+        rows: [
+          ["Altar capture", "1 + 1 per Bell Tower held"],
+          ["Headless Horseman", "4"],
+          ["Sapper", "1 per Sapper that reaches the enemy base"],
+          ["All 6 Bell Towers", "Every 6s, every 3s after 6 shots, until you lose a Tower"],
+          ["Core Health", "40"],
+          ["Core defense", "Shells enemies in its base for 150 damage, +25 per minute"],
+        ],
         codeBlockSpec: {
           galaxyFile: MTOD,
           matchPattern: "void libMTOD_gf_MMToDAltarFireCannons",
@@ -598,7 +835,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Waygates and Headless Horseman",
-        body: "Bell Towers start as Forts and turn into Keeps when the Waygates open, usually at 12:00. If Altars are up at that time, the Waygates wait until that round ends. Capturing the Headless Horseman in the middle deals 4 damage to the enemy Core.",
+        intro: "Destroy an enemy Fort and its town switches sides and rebuilds as yours.",
+        rows: [
+          ["Bell Towers", "Forts until the Waygates open, then Keeps"],
+          ["Waygates", "Usually 12:00. They wait for the current Altar round to end."],
+        ],
         codeBlockSpec: {
           galaxyFile: MTOD,
           matchPattern: "void libMTOD_gf_MMToDBossCampFireCannons",
@@ -606,13 +847,37 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Altar Spawn Patterns",
-        body: "Altars spawn in one of these sets: both Top Altars, Middle alone, Bottom alone, Middle+Bottom, or a 3-Altar set (Top pair+Middle or Top pair+Bottom). The two Top Altars always spawn together. The 1st and 5th spawns are always a 3-Altar set, and those are the only 3-Altar spawns in a match. The other spawns from 2 to 10 go through the four smaller sets with no repeats until all four have come up. The pool refills after the 6th spawn. From the 11th spawn on it's fully random, so repeats can happen.",
+        title: "Altar spawn patterns",
+        intro: "The two Top Altars always come as a pair. Spawns 1 and 5 are the only 3-Altar spawns. The sets come from map data and are not yet verified in-game.",
+        rows: [
+          ["Sets", "Top pair, Middle, Bottom, Middle + Bottom, or 3 Altars (Top pair + Middle or Bottom)"],
+          ["Other spawns 2-10", "The 4 smaller sets, no repeats until all 4 come up. Pool refills after spawn 6."],
+          ["Spawn 11+", "Random small set, repeats possible"],
+        ],
         codeBlockSpec: {
           galaxyFile: MTOD,
           matchPattern: "void libMTOD_gf_MMToDDefineNextAltarsandCreatePreviews ()",
           contextLines: 65,
         },
+      },
+      {
+        title: "Headless Horseman",
+        intro: "The boss camp. Capturing it fires 4 shots at the enemy Core, 1 damage each. Nothing walks down a lane. The camp respawns 5 minutes later.",
+        rows: [
+          ["Health", "13,000. Health and damage scale with game time."],
+          ["Basic Attack", "180 damage to every enemy in a sweep in front of him, once per second. Double damage to summons."],
+          ["Flying Head", "When a non-minion enemy is within 11 range, he throws his head. It flies for up to 6s and spits one fireball at an enemy within 8 range: 108 damage in 2.25 range, then 27 every 0.5s for 3s. 3s cooldown after the head returns."],
+        ],
+      },
+      {
+        title: "Sappers",
+        intro: "The siege camp on this map. Captured Sappers walk down a lane and blow themselves up on enemy Structures. A Sapper that reaches the enemy base fires one shot at the Core for 1 damage, then dies.",
+        rows: [
+          ["Health", "1,800. Health and damage scale with game time."],
+          ["Basic Attack", "45 damage every 1s at 4 range. Enemies within 1 range of the impact take 75%. Double damage to minions, mercs and summons."],
+          ["Charge", "Sees an enemy Structure within 12 range, stops for 0.375s, then charges. Gains Movement Speed as it runs and takes no damage from Structures."],
+          ["Explosion", "1,750 damage to Structures, 187 to other units in 2.25 range. Heroes take no damage."],
+        ],
       },
     ],
   },
@@ -626,12 +891,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Control the Protector", description: "The Triglav Protector mech is controlled by two players: one pilot and one gunner. Work together!", image: "volskaya-foundry-2.jpg" },
       { title: "Destroy Everything", description: "The Protector's abilities deal incredible damage to structures and Heroes alike. Use it to lay waste to your enemy.", image: "volskaya-foundry-3.jpg" },
     ],
-    summary: [
-      "Take the Capture Point to get the Triglav Protector. The point moves between three spots.",
-      "The Protector is a two-seat mech. One Hero drives, the other shoots.",
-      "The Protector lasts 50 seconds, plus 3 seconds per minute of game time.",
-      "The first point opens at 3:00, after a 30-second warning. After that, the point opens 3:00 after the Protector dies.",
-    ],
+    loop: {
+      objective: "A Capture Point activates in one of 3 spots.",
+      howToWin: "Hold the point until capture hits 100%. Two Heroes then get in the Protector: one drives, one shoots.",
+      reward: "The Triglav Protector, for 50s + 3s per minute of game time.",
+      nextRound: "3:00 after the Protector dies.",
+    },
     modPaths: ["volskayamechanics.stormmod", "volskayadata.stormmod"],
     timers: [
       { label: "First Capture Point Cooldown", galaxyConst: "libVLSK_gv_mechanicInitialSpawnTimerDuration_C" },
@@ -659,7 +924,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Capture Point",
-        body: "Take the Capture Point and hold it until capture hits 100% to get the Protector. Control can drain while the point is empty or being flipped, but capture progress never goes down. If enemy Heroes contest at 99%, it goes to overtime and you wait for the Protector.",
+        intro: "Capture progress never goes down, only control does. If the enemy contests at 99%, it goes to overtime.",
+        rows: [],
         codeBlockSpec: {
           galaxyFile: VLSK,
           matchPattern: "libVLSK_gv_capturePointContestTimeGoal_C = 3.0",
@@ -667,8 +933,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Pilot & Gunner Roles",
-        body: "The first player in the Protector is the pilot, the second is the gunner. Players can get out and another Hero can take the empty seat, but pilot and gunner can no longer switch with a Swap ability.",
+        title: "Pilot and gunner",
+        intro: "First Hero in drives, the second shoots. Swap moves you to the empty seat, but two Heroes can't trade seats.",
+        rows: [
+          ["Swap cooldown", "10s"],
+          ["Leaving", "Another Hero can take the empty seat"],
+        ],
         codeBlockSpec: {
           galaxyFile: VLSK,
           matchPattern: "UnitGetType(libGame_gf_UseVehicleVehicleUnit()) == \"VolskayaVehicle\"",
@@ -676,13 +946,31 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Protector Duration Scales With Game Time",
-        body: "The Protector's duration is set when it spawns: 50 seconds plus 3 seconds per minute of game time. At 10:00 that's 80 seconds. The timer runs even when nobody is inside, and the mech dies when it hits 0.",
+        title: "Triglav Protector: pilot",
+        intro: "The pilot moves the Protector and uses Charge, Rocket Fist and Shield Emitter. The timer starts when it spawns and keeps running while it is empty.",
+        rows: [
+          ["Health", "11500. Health and Basic Attack damage scale with game time."],
+          ["Duration", "50s + 3s per minute of game time, e.g. 80s at 10:00"],
+          ["Basic Attack", "130 damage every 1.25s in 2 range. Double damage to Structures."],
+          ["Charge", "0.5s cast, charges a target within 10 range and deals 160 damage within 2 range on arrival. Non-Heroes take 960. 8s cooldown."],
+          ["Rocket Fist", "Fist in a line up to 16 range. 150 damage to the first Hero or Structure hit. Heroes are stunned and pushed for 0.5s to 1.94s (longer when closer). Structures are disabled for 4s. Minions in its path die. 14s cooldown."],
+          ["Shield Emitter", "+25 Armor for 3s (+35 with Neural Link). Nearby allied Heroes get a 500 Shield for 3s. 16s cooldown."],
+          ["Neural Link", "With both seats filled: +10 Armor, +50% Basic Attack damage, +25% ability damage, 25% faster cooldowns"],
+        ],
         codeBlockSpec: {
           galaxyFile: VOLV,
           matchPattern: "UnitBehaviorSetDuration(libMapM_gv_vehicle[lv_pilotIndex].lv_unit_Vehicle, \"VehicleDragonTimedLife\"",
           contextLines: 6,
         },
+      },
+      {
+        title: "Triglav Protector: gunner",
+        intro: "The gunner fires the Protector's long-range weapons. Gatling Cannon uses Energy: 32 max, 3.5 per second while not firing.",
+        rows: [
+          ["Particle Cannon", "Activate to charge. Range grows from 4 to 19 over 3s. Reactivate to fire for 190 damage within 2.5 range of the target point. 4s cooldown."],
+          ["Gatling Cannon", "Toggle. Fires a missile every 0.125s at a point within 10 range, 38 damage to the nearest enemy there, 1 Energy each (4s at full Energy). 50% less damage to Structures. Other gunner abilities are disabled while it fires."],
+          ["Scorching Laser", "Line 12 range long, starting within 10 range. 60 damage, then it explodes after 1s for 380 damage. 10s cooldown."],
+        ],
       },
     ],
   },
@@ -696,26 +984,29 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Collect Warheads", description: "Pick up a Warhead to activate your Nuke. Use it or you will drop it when you die!", image: "warhead-junction-2.jpg" },
       { title: "Call Down the Thunder", description: "Launch Nukes to devastate the enemy team's fortifications.", image: "warhead-junction-3.jpg" },
     ],
-    summary: [
-      "Warheads spawn across the map. Picking one up is a 5-second channel.",
-      "You can't fire the Nuke right after pickup. If you get CC'd while launching, the Nuke goes on a 5-second cooldown.",
-      "Nukes deal 1750 damage to enemy non-Heroes, plus 70 per minute of game time. Enemy Heroes take 30% of their max Health instead.",
-      "The Core also nukes enemy Heroes near it on a timer. The Slime Boss is just a merc camp.",
-    ],
+    loop: {
+      objective: "Warheads spawn across the map in waves.",
+      howToWin: "Pick up a Warhead (5s channel), then fire the Nuke at enemy Structures.",
+      reward: "Each Nuke deals 1750 + 70 per minute to non-Heroes, and 30% max Health to Heroes.",
+      nextRound: "3:05 after the last Warhead of a wave is picked up, with a 30s warning.",
+    },
     modPaths: ["warheadjunction.stormmod", "warheadjunctiondata.stormmod"],
     timers: [
       { label: "First Warheads", galaxyConst: "libMSC2_gv_mMSC2FirstEventDelay_C" },
       { label: "Pickup Channel", galaxyConst: "libMSC2_gv_mMSC2NukeArmingDuration_C" },
       { label: "Warhead Warning", galaxyConst: "libMSC2_gv_mMSC2EventWarningDelayGasCanister_C" },
-      { label: "Dropped Warhead Expiration", galaxyConst: "libMSC2_gv_mMSC2NukeExpireDuration_C" },
       { label: "Interrupted Nuke Cooldown", galaxyConst: "libMSC2_gv_mMSC2NukeInterruptDelay_C" },
       { label: "Damage Scaling Interval", galaxyConst: "libMSC2_gv_mMSC2NukeDamageScalingDelay_C" },
     ],
     summons: [],
     mechanics: [
       {
-        title: "Arming & Interruption",
-        body: "Picking up a Warhead is a 5-second channel. After pickup, the Nuke is locked for 5 seconds. If you get CC'd while launching, it goes on a 5-second cooldown.",
+        title: "Arming and interrupts",
+        rows: [
+          ["Pickup", "5s channel"],
+          ["After pickup", "Nuke locked for 5s"],
+          ["CC during launch", "5s cooldown"],
+        ],
         codeBlockSpec: {
           galaxyFile: MSC2,
           matchPattern: "NukeCCedCooldownModifyUnit",
@@ -723,8 +1014,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Damage & Scaling",
-        body: "Nukes deal 1750 damage to enemy non-Heroes, plus 70 per minute of game time at pickup. Enemy Heroes in the blast take 30% of their max Health instead. The Core also nukes enemy Heroes near it on a timer. The Slime Boss is a separate merc camp and has nothing to do with Core nukes.",
+        title: "Damage",
+        intro: "Nukes deal flat damage to Structures and minions. Heroes take 30% of their max Health instead.",
+        rows: [
+          ["Non-Heroes", "1750 + 70 per minute since gates open, set at pickup, no cap"],
+          ["Forts, Keeps, Core", "×1.25, plus a burn of 120 per tick, +4.8 per scaling step"],
+          ["Ground burn", "250 per tick to non-Heroes, 2.5% max Health per tick to Heroes"],
+        ],
         codeBlockSpec: {
           galaxyFile: MSC2,
           matchPattern: "NukeDamageScalingOnPickup",
@@ -732,13 +1028,26 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Warhead Waves",
-        body: "Most waves spawn 2 Warheads in 2 different lanes. The empty lane is never the same twice in a row. The 1st and 4th waves are different: one lane gets 2 Warheads. The next wave spawns 3:05 after the last Warhead of the current wave is picked up, with a 30-second warning.\n\nIf you die with a Nuke, you drop it and either team can pick it up. Dropped Warheads disappear after 2 minutes.",
+        title: "Warhead waves",
+        intro: "Die with a Nuke and you drop it for either team. Dropped Warheads don't expire.",
+        rows: [
+          ["Most waves", "2 Warheads in 2 different lanes. The empty lane never repeats twice in a row."],
+          ["Waves 1 and 4", "2 Warheads in one lane, plus middle Warheads in other lanes. Usually 3 total."],
+          ["Next wave", "3:05 after the last Warhead is picked up, with a 30s warning"],
+        ],
         codeBlockSpec: {
           galaxyFile: MSC2,
           matchPattern: "void libMSC2_gf_MMSC2SpawnNukeCanisters",
           contextLines: 40,
         },
+      },
+      {
+        title: "The Core",
+        intro: "The Core launches its own Warhead at the closest enemy Hero in its attack range. The blast only damages Heroes.",
+        rows: [
+          ["Basic Attack", "220 damage every 1s at 8 range"],
+          ["Launch Warhead", "1.5s channel. The Warhead lands 4s later and deals 30% of max Health to every enemy Hero within 7 range. 18s cooldown."],
+        ],
       },
     ],
   },
@@ -752,14 +1061,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Cavalry", description: "Cavalry soldiers charge down each lane when summoned granting increased damage and movement speed to nearby Allied Heroes.", image: "alterac-pass-2.jpg" },
       { title: "Generals", description: "Each team’s Core has been replaced by a General who fights against attacking enemies. Destroying a Keep reduces the General’s Armor.", image: "alterac-pass-3.jpg" },
     ],
-    summary: [
-      "Capture the enemy Prison Camp to free your Cavalry.",
-      "Channel the enemy Prison Camp for 3 seconds to start the breakout, then hold it until the timer runs out.",
-      "The breakout timer starts at 25 seconds, goes up by 10 each round, and caps at 55.",
-      "First team to finish its breakout gets one Cavalry per lane.",
-      "Enemy Heroes can stop the breakout by channeling the camp. Guards can also take it back.",
-      "Each camp has 1 Guard in the first round and 1 more each round, up to 4.",
-    ],
+    loop: {
+      objective: "Capture the enemy Prison Camp with a 3s channel.",
+      howToWin: "Hold the camp until your breakout timer runs out. The first team to finish frees its Cavalry.",
+      reward: "One Cavalry per lane, 15s later. They push toward the enemy General, which loses Armor for every lane you clear.",
+      nextRound: "Random 110-150s, minus 2s per minute of game time (max 60s less).",
+    },
     modPaths: ["alteracpass.stormmod"],
     timers: [
       { label: "Capture Time (Round 1)", galaxyConst: "libMMAP_gv_captureFlagVictoryTimeGoalStart_C" },
@@ -768,7 +1075,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Hero Channel", galaxyConst: "libMMAP_gv_heroTimeToCap_C" },
       { label: "Guard Retake Channel", galaxyConst: "libMMAP_gv_minionTimeToCap_C" },
       { label: "Defender Respawn", galaxyConst: "libMMAP_gv_defenderRespawnTime_C" },
-      { label: "Prison Camp Respawn", galaxyConst: "libMMAP_gv_eventRespawnDurationMin_C", note: "110-150s, shrinks as the game goes on" },
+      { label: "Prison Camp Respawn", galaxyConst: "libMMAP_gv_eventRespawnDurationMin_C", note: "110-150s, -2s per minute of game time" },
     ],
     summons: [
       {
@@ -789,8 +1096,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     ],
     mechanics: [
       {
-        title: "Capturing the Prison Camp",
-        body: "Channel an enemy Prison Camp for 3 seconds to start the breakout, then hold it until the timer runs out. Enemy Heroes can stop it by channeling the camp. Guards can take it back too, but their channel is 10 seconds.",
+        title: "Prison Camp capture",
+        intro: "Channel the enemy camp to start your breakout, then keep the enemy off it until the timer runs out. They stop it by channeling the camp back.",
+        rows: [
+          ["Hero channel", "3s"],
+          ["Breakout timer", "25s, +10 per round, max 55"],
+          ["Guards retake", "10s channel"],
+        ],
         codeBlockSpec: {
           galaxyFile: MMAP,
           matchPattern: "lv_victoryProgress -= libMMAP_gv_captureFlagCheckPeriod_C",
@@ -798,8 +1110,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Escalating Capture Time",
-        body: "The Prison Camp timer starts at 25 seconds, goes up by 10 each round, and caps at 55. Each camp has 1 Guard in the first round and 1 more each round, up to 4. Guards respawn 5 seconds after they die.\n\nThe next round comes a random 110-150 seconds later, minus 2 seconds per minute of game time (up to 60 seconds less).",
+        title: "Guards",
+        rows: [
+          ["Per camp", "1 in round 1, +1 per round, max 4"],
+          ["Respawn", "5s"],
+        ],
         codeBlockSpec: {
           galaxyFile: MMAP,
           matchPattern: "captureFlagVictoryTimeGoal < libMMAP_gv_captureFlagVictoryTimeGoalMax_C",
@@ -807,12 +1122,33 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Cavalry Reinforcements",
-        body: "The winning team gets one Cavalry per lane (3 total), 15 seconds after the breakout. They push all lanes at once and attack enemies and Structures. Nearby allied Heroes get +10% damage and +30% Movement Speed, and nearby allied Minions move faster.",
+        title: "Cavalry",
+        rows: [
+          ["Count", "3, one per lane"],
+          ["Delay", "15s after the breakout"],
+          ["Aura", "Allied Heroes within 6.75: +10% damage, +30% Movement Speed"],
+          ["Minions", "Nearby allied minions move faster"],
+        ],
         codeBlockSpec: {
           galaxyFile: MMAP,
           matchPattern: "libMMAP_gv_aVMechanics[lp_team].lv_cavalryUnitType",
           contextLines: 10,
+        },
+      },
+      {
+        title: "The General",
+        intro: "The Core is a General that fights back. It gets +20 Armor for each lane that still has a living town. When the last town in a lane falls (usually the Keep), it loses that 20.",
+        rows: [
+          ["Armor", "+20 per lane with a living town, +60 at the start"],
+          ["Basic Attack", "330 damage"],
+          ["Whirlwind", "3s channel, 220 damage every 0.5s in 3.5 range. 12s cooldown."],
+          ["Charge", "Dashes to a target within 7 range for 330 damage. 6s cooldown."],
+          ["Against non-Heroes", "Whirlwind and Charge deal double damage to minions, mercs, summons and Structures"],
+        ],
+        codeBlockSpec: {
+          galaxyFile: MMAP,
+          matchPattern: "UnitBehaviorRemove(libGame_gv_teams[lv_victimTeam].lv_core, \"WarchiefAlive\", 1);",
+          contextLines: 4,
         },
       },
     ],
@@ -827,13 +1163,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Free the Dragon Knight", description: "While activated, bring a Hero to the statue to free him from his prison!", image: "dragon-shire-2.jpg" },
       { title: "Devastate Enemy Forts", description: "Use the Dragon's immense power to level enemy Forts!", image: "dragon-shire-3.jpg" },
     ],
-    summary: [
-      "Hold the Sun Shrine (top) and the Moon Shrine (bottom) at the same time to unlock the Dragon Altar.",
-      "Channel the Altar for 3 seconds to get the Dragon Knight. Moving, taking damage, or losing a Shrine cancels the channel.",
-      "Shrines take 4 seconds to capture and stay yours until the enemy takes them.",
-      "The Dragon Knight lasts until it dies or its timer runs out. The Shrines come back 90 seconds after that.",
-      "It lasts 55 seconds, plus 1 second for every full 30 seconds of game time.",
-    ],
+    loop: {
+      objective: "Hold the Sun Shrine (top) and Moon Shrine (bottom).",
+      howToWin: "Channel the Dragon Altar for 3s while your team holds both.",
+      reward: "The Dragon Knight, for 55s + 1s per full 30s of game time.",
+      nextRound: "Shrines return 90s after the Dragon Knight ends.",
+    },
     modPaths: ["dragonshire.stormmod"],
     timers: [
       { label: "Shrine Activation Warning", galaxyConst: "libMapM_gv_mMGardensDragonWarningTime_C" },
@@ -855,8 +1190,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     ],
     mechanics: [
       {
-        title: "Holding Both Shrines",
-        body: "Shrines take 4 seconds to capture and don't decay when you leave. You can only channel the Dragon Altar while your team holds both Shrines. If the enemy takes a Shrine back before the 3-second channel ends, the Altar locks again.",
+        title: "Holding both Shrines",
+        intro: "Shrines don't decay, so you only lose one if the enemy takes it. Taking a Shrine back during the channel locks the Altar again.",
+        rows: [
+          ["Capture", "4s"],
+          ["Altar channel", "3s"],
+          ["Channel cancels on", "Damage taken, or losing a Shrine"],
+        ],
         codeBlockSpec: {
           galaxyFile: MAPM,
           matchPattern: "lv_chaosTowersOwned == libMapM_gv_mMGardensDragonDragonTowerObeliskCount_C",
@@ -864,8 +1204,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Dragon Knight Duration Scales With Game Time",
-        body: "The Dragon Knight's duration isn't fixed. It lasts 55 seconds plus 1 second for every full 30 seconds of game time, unless it dies first. That's 2 seconds per minute, but it goes up every half minute: at 10:00 the Knight lasts 75 seconds, at 10:30 it lasts 76.",
+        title: "Dragon Knight",
+        intro: "One Hero controls the Dragon Knight. It is permanently Unstoppable. Its Basic Attack and Flame Breath deal double damage to minions, mercs and Structures, and it takes 60% less damage from defensive Structures.",
+        rows: [
+          ["Health", "8350. Health and Basic Attack damage scale with game time."],
+          ["Duration", "55s + 1s per full 30s of game time, e.g. 75s at 10:00 and 76s at 10:30"],
+          ["Basic Attack", "180 damage every 1s in 2 range"],
+          ["Flame Breath", "60° cone out to 10 range for 85 damage. The ground then burns for 10 damage every 0.25s for 4s (160 total). 6s cooldown."],
+          ["Savage Charge", "Targets an enemy Hero within 7 range. After 0.625s it charges, deals 450 damage and knocks the Hero far back. Can't target minions, summons or Structures. 10s cooldown."],
+          ["Death", "Knocks back enemies within 8 range"],
+        ],
         codeBlockSpec: {
           galaxyFile: MAPM,
           matchPattern: "IntToFixed((FixedToInt(libMapM_gv_mMGardensDragonDragonKnightStartingTime_C)+2*FixedToInt(TimerGetElapsed(libGame_gv_gameTimer))/60))",
@@ -884,13 +1232,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Escort Payload", description: "Stand next to the payload and move it to its destination. Prevent the enemy from trying to do the same.", image: "hanamura-temple-2.jpg" },
       { title: "Bombard your Enemy", description: "Once a team escorts the payload to its destination, it will fire upon the enemy’s forts!", image: "hanamura-temple-3.jpg" },
     ],
-    summary: [
-      "One neutral payload spawns in the middle. Both teams fight over it and push it toward their own end.",
-      "Up to three allied Heroes near the payload make it move faster. Enemy Heroes can contest it to stop it.",
-      "It's a tug-of-war. If the enemy pushed it first, you have to roll it back to the middle before it moves toward your end.",
-      "The first payload spawns at 3:00. The next one spawns 3:00 after a delivery, with a 30-second warning.",
-      "Once delivered, the payload fires 12 shots at enemy Structures. It only hits the Core once nothing else is left.",
-    ],
+    loop: {
+      objective: "One payload spawns in the middle. Both teams fight over it.",
+      howToWin: "Escort it to your end. Up to 3 allied Heroes near it make it faster.",
+      reward: "The payload fires 12 shots at enemy Structures.",
+      nextRound: "3:00 after a delivery, with a 30s warning.",
+    },
     modPaths: ["hanamura.stormmod", "hanamuradata.stormmod"],
     timers: [
       { label: "Payload Cooldown", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "from gates open or the last delivery; includes the 30s warning" },
@@ -898,8 +1245,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     summons: [],
     mechanics: [
       {
-        title: "Payload Escort",
-        body: "Up to three allied Heroes near the payload push it forward. More Heroes means more speed, but a fourth adds nothing. If enemy Heroes are near it too, it's contested and stops until one side leaves. If nobody is near it, it stops where it is.",
+        title: "Payload escort",
+        intro: "Up to 3 allied Heroes near the payload make it move faster. A 4th adds nothing. With no Heroes near it, it stops. The payload can't be attacked.",
+        rows: [
+          ["1 Hero within 8 range", "2.25 Movement Speed"],
+          ["2 Heroes", "2.75"],
+          ["3 Heroes", "3.25"],
+        ],
         codeBlockSpec: {
           galaxyFile: NPLD,
           matchPattern: "Payload_AllyMonitor_1",
@@ -907,8 +1259,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Contested Stall",
-        body: "If both teams have Heroes near the payload, it's contested. It stops moving and neither team makes progress.",
+        title: "Contested payload",
+        intro: "With Heroes from both teams near it, the payload stops and nobody makes progress.",
+        rows: [],
         codeBlockSpec: {
           galaxyFile: NPLD,
           matchPattern: "Payload_ContestedMonitor_Enabled_Func",
@@ -916,8 +1269,15 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Delivery: 12-Shot Volley",
-        body: "When the payload arrives it fires 12 shots at enemy Structures. It checks the two enemy Fort towns first and hits the one with more Structure Health left, then does the same for the Keep towns. It only hits the Core once nothing else is left.\n\nAllied Heroes within 12 range of the payload also get a Regen Globe pickup when it arrives.",
+        title: "Delivery: 12 shots",
+        rows: [
+          ["Damage", "2165 to one Structure. 1732 against the Core. No splash."],
+          ["Firing rhythm", "Volleys of 3 shots, 0.75s apart, then a 2s pause. Each shot lands 1.5s after launch."],
+          ["Town", "One enemy town pair, then the other. It hits the town with more Structure Health. Ties pick at random."],
+          ["In a town", "Towers, then gates, then Healing Fountains, then the Fort or Keep. Walls are never targeted."],
+          ["Core", "Only when nothing else is left"],
+          ["Regen Globe", "Allied Heroes within 12 range"],
+        ],
         codeBlockSpec: {
           galaxyFile: MHMU,
           matchPattern: "libMHmu_gf_MakePayloadAttack",
@@ -925,8 +1285,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Tug-of-War Routes",
-        body: "Only one team has progress at a time. If the enemy moved the payload toward their end, your team first pushes it back along their route to the middle, then out along yours.\n\nEach team has 3 routes. A team switches to its next route each time it delivers, and progress resets for both teams after every delivery.",
+        title: "Routes",
+        intro: "Only one team has progress at a time. If the enemy pushed first, you roll it back to the middle along their route before it starts toward your end.",
+        rows: [
+          ["Routes", "3 per team. Only the delivering team moves to its next route."],
+          ["After a delivery", "Progress resets for both teams"],
+        ],
         codeBlockSpec: {
           galaxyFile: NPLD,
           matchPattern: "void libNPLD_gf_Payload_MoveToTeamDestination",
@@ -934,8 +1298,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Recon Camps and Core Barrage",
-        body: "Taking a recon camp gives your team vision around it. The camp then respawns on your side, so the enemy has to kill your units to take it back.\n\nThe Core has its own barrage on an 8-second cooldown. It shells random spots within 10 range of itself. Each shell deals 5% of max Health and slows by 70% for 1.25 seconds.",
+        title: "Recon camps and Core barrage",
+        rows: [
+          ["Recon camp", "Vision around it. Respawns on your side."],
+          ["Core barrage", "8s cooldown, random spots within 10 range"],
+          ["Per shell", "5% max Health, 70% slow for 1.25s"],
+        ],
         codeBlockSpec: {
           galaxyFile: MHMU,
           matchPattern: "UnitCreate(1, \"ReconCampVisionUnit\"",
@@ -954,15 +1322,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Fill Holding Cells", description: "Once either Holding Cell fills, both open and unleash waves of Zerg at each team\u2019s base.", image: "braxis-holdout-2.jpg" },
       { title: "Zerg Rush", description: "Hold out against the enemy\u2019s Zerg while helping yours. The Zerg will attack Heroes, so engage cautiously.", image: "braxis-holdout-3.jpg" },
     ],
-    summary: [
-      "The first beacons open at 1:30, after a 30-second warning. After that, beacons open 2:10 after the last Zerg wave dies.",
-      "Your Holding Cell only fills while your team holds both beacons. It fills 2% every 0.75 seconds, so 0 to 100% takes 37.5 seconds.",
-      "When either cell hits 100%, both open and each team gets the Zerg it banked.",
-      "Every wave starts with 6 Zerglings and an Ultralisk. Charging adds Banelings, Hydralisks, Guardians, and up to 2 more Ultralisks.",
-      "The first Zerg wave picks a random lane. Each wave after that goes to the other lane.",
-      "The Archangel boss spawns at 5:00 and respawns 250 seconds after it's taken. It pushes the enemy lane whose Fort side has the most Structure Health left.",
-      "The Core fires 5 missiles at a nearby enemy Hero every 4 seconds. Each missile deals 5% of their max Health.",
-    ],
+    loop: {
+      objective: "Two beacons activate. Hold both to charge your Holding Cell.",
+      howToWin: "Charge your cell to 100% first. Then both cells open.",
+      reward: "Each team gets a Zerg wave sized by its charge.",
+      nextRound: "2:10 after the last Zerg wave dies.",
+    },
     modPaths: ["braxisholdout.stormmod", "braxisholdoutdata.stormmod"],
     timers: [
       { label: "First Beacons", seconds: 90, note: "a 1:00 timer plus the 30-second warning" },
@@ -989,8 +1354,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     ],
     mechanics: [
       {
-        title: "Capture the Beacons",
-        body: "Stand in a beacon to capture it. A neutral beacon takes 3 seconds. An enemy beacon takes 6, since the bar has to go back through neutral first. A Holding Cell only fills while its team holds both beacons. If each team holds one, or nobody holds any, both cells stop.",
+        title: "Beacons",
+        intro: "Your cell only charges while your team holds both beacons. If each team holds one, neither cell charges.",
+        rows: [
+          ["Neutral beacon", "3s"],
+          ["Enemy beacon", "6s (back through neutral)"],
+        ],
         codeBlockSpec: {
           galaxyFile: SCHO,
           matchPattern: "int libSCHO_gf_MMHOGetHiveControlBeaconOwners ()",
@@ -998,8 +1367,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Fill Holding Cells",
-        body: "A Holding Cell fills 2% every 0.75 seconds, so 0 to 100% takes 37.5 seconds. Charge doesn't drop when you lose the beacons. When either cell hits 100%, both open and each team gets the Zerg it banked. A team at 40% still gets a wave.",
+        title: "Holding Cells",
+        intro: "Charge stays when you lose the beacons, and both cells open when either hits 100%, so a team at 40% still gets a wave.",
+        rows: [
+          ["Rate", "2% per 0.75s, 37.5s to 100%"],
+        ],
         codeBlockSpec: {
           galaxyFile: SCHO,
           matchPattern: "libSCHO_gv_mMHO_TeamProgress[libGame_gv_teamOrderIndex_C] += libSCHO_gv_mMHO_ControlBeaconProgressIncrement_C",
@@ -1007,8 +1379,14 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Zerg Waves",
-        body: "When the beacons open, each cell gets 6 Zerglings and 1 Ultralisk for free. While a cell charges, it adds a Baneling for every 10%, a Hydralisk for every 24%, a Guardian for every 30%, and an Ultralisk for every 45% (2 at most). A full cell sends 6 Zerglings, 10 Banelings, 4 Hydralisks, 3 Guardians, and 3 Ultralisks. A cell at 40% sends 6 Zerglings, 4 Banelings, 1 Hydralisk, 1 Guardian, and 1 Ultralisk.\n\nZerg go for Minions and Structures first, but they attack Heroes in their way. While a Guardian or Ultralisk is attacking, its team drops a Drop Pod with 3 Zerglings and a Hydralisk near the target, once every 13 seconds. There is no limit per wave.",
+        title: "Zerg waves",
+        intro: "Every wave has 6 Zerglings and an Ultralisk. The rest of the wave depends on the cell's charge.",
+        rows: [
+          ["Per charge", "Baneling per 10%, Hydralisk per 24%, Guardian per 30%, Ultralisk per 45% (max 2 extra)"],
+          ["Full cell", "6 Zerglings, 10 Banelings, 4 Hydralisks, 3 Guardians, 3 Ultralisks"],
+          ["40% cell", "6 Zerglings, 4 Banelings, 1 Hydralisk, 1 Guardian, 1 Ultralisk"],
+          ["Drop Pod", "3 Zerglings + 1 Hydralisk near a Guardian or Ultralisk's target, every 13s, no cap"],
+        ],
         codeBlockSpec: {
           galaxyFile: SCHO,
           matchPattern: "void libSCHO_gf_MMHOModifySpawnProgressVariables",
@@ -1016,8 +1394,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Wave Lanes",
-        body: "The first wave picks a random lane. Every wave after that goes to the other lane.",
+        title: "Wave lanes",
+        rows: [
+          ["First wave", "Random lane"],
+          ["After", "Alternates"],
+        ],
         codeBlockSpec: {
           galaxyFile: SCHO,
           matchPattern: "libSCHO_gv_mMHO_AttackLane = (3 - libSCHO_gv_mMHO_AttackLane);",
@@ -1025,8 +1406,36 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Core Missiles",
-        body: "The Core attacks on its own. Every 4 seconds it marks an enemy Hero within 12 range and fires 5 missiles at them. Each missile deals 5% of that Hero's max Health to every Heroic unit it hits.",
+        title: "Core missiles",
+        rows: [
+          ["Rate", "Every 4s, one enemy Hero within 12 range"],
+          ["Missiles", "5"],
+          ["Damage", "5% max Health of each Heroic unit hit"],
+        ],
+      },
+      {
+        title: "Archangel",
+        intro: "The captured Archangel pushes a lane. Its gun can't target Heroes, but its Mortar and Bulletstorm hit them. Its Health and ability damage depend on the game time when it spawns.",
+        rows: [
+          ["Spawn", "5:00"],
+          ["Respawn", "250s after capture"],
+          ["Lane", "Enemy lane with a living Fort first, then most Structure Health. Keep towns if both Forts are gone. Ties pick at random."],
+          ["Health", "15,500 at 0:00"],
+          ["Basic Attack", "25 damage every 0.0625s at 4 range. Double damage to minions and mercs. Can't target Heroes."],
+          ["Mortar", "Every 3s at one enemy between 3.5 and 9 range, never Structures. About 1s later, 250 damage in 1.5 range. Double damage to minions and mercs."],
+          ["Bulletstorm", "Fired at a Structure within 9 range. Bullets hit a line 4.5 wide and 16 long, Heroes included: 65 damage every 0.125s for 2.5s. 12s cooldown."],
+        ],
+      },
+      {
+        title: "Zerg units",
+        intro: "Zerg Health and damage scale with game time. Guardians and Ultralisks are Unstoppable.",
+        rows: [
+          ["Zergling", "360 Health. 10 damage every 0.33s in melee range. Half damage to Heroes."],
+          ["Baneling", "450 Health. Runs at minions and Structures, not Heroes, and explodes for 200 damage in 3 range. Heroes in the blast take 300."],
+          ["Hydralisk", "680 Health. 70 damage every 1s at 6 range. Takes 50% more damage from Forts and Keeps."],
+          ["Guardian", "800 Health. 90 damage every 2s at 10 range."],
+          ["Ultralisk", "3000 Health. 100 damage every 1.5s in melee range. Other enemies within 1.5 range of the target take 50."],
+        ],
       },
     ],
   },

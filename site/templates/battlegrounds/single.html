@@ -26,39 +26,41 @@
     </div>
   </div>
 
-  {% if bg.objectives %}
-  <section class="bg-group">
-    <h2>Map Objectives</h2>
-    <div class="bg-objectives-grid">
-      {% for obj in bg.objectives %}
-      <div class="card bg-objective-card">
-        {{<images.optimized path={obj.image} class="bg-objective-card__image" alt="" width={340} height={190} op="fit" display_width={340} display_height={190} loading="lazy" />}}
-        <h3 class="bg-objective-card__title">{{ obj.title }}</h3>
-        <p class="bg-objective-card__desc">{{<prose.lines text={obj.description} />}}</p>
-      </div>
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-
   <section class="bg-group">
     <h2>Map Guide</h2>
 
-    {% if bg.summary %}
-    <div class="bg-section bg-section--summary">
-      {% if bg.overview %}<p class="bg-summary-intro">{{ bg.overview }}</p>{% endif %}
-      <ul class="bg-summary-list">
-        {% for point in bg.summary %}
-        <li>{{<prose.lines text={point} />}}</li>
-        {% endfor %}
-      </ul>
+    <div class="bg-objectives-grid">
+      {% for step in bg.steps %}
+      <div class="card bg-objective-card">
+        {{<images.optimized path={step.image} class="bg-objective-card__image" alt="" width={340} height={190} op="fit" display_width={340} display_height={190} loading="lazy" />}}
+        <div class="bg-objective-card__body">
+          <p class="bg-objective-card__label">{{ step.label }}</p>
+          <h3 class="bg-objective-card__title">{{ step.title }}</h3>
+          <p class="bg-objective-card__desc">{{<prose.lines text={step.text} />}}</p>
+        </div>
+      </div>
+      {% endfor %}
     </div>
-    {% endif %}
+    <div class="panel bg-next-round">
+      <span class="bg-objective-card__label">Next round</span>
+      <span>{{<prose.lines text={bg.loop.nextRound} />}}</span>
+    </div>
 
     {% for mechanic in bg.mechanics %}
-    <div class="bg-section bg-section--mechanic">
+    <div class="bg-section bg-guide-mechanic">
       <h3>{{ mechanic.title }}</h3>
-      <p class="bg-mechanic-desc">{{<prose.lines text={mechanic.body} />}}</p>
+      {% if mechanic.intro %}<p class="bg-mechanic-desc">{{<prose.lines text={mechanic.intro} />}}</p>{% endif %}
+      {% if mechanic.rows %}
+      <div class="table-wrap bg-facts-wrap">
+        <table class="table bg-facts">
+          <tbody>
+            {% for row in mechanic.rows %}
+            <tr><th scope="row">{{ row.label }}</th><td>{{<prose.lines text={row.value} />}}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
     </div>
     {% endfor %}
   </section>
