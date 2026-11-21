@@ -480,7 +480,22 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Prep Phase", galaxyConst: "libMHtM_gv_mMUnderworldPrepDuration_C" },
       { label: "Golem Summon Delay", galaxyConst: "libMHtM_gv_mMUnderworldSummonedBossDuration_C" },
     ],
-    summons: [],
+    summons: [
+      {
+        label: "Grave Golem",
+        variants: [
+          { unitId: "UnderworldSummonedBoss", label: "Lane" },
+          { unitId: "UnderworldBoss", label: "Mines", unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/unitdata.xml" },
+        ],
+      },
+      {
+        label: "Risen Miner",
+        variants: [
+          { unitId: "UnderworldMinion", label: "Melee", unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/unitdata.xml" },
+          { unitId: "UnderworldRangedMinion", label: "Ranged", unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/unitdata.xml" },
+        ],
+      },
+    ],
     mechanics: [
       {
         title: "Skull collection",
