@@ -6,7 +6,7 @@
 // regions each team permanently sees.
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, unlinkSync } from "node:fs";
 import { basename, join } from "node:path";
 import { runScript } from "./lib/script.ts";
 import zlib from "node:zlib";
@@ -17,6 +17,7 @@ import { DEPOTCACHE_DIR, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import {
   baseRegions,
   brushMask,
+  depotArchives,
   lanePaths,
   loadBaseDoodadActors,
   localizedMapNames,
@@ -330,16 +331,6 @@ function openMap(buf: Buffer, baseActors: ReturnType<typeof loadBaseDoodadActors
     mapH: info.height,
   };
   return { archive, info, grids };
-}
-
-// The packaged maps and mods are named by content hash.
-function depotArchives(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir)) {
-    const child = join(dir, entry);
-    if (statSync(child).isDirectory()) depotArchives(child, out);
-    else if (entry.endsWith(".s2ma")) out.push(child);
-  }
-  return out;
 }
 
 /**

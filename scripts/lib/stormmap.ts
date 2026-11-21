@@ -1,6 +1,6 @@
 // Reads the stormmap pieces the replay viewer needs.
 
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { GAMEDATA_DIR } from "./paths.ts";
@@ -22,7 +22,7 @@ export interface MapInfo {
   camera: CameraBounds | null;
 }
 
-type RegionShape =
+export type RegionShape =
   | { kind: "rect"; x: number; y: number; w: number; h: number; negative?: true }
   | { kind: "circle"; x: number; y: number; r: number; negative?: true }
   | { kind: "diamond"; x: number; y: number; w: number; h: number; negative?: true };
@@ -39,13 +39,23 @@ export function readMember(archive: MPQArchive, name: string): Uint8Array | null
   }
 }
 
-function readText(archive: MPQArchive, name: string): string | null {
+export function readText(archive: MPQArchive, name: string): string | null {
   const data = readMember(archive, name);
   return data ? Buffer.from(data).toString("utf8") : null;
 }
 
 const attr = (source: string, name: string) =>
   new RegExp(`\\b${name}="([^"]*)"`).exec(source)?.[1];
+
+// The packaged maps and mods are named by content hash.
+export function depotArchives(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const child = join(dir, entry);
+    if (statSync(child).isDirectory()) depotArchives(child, out);
+    else if (entry.endsWith(".s2ma")) out.push(child);
+  }
+  return out;
+}
 
 // ------------------------------------------------------------ map titles
 
@@ -353,4 +363,62 @@ export function baseRegions(archive: MPQArchive): BaseRegions | null {
     if (shapes.length) out[side] = shapes;
   }
   return out.order || out.chaos ? out : null;
+}
+
+export function mapRegion(xml: string, id: number): { name: string; shapes: RegionShape[] } | null {
+  const block = regionBlock(xml, String(id));
+  if (!block) return null;
+  return { name: /<name value="([^"]*)"/.exec(block)?.[1] ?? "", shapes: regionShapes(block) };
+}
+
+function inShape(shape: RegionShape, x: number, y: number): boolean {
+  switch (shape.kind) {
+    case "circle":
+      return (x - shape.x) ** 2 + (y - shape.y) ** 2 <= shape.r ** 2;
+    case "rect":
+      return x >= shape.x && x <= shape.x + shape.w && y >= shape.y && y <= shape.y + shape.h;
+    case "diamond":
+      return Math.abs(x - shape.x) / (shape.w / 2) + Math.abs(y - shape.y) / (shape.h / 2) <= 1;
+  }
+}
+
+/** Shapes apply in order: a positive one adds its area, a negative one cuts it. */
+export const inRegion = (shapes: RegionShape[], x: number, y: number) =>
+  shapes.reduce((inside, s) => (inShape(s, x, y) ? !s.negative : inside), false);
+
+// ---------------------------------------------------------- placed objects
+
+export interface Spot {
+  x: number;
+  y: number;
+  rot: number;
+}
+
+export interface PlacedUnit extends Spot {
+  type: string;
+  player?: number;
+}
+
+const round = (n: number, digits = 3) => Number(n.toFixed(digits));
+
+const spot = (tag: string): Spot => {
+  const [x = 0, y = 0] = (attr(tag, "Position") ?? "0,0").split(",").map(Number);
+  return { x: round(x), y: round(y), rot: round(Number(attr(tag, "Rotation") ?? 0), 4) };
+};
+
+export function objectPoints(archive: MPQArchive): Map<number, Spot> {
+  const xml = readText(archive, "Objects") ?? "";
+  return new Map(
+    [...xml.matchAll(/<ObjectPoint\b[^>]*>/g)].map((m) => [Number(attr(m[0], "Id")), spot(m[0])])
+  );
+}
+
+export function placedUnits(archive: MPQArchive): PlacedUnit[] {
+  const xml = readText(archive, "Objects") ?? "";
+  return [...xml.matchAll(/<ObjectUnit\b[^>]*>/g)].flatMap((m) => {
+    const type = attr(m[0], "UnitType");
+    if (!type) return [];
+    const player = attr(m[0], "Player");
+    return [{ type, ...spot(m[0]), ...(player !== undefined ? { player: Number(player) } : {}) }];
+  });
 }

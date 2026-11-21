@@ -30,6 +30,7 @@ export const TASKS: Task[] = [
   { name: "gen-build-info", stage: "mods" },
   { name: "gen-replay-footprints", stage: "mods" },
   { name: "gen-replay-maps", stage: "mods" },
+  { name: "gen-battleground-objects", stage: "mods" },
   { name: "gen-replay-protocols", stage: "mods" },
   { name: "gen-replay-abillinks", stage: "mods" },
   { name: "gen-replay-movement", stage: "mods", needs: ["gen-replay-abillinks"] },
