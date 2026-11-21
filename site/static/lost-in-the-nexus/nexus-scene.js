@@ -1467,9 +1467,10 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
   // lands in the image, so the viewer can place it from a world position.
   const modelCamera = seesAll(new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 8000));
   const SPRITE_PAD = 0.15; // game units of margin, so antialiasing has room
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   async function renderModel(name, {
     pxPerUnit = 26, height, pitch: spritePitch = 60, team, r = 0, s = 0,
-    clip, at = 0, drop, format = 'image/png', quality = 0.92,
+    clip, at = 0, drop, ground = false, format = 'image/png', quality = 0.92,
   } = {}) {
     const models = await modelsIndex();
     const entry = models?.models?.[name];
@@ -1497,6 +1498,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     markShadows();
 
     const box = new THREE.Box3().setFromObject(node);
+    if (ground && box.max.y > 0) box.min.y = Math.max(box.min.y, 0);
     const target = box.getCenter(new THREE.Vector3());
     const reach = box.getSize(new THREE.Vector3()).length() || 1;
     const rad = THREE.MathUtils.degToRad(spritePitch);
@@ -1544,7 +1546,14 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     const w = Math.max(1, Math.round(worldW * scale));
     const h = Math.max(1, Math.round(worldH * scale));
     const origin = point.set(0, 0, 0).applyMatrix4(toCamera);
+    // Height fog integrates along the view ray, and this camera sits far enough out to drown the model.
+    const fog = scene.fog;
+    scene.fog = null;
+    // The terrain hides what sinks below the placement's origin.
+    if (ground) renderer.clippingPlanes = [groundPlane];
     const png = readTarget(modelCamera, w, h, true).toDataURL(format, quality);
+    renderer.clippingPlanes = [];
+    scene.fog = fog;
     return {
       png,
       w,

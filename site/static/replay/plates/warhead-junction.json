@@ -6,18 +6,18 @@
    "w": 303,
    "h": 386,
    "worldW": 11.651,
-   "worldH": 14.846,
+   "worldH": 14.845,
    "anchorX": 0.4877,
-   "anchorY": 0.6671,
+   "anchorY": 0.6672,
    "file": "/replay/plates/warhead-junction/storm_building_sczion_core.y45.s100.t0.webp"
   },
   "storm_building_sczion_core.y315.s100.t1": {
    "w": 303,
    "h": 386,
    "worldW": 11.651,
-   "worldH": 14.846,
+   "worldH": 14.845,
    "anchorX": 0.4877,
-   "anchorY": 0.6504,
+   "anchorY": 0.6505,
    "file": "/replay/plates/warhead-junction/storm_building_sczion_core.y315.s100.t1.webp"
   },
   "storm_building_scbraxis_tower_00.y90.s100.t0": {
@@ -276,63 +276,63 @@
    "w": 129,
    "h": 172,
    "worldW": 4.962,
-   "worldH": 6.62,
+   "worldH": 6.619,
    "anchorX": 0.4971,
-   "anchorY": 0.6844,
+   "anchorY": 0.6845,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_moonwell.y315.s100.t1.webp"
   },
   "storm_building_scbraxis_moonwell.y45.s100.t0": {
    "w": 129,
    "h": 172,
    "worldW": 4.962,
-   "worldH": 6.62,
+   "worldH": 6.619,
    "anchorX": 0.5186,
-   "anchorY": 0.6742,
+   "anchorY": 0.6743,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_moonwell.y45.s100.t0.webp"
   },
   "storm_building_scbraxis_fort.y315.s100.t0": {
    "w": 214,
    "h": 241,
    "worldW": 8.244,
-   "worldH": 9.255,
+   "worldH": 9.253,
    "anchorX": 0.5,
-   "anchorY": 0.6119,
+   "anchorY": 0.612,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_fort.y315.s100.t0.webp"
   },
   "storm_building_scbraxis_fort.y315.s100.t1": {
    "w": 214,
    "h": 241,
    "worldW": 8.244,
-   "worldH": 9.255,
+   "worldH": 9.253,
    "anchorX": 0.5,
-   "anchorY": 0.6119,
+   "anchorY": 0.612,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_fort.y315.s100.t1.webp"
   },
   "storm_building_scbraxis_keep.y315.s100.t0": {
    "w": 236,
    "h": 286,
    "worldW": 9.074,
-   "worldH": 10.999,
+   "worldH": 10.983,
    "anchorX": 0.5,
-   "anchorY": 0.6395,
+   "anchorY": 0.6404,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_keep.y315.s100.t0.webp"
   },
   "storm_building_scbraxis_keep.y315.s100.t1": {
    "w": 236,
    "h": 286,
    "worldW": 9.074,
-   "worldH": 10.999,
+   "worldH": 10.983,
    "anchorX": 0.5,
-   "anchorY": 0.6395,
+   "anchorY": 0.6404,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_keep.y315.s100.t1.webp"
   },
   "storm_building_scbraxis_wall.y225.s100.t1": {
    "w": 176,
    "h": 186,
    "worldW": 6.781,
-   "worldH": 7.14,
+   "worldH": 7.139,
    "anchorX": 0.573,
-   "anchorY": 0.5855,
+   "anchorY": 0.5856,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y225.s100.t1.webp"
   },
   "storm_building_scbraxis_wall.y210.s100.t1": {
@@ -341,14 +341,14 @@
    "worldW": 6.081,
    "worldH": 7.363,
    "anchorX": 0.5787,
-   "anchorY": 0.598,
+   "anchorY": 0.5981,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y210.s100.t1.webp"
   },
   "storm_building_scbraxis_wall.y195.s100.t1": {
    "w": 130,
    "h": 187,
    "worldW": 4.987,
-   "worldH": 7.189,
+   "worldH": 7.188,
    "anchorX": 0.5862,
    "anchorY": 0.6148,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y195.s100.t1.webp"
@@ -359,7 +359,7 @@
    "worldW": 3.574,
    "worldH": 6.629,
    "anchorX": 0.5984,
-   "anchorY": 0.6379,
+   "anchorY": 0.638,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y180.s100.t1.webp"
   },
   "storm_building_scbraxis_wall.y165.s100.t1": {
@@ -368,7 +368,7 @@
    "worldW": 4.988,
    "worldH": 7.189,
    "anchorX": 0.55,
-   "anchorY": 0.6367,
+   "anchorY": 0.6368,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y165.s100.t1.webp"
   },
   "storm_building_scbraxis_wall.y150.s100.t1": {
@@ -384,27 +384,27 @@
    "w": 176,
    "h": 186,
    "worldW": 6.781,
-   "worldH": 7.14,
+   "worldH": 7.139,
    "anchorX": 0.5004,
-   "anchorY": 0.6458,
+   "anchorY": 0.6459,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y135.s100.t1.webp"
   },
   "storm_building_scbraxis_wall.y120.s100.t1": {
    "w": 183,
    "h": 170,
    "worldW": 7.039,
-   "worldH": 6.533,
+   "worldH": 6.532,
    "anchorX": 0.4821,
-   "anchorY": 0.6572,
+   "anchorY": 0.6573,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y120.s100.t1.webp"
   },
   "storm_building_scbraxis_wall.y45.s100.t0": {
    "w": 176,
    "h": 186,
    "worldW": 6.781,
-   "worldH": 7.14,
+   "worldH": 7.139,
    "anchorX": 0.427,
-   "anchorY": 0.5861,
+   "anchorY": 0.5862,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y45.s100.t0.webp"
   },
   "storm_building_scbraxis_wall.y30.s100.t0": {
@@ -413,14 +413,14 @@
    "worldW": 6.081,
    "worldH": 7.363,
    "anchorX": 0.4213,
-   "anchorY": 0.5684,
+   "anchorY": 0.5685,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y30.s100.t0.webp"
   },
   "storm_building_scbraxis_wall.y15.s100.t0": {
    "w": 130,
    "h": 187,
    "worldW": 4.987,
-   "worldH": 7.189,
+   "worldH": 7.188,
    "anchorX": 0.4138,
    "anchorY": 0.5557,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y15.s100.t0.webp"
@@ -431,7 +431,7 @@
    "worldW": 3.574,
    "worldH": 6.629,
    "anchorX": 0.4016,
-   "anchorY": 0.5469,
+   "anchorY": 0.547,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y0.s100.t0.webp"
   },
   "storm_building_scbraxis_wall.y345.s100.t0": {
@@ -440,7 +440,7 @@
    "worldW": 4.988,
    "worldH": 7.189,
    "anchorX": 0.45,
-   "anchorY": 0.5337,
+   "anchorY": 0.5338,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y345.s100.t0.webp"
   },
   "storm_building_scbraxis_wall.y330.s100.t0": {
@@ -449,43 +449,43 @@
    "worldW": 6.081,
    "worldH": 7.363,
    "anchorX": 0.4786,
-   "anchorY": 0.527,
+   "anchorY": 0.5271,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y330.s100.t0.webp"
   },
   "storm_building_scbraxis_wall.y300.s100.t0": {
    "w": 183,
    "h": 170,
    "worldW": 7.039,
-   "worldH": 6.533,
+   "worldH": 6.532,
    "anchorX": 0.5179,
-   "anchorY": 0.5303,
+   "anchorY": 0.5304,
    "file": "/replay/plates/warhead-junction/storm_building_scbraxis_wall.y300.s100.t0.webp"
   },
   "storm_building_wintercrest_waypoint_entrance.y0.s100.tx": {
    "w": 234,
-   "h": 210,
+   "h": 209,
    "worldW": 9.018,
-   "worldH": 8.084,
+   "worldH": 8.028,
    "anchorX": 0.5,
-   "anchorY": 0.5289,
+   "anchorY": 0.5326,
    "file": "/replay/plates/warhead-junction/storm_building_wintercrest_waypoint_entrance.y0.s100.tx.webp"
   },
   "storm_building_wintercrest_waypoint_entrance_base.y0.s100.tx": {
    "w": 242,
-   "h": 385,
+   "h": 215,
    "worldW": 9.3,
-   "worldH": 14.826,
+   "worldH": 8.267,
    "anchorX": 0.5,
-   "anchorY": 0.2847,
+   "anchorY": 0.5105,
    "file": "/replay/plates/warhead-junction/storm_building_wintercrest_waypoint_entrance_base.y0.s100.tx.webp"
   },
   "storm_building_sczion_watchtower.y0.s100.tx": {
    "w": 480,
    "h": 462,
    "worldW": 18.444,
-   "worldH": 17.756,
+   "worldH": 17.75,
    "anchorX": 0.5045,
-   "anchorY": 0.7144,
+   "anchorY": 0.7147,
    "file": "/replay/plates/warhead-junction/storm_building_sczion_watchtower.y0.s100.tx.webp"
   }
  },

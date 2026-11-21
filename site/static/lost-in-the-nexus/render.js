@@ -21,7 +21,7 @@ window.nexusRender = {
 
   sprite(name, options = {}) {
     nexus.setShadows(false);
-    return nexus.renderModel(name, options);
+    return nexus.renderModel(name, { ...options, ground: true });
   },
 
   async unit(name, { height, pad = 4, format = 'image/webp', quality = 0.9, ...options }) {
