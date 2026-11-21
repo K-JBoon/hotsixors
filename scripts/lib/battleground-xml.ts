@@ -247,23 +247,45 @@ export function extractScalingRows(behaviorXmls: string[], scalingIds: string[],
 }
 
 
-export function extractArmor(unitBlocks: string[], armorXmls: string[]): string | null {
+type ArmorEntry = [set: string, category: string, value: number];
+
+const armorEntries = (block: string): ArmorEntry[] =>
+  [...block.matchAll(/<ArmorSet\b[^>]+index="([^"]+)"[^>]*>([\s\S]*?)<\/ArmorSet>/gi)].flatMap(set =>
+    [...set[2].matchAll(/<ArmorMitigationTable\b[^>]+index="([^"]+)"[^>]+value="(-?[\d.]+)"/gi)]
+      .map((m): ArmorEntry => [set[1], m[1], Number(m[2])]));
+
+const behaviorArmor = (sources: CatalogSource[], id: string): ArmorEntry[] =>
+  defChain(sources, "CBehavior", id)
+    .map(d => d.block.match(/<ArmorModification\b[^>]*>[\s\S]*?<\/ArmorModification>/)?.[0])
+    .filter((b): b is string => Boolean(b))
+    .map(armorEntries)
+    .find(e => e.length) ?? [];
+
+const formatArmor = (entries: ArmorEntry[]): string => {
+  const sets = new Map<string, Map<string, number>>();
+  for (const [set, category, value] of entries) {
+    const cats = sets.get(set) ?? new Map<string, number>();
+    cats.set(category, (cats.get(category) ?? 0) + value);
+    sets.set(set, cats);
+  }
+  const grouped = new Map<string, string[]>();
+  for (const [set, cats] of sets) {
+    const values = [...cats].map(([c, v]) => `${c} ${v}`).join(", ");
+    grouped.set(values, [...(grouped.get(values) ?? []), set]);
+  }
+  return [...grouped].map(([values, names]) => `${names.join(", ")}: ${values}`).join("; ");
+};
+
+export function extractArmor(unitBlocks: string[], armorXmls: string[], behaviorSources: CatalogSource[] = []): string | null {
   const armorId = firstAttrValue(unitBlocks, "ArmorLink");
-  if (!armorId) return null;
-  let block: string | null = null;
-  for (const xml of armorXmls) {
-    const re = new RegExp(`<CArmor\\b[^>]+id="${esc(armorId)}"[^>]*?(?:/>|>[\\s\\S]*?</CArmor>)`, "i");
-    const m = xml.match(re);
-    if (m) { block = m[0]; break; }
-  }
-  if (!block) return armorId;
-  const sets: string[] = [];
-  for (const set of block.matchAll(/<ArmorSet\b[^>]+index="([^"]+)"[^>]*>([\s\S]*?)<\/ArmorSet>/gi)) {
-    const values = [...set[2].matchAll(/<ArmorMitigationTable\b[^>]+index="([^"]+)"[^>]+value="([\d.]+)"/gi)]
-      .map((m) => `${m[1]} ${m[2]}`);
-    if (values.length) sets.push(`${set[1]}: ${values.join(", ")}`);
-  }
-  return sets.length ? sets.join("; ") : armorId;
+  const block = armorId
+    ? armorXmls.map(xml => xml.match(new RegExp(`<CArmor\\b[^>]+id="${esc(armorId)}"[^>]*?(?:/>|>[\\s\\S]*?</CArmor>)`, "i"))?.[0]).find(Boolean)
+    : undefined;
+  const entries = [
+    ...(block ? armorEntries(block) : []),
+    ...collectLinks(unitBlocks, "BehaviorArray").flatMap(id => behaviorArmor(behaviorSources, id)),
+  ];
+  return entries.length ? formatArmor(entries) : armorId;
 }
 
 

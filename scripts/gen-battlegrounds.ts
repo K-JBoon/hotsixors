@@ -358,7 +358,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const scalingIds = collectLinks(blocks, "BehaviorArray").filter(id => /scaling/i.test(id));
     const scalingRows = extractScalingRows([...extraXmls, ...behaviorXmls], scalingIds, constMap);
 
-    const armor = extractArmor(blocks, [...extraXmls, ...armorXmls]);
+    const behaviorSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...behaviorXmls].map(xml => ({ relPath: "", xml }));
+    const armor = extractArmor(blocks, [...extraXmls, ...armorXmls], behaviorSources);
 
     return { id: vc.unitId, label: vc.label, hp, speed, armor, scalingRows, abilities, weapons, xmlPath: unitXmlPath };
   };
