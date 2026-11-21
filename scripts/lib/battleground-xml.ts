@@ -125,10 +125,20 @@ function weaponChain(weaponXmls: string[], weaponId: string): string[] {
   return chain;
 }
 
+// Unnamed <CWeaponX default="1"> entries are what a root weapon inherits from.
+function classDefaults(weaponXmls: string[], rootBlock: string | undefined): string[] {
+  const tag = rootBlock?.match(/^<(CWeapon\w*)/)?.[1];
+  if (!tag) return [];
+  return [...new Set([tag, "CWeapon"])].flatMap(t => weaponXmls
+    .map(xml => xml.match(new RegExp(`<${t}\\s+default="1"\\s*>[\\s\\S]*?</${t}>`))?.[0])
+    .filter((b): b is string => Boolean(b)));
+}
+
 function extractWeapon(weaponXmls: string[], effects: CatalogSource[], weaponId: string, consts: Map<string, string>): BattlegroundWeapon & { ancestors: string[] } {
   const blocks = weaponChain(weaponXmls, weaponId);
   const periodM = blocks.map(b => b.match(/<Period\b[^>]+value="([\d.]+)"/)).find(Boolean);
-  const rangeM = blocks.map(b => b.match(/<Range\b[^>]+value="([\d.]+)"/)).find(Boolean);
+  const rangeM = [...blocks, ...classDefaults(weaponXmls, blocks.at(-1))]
+    .map(b => b.match(/<Range\b[^>]+value="([\d.]+)"/)).find(Boolean);
   const roots = blocks.flatMap(b => [
     b.match(/<DisplayEffect\b[^>]+value="([^"]+)"/)?.[1],
     b.match(/<Effect\b[^>]+value="([^"]+)"/)?.[1],

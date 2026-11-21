@@ -258,6 +258,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   }
   const baseWeapon = await readFileSafe(path.join(HEROES_GAMEDATA_DIR, "weapondata.xml"));
   if (baseWeapon) weaponXmls.push(baseWeapon);
+  const coreWeapon = await readFileSafe(path.join(GAMEDATA_DIR, "core.stormmod/base.stormdata/gamedata/weapondata.xml"));
+  if (coreWeapon) weaponXmls.push(coreWeapon);
   const baseEffect = await readFileSafe(path.join(HEROES_GAMEDATA_DIR, "effectdata.xml"));
   if (baseEffect) effectXmls.push(baseEffect);
   const baseBehavior = await readFileSafe(path.join(HEROES_GAMEDATA_DIR, "behaviordata.xml"));
