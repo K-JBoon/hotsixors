@@ -119,7 +119,7 @@
     <div class="bg-section">
       <h3>Units</h3>
       {% for summon in bg.summons %}
-      {{<battlegrounds.summon_card summon={summon} scale_hp={loop.first} />}}
+      {{<battlegrounds.summon_card summon={summon} />}}
       {% endfor %}
     </div>
     {% endif %}
