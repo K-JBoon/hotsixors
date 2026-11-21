@@ -39,6 +39,12 @@ export function galaxyValueIn(src: string, fnName: string, name: string): number
   return /^-?[\d.]+$/.test(m[1]) ? parseFloat(m[1]) : galaxyValue(src, m[1]);
 }
 
+/** Effect id to the constant the script adds to its `Amount` on each call, from `CatalogFieldValueSet` self-increments. */
+export function scriptAmountIncrements(src: string): Map<string, string> {
+  const re = /CatalogFieldValueSet\(c_gameCatalogEffect, "(\w+)", "Amount", [^,]+, IntToString\(\(CatalogFieldValueGetAsInt\(c_gameCatalogEffect, "\1", "Amount", [^)]+\) \+ (\w+)\)\)\)/g;
+  return new Map([...src.matchAll(re)].map(m => [m[1], m[2]]));
+}
+
 // Track the source header file for each const.
 export type ConstEntry = { value: number; headerFile: string; headerName: string };
 

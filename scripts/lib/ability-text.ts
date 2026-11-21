@@ -107,10 +107,10 @@ export function faceAbils(blocks: string[]): Map<string, string> {
 }
 
 const D_REF = /<d\s+ref="([^"]+)"[^>]*\/>/g;
-const DAMAGE = /^\uE000([^\uE001]*)\uE001$/;
+const DAMAGE = /^\uE000([^\uE001\uE002]*)(?:\uE002([^\uE001]*))?\uE001$/;
 
-/** Wraps a damage number so `descHtml` can scale it. */
-export const markDamage = (value: string): string => `\uE000${value}\uE001`;
+/** Wraps a damage number so `descHtml` can scale it. `effect` names its source effect. */
+export const markDamage = (value: string, effect?: string): string => `\uE000${value}${effect ? `\uE002${effect}` : ""}\uE001`;
 
 /**
  * HDP renders a `<d ref>` to an undefined catalog entry as 0. Replaces each
@@ -136,11 +136,11 @@ export function fillRefs(raw: string, text: string, value: (ref: string) => stri
 }
 
 /** Escaped HTML for ability text. Marked damage numbers become slider targets when `brackets` returns any. */
-export function descHtml(text: string, brackets: (base: number) => ScalingBracket[]): string {
+export function descHtml(text: string, brackets: (base: number, effect?: string) => ScalingBracket[]): string {
   return text.split(/(\uE000[^\uE001]*\uE001)/).map(part => {
-    const value = part.match(DAMAGE)?.[1];
+    const [, value, effect] = part.match(DAMAGE) ?? [];
     if (value === undefined) return escapeHtml(part);
-    const b = brackets(parseFloat(value));
+    const b = brackets(parseFloat(value), effect);
     return b.length
       ? `<span data-base="${escapeHtml(value)}" data-brackets="${escapeHtml(JSON.stringify(b))}">${escapeHtml(value)}</span>`
       : escapeHtml(value);

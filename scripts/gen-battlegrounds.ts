@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
-import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
+import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
@@ -15,7 +15,7 @@ import { buildAbilityIndex, descHtml, extractAbilities, faceAbils, fillRefs, mar
 import { copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
 import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, scalingRows, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
-import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
+import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, scriptAmountIncrements, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
 const LOADING_SCREENS: Record<string, string> = {
@@ -101,6 +101,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const xmlFiles: BattlegroundXmlFile[] = [];
   // Track header files for later code blocks.
   const headerFiles: Array<{ absPath: string; name: string; src: string }> = [];
+  const amountIncrements = new Map<string, string>();
 
   const sharedHeaderPath = path.join(
     GAMEDATA_DIR,
@@ -132,8 +133,10 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
           if (shouldIncludeGamedataPath(relPath))
             xmlFiles.push({ label: entry, path: sanitizeGamedataUrl(relPath) });
         }
-      } else if (entry.endsWith(".galaxy") && shouldIncludeGamedataPath(relPath)) {
-        xmlFiles.push({ label: entry, path: sanitizeGamedataUrl(relPath) });
+      } else if (entry.endsWith(".galaxy")) {
+        const src = await readFileSafe(path.join(baseDir, entry));
+        if (src) for (const [effect, c] of scriptAmountIncrements(src)) amountIncrements.set(effect, c);
+        if (shouldIncludeGamedataPath(relPath)) xmlFiles.push({ label: entry, path: sanitizeGamedataUrl(relPath) });
       }
     }
 
@@ -146,6 +149,11 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       }
     }
   }
+
+  const scriptBrackets = (effect: string): ScalingBracket[] => {
+    const rate = allConsts.get(amountIncrements.get(effect) ?? "")?.value;
+    return rate ? [{ fromMinute: 1, toMinute: null, perMinute: rate }] : [];
+  };
 
   const timers: BattlegroundTimer[] = [];
   for (const tc of cfg.timers) {
@@ -284,7 +292,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         return whole;
       }
       const n = parseFloat(value);
-      if (cat === "Effect" && tag === "Amount" && !at && !pct && n > 0 && scales(id)) return markDamage(value);
+      if (cat === "Effect" && tag === "Amount" && !at && !pct && n > 0 && scales(id)) return markDamage(value, id);
       if (Number.isNaN(n) || (!pct && n >= 0)) return value;
       return String(pct ? Math.abs(n) * 100 : -n);
     });
@@ -366,17 +374,21 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       const value = abil ? deadRefValue(abil) : () => null;
       return raw && ab.fullDesc ? { ...ab, fullDesc: fillRefs(raw, ab.fullDesc, value, scalesRef(abil)) } : ab;
     };
-    const affixes = await Promise.all((vc.affixes ?? []).map(a => affixAbility(a, searchPaths, scalesEffect)));
+    const marksEffect = (effect: string) => scalesEffect(effect) || scriptBrackets(effect).length > 0;
+    const affixes = await Promise.all((vc.affixes ?? []).map(a => affixAbility(a, searchPaths, marksEffect)));
     const visible = (face: string) => !HERO_BUTTONS.has(face)
       && Boolean(vc.abilityText?.[face] || abilityIndex.get(face)?.full || strings.some(s => s.has(`Button/SimpleDisplayText/${face}`)));
-    const brackets = (base: number) => [
-      ...scaling.ability ?? [],
-      ...(scaling.abilityFraction ?? []).map(b => ({ ...b, perMinute: +(b.perMinute * base).toFixed(4) })),
+    const brackets = (base: number, effect?: string) => [
+      ...(effect === undefined || scalesEffect(effect) ? [
+        ...scaling.ability ?? [],
+        ...(scaling.abilityFraction ?? []).map(b => ({ ...b, perMinute: +(b.perMinute * base).toFixed(4) })),
+      ] : []),
+      ...effect ? scriptBrackets(effect) : [],
     ];
     const abilities: BattlegroundAbility[] = [
       ...extractAbilities(blocks, abilityIndex, visible).map(ab => {
         const text = vc.abilityText?.[ab.id];
-        return text ? { ...ab, fullDesc: fillCatalogText(text, ab.id, scalesEffect) } : withRefs(ab);
+        return text ? { ...ab, fullDesc: fillCatalogText(text, ab.id, marksEffect) } : withRefs(ab);
       }),
       ...affixes,
     ].map(ab => ab.fullDesc ? { ...ab, fullDesc: descHtml(ab.fullDesc, brackets) } : ab);

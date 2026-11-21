@@ -734,9 +734,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Arcane Punisher",
         intro: "Spawns orbs that sweep beams in a circle.",
-        rows: [
-          ["Beam damage", "+{Galaxy:libMSHE_gv_mMISArcaneScalingAmount_C} per minute of game time"],
-        ],
+        rows: [],
       },
       {
         title: "Frozen Punisher",
