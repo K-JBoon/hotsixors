@@ -655,7 +655,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           affixes: [
             {
               behaviorId: "DiabloArcane",
-              text: "Every {Behavior:DiabloArcane.Period}s, spawns an orb 3, 7 or 10 range from the Punisher. After {Behavior:DiabloArcaneRandomizeTurnDirection.Duration}s, the orb spins a beam {Effect:DiabloArcaneSearchArea.RectangleHeight} long. The beam deals {Effect:DiabloArcaneDamage.Amount} damage every {Behavior:DiabloArcaneDamage.Period}s, half to Structures. Orbs last {Behavior:DiabloArcaneTimedLife.Duration}s. Only on an Arcane Punisher.",
+              text: "Every {Behavior:DiabloArcane.Period}s, spawns an orb {Effect:DiabloArcanePlacementPersistentClose.PeriodicOffsetArray@X}, {Effect:DiabloArcanePlacementPersistentMid.PeriodicOffsetArray@X} or {Effect:DiabloArcanePlacementPersistentFar.PeriodicOffsetArray@X} range from the Punisher. After {Behavior:DiabloArcaneRandomizeTurnDirection.Duration}s, the orb spins a beam {Effect:DiabloArcaneSearchArea.RectangleHeight} long. The beam deals {Effect:DiabloArcaneDamage.Amount} damage every {Behavior:DiabloArcaneDamage.Period}s, {Effect:DiabloArcaneDamage.AttributeFactor%}% less to Structures. Orbs last {Behavior:DiabloArcaneTimedLife.Duration}s. Only on an Arcane Punisher.",
             },
             {
               behaviorId: "DiabloFrozen",
@@ -731,8 +731,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Arcane Punisher",
         intro: "Spawns orbs that sweep beams in a circle.",
         rows: [
-          ["Arcane Orb", "Every 2.5s, an orb 3, 7 or 10 range from the Punisher. After 1.5s it sweeps a beam about 6 range long in a circle. Lasts 9s."],
-          ["Beam damage", "53 every 0.25s, half to Structures. +8 per minute of game time."],
+          ["Beam damage", "+{Galaxy:libMSHE_gv_mMISArcaneScalingAmount_C} per minute of game time"],
         ],
       },
       {

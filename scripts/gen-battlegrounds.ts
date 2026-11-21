@@ -269,11 +269,21 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const constMap = buildConstMap(behaviorXmls);
   const catalogs: Record<string, string[]> = { Effect: effectXmls, Behavior: behaviorXmls, Validator: validatorXmls, Abil: abilXmls };
 
+  const placeholderValue = (cat: string, id: string, tag?: string, at?: string): string | null =>
+    cat === "Galaxy" ? allConsts.get(id)?.value.toString() ?? null
+      : catalogs[cat] && tag ? catalogValue(catalogs[cat], `C${cat}`, id, tag, at) : null;
+
+  // Values print as magnitudes; a trailing % prints a factor as a percent.
   const fillCatalogText = (text: string, where: string): string =>
-    text.replace(/\{(\w+):(\w+)\.(\w+)(?:@(\w+))?\}/g, (whole, cat: string, id: string, tag: string, at?: string) => {
-      const value = catalogs[cat] ? catalogValue(catalogs[cat], `C${cat}`, id, tag, at) : null;
-      if (value === null) console.warn(`  WARNING: ${where}: no value for ${whole}`);
-      return value ?? whole;
+    text.replace(/\{(\w+):(\w+)(?:\.(\w+)(?:@(\w+))?)?(%?)\}/g, (whole, cat: string, id: string, tag?: string, at?: string, pct?: string) => {
+      const value = placeholderValue(cat, id, tag, at);
+      if (value === null) {
+        console.warn(`  WARNING: ${where}: no value for ${whole}`);
+        return whole;
+      }
+      const n = parseFloat(value);
+      if (Number.isNaN(n) || (!pct && n >= 0)) return value;
+      return String(pct ? Math.abs(n) * 100 : -n);
     });
 
   const affixAbility = async (a: AffixConfig, modPaths: string[]): Promise<BattlegroundAbility> => {
@@ -451,7 +461,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       title: ms.title,
       id: `mechanic-${slugify(ms.title)}`,
       intro: ms.intro,
-      rows: ms.rows.map(([label, value]) => ({ label, value })),
+      rows: ms.rows.map(([label, value]) => ({ label, value: fillCatalogText(value, ms.title) })),
       codeBlock,
     });
   }
