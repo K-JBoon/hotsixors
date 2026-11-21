@@ -273,3 +273,83 @@ export function extractArmor(unitBlocks: string[], armorXmls: string[]): string 
   return sets.length ? sets.join("; ") : armorId;
 }
 
+
+export interface CatalogSource { relPath: string; xml: string }
+
+interface CatalogDef { block: string; tag: string; source: CatalogSource }
+
+function catalogDefs(sources: CatalogSource[], tagPrefix: string, id: string): CatalogDef[] {
+  const re = new RegExp(`<(${esc(tagPrefix)}\\w*)\\b[^>]*\\bid="${esc(id)}"[^>]*?(?:/>|>[\\s\\S]*?</\\1>)`);
+  return sources.flatMap(source => {
+    const m = source.xml.match(re);
+    return m ? [{ block: m[0], tag: m[1], source }] : [];
+  });
+}
+
+function defChain(sources: CatalogSource[], tagPrefix: string, id: string): CatalogDef[] {
+  const out: CatalogDef[] = [];
+  const seen = new Set<string>();
+  for (let cur: string | undefined = id; cur && !seen.has(cur);) {
+    seen.add(cur);
+    const defs = catalogDefs(sources, tagPrefix, cur);
+    out.push(...defs);
+    cur = defs.map(d => d.block.match(/^<\w+\b[^>]*?\bparent="([^"]+)"/)?.[1]).find(Boolean);
+  }
+  return out;
+}
+
+const firstNumber = (defs: CatalogDef[], tag: string) =>
+  defs.map(d => d.block.match(new RegExp(`<${tag}\\b[^>]*\\bvalue="([\\d.]+)"`))?.[1]).find(Boolean);
+
+const valuesOf = (defs: CatalogDef[], re: RegExp) =>
+  [...new Set(defs.flatMap(d => [...d.block.matchAll(re)].map(m => m[1])))];
+
+// Switch defaults come before cases: cases are conditional.
+const EFFECT_REFS = [
+  /<CaseDefault\b[^>]*\bvalue="([^"]+)"/g,
+  /<CaseArray\b[^>]*\bEffect="([^"]+)"/g,
+  /<EffectArray\b[^>]*\bvalue="([^"]+)"/g,
+  /<ImpactEffect\b[^>]*\bvalue="([^"]+)"/g,
+  /<InitialEffect\b[^>]*\bvalue="([^"]+)"/g,
+  /<PeriodicEffectArray\b[^>]*\bvalue="([^"]+)"/g,
+  /<AreaArray\b[^>]*\bEffect="([^"]+)"/g,
+];
+
+export interface EffectStats { damage: number | null; radius: number | null; period: number | null }
+
+function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, seen: Set<string>): void {
+  if (seen.has(id)) return;
+  seen.add(id);
+  const defs = defChain(sources, "CEffect", id);
+  const num = (tag: string) => { const v = firstNumber(defs, tag); return v ? parseFloat(v) : null; };
+  const tag = defs[0]?.tag;
+  if (tag === "CEffectDamage") stats.damage ??= num("Amount");
+  if (tag === "CEffectEnumArea") stats.radius ??= num("Radius");
+  if (tag === "CEffectCreatePersistent") stats.period ??= num("PeriodicPeriodArray");
+  for (const re of EFFECT_REFS) for (const ref of valuesOf(defs, re)) walkEffect(sources, ref, stats, seen);
+}
+
+/**
+ * Damage, area radius and period below a weapon, ability, effect or missile
+ * unit. The first value found depth-first wins; a weapon's own Period beats
+ * any effect period.
+ */
+export function extractEffectStats(sources: CatalogSource[], startId: string): EffectStats & { anchorId: string; source: CatalogSource | null } {
+  const stats: EffectStats = { damage: null, radius: null, period: null };
+  const weapon = defChain(sources, "CWeapon", startId);
+  const abil = weapon.length ? [] : defChain(sources, "CAbil", startId);
+  const effect = weapon.length || abil.length ? [] : catalogDefs(sources, "CEffect", startId);
+  const launchers = weapon.length || abil.length || effect.length ? [] : sources.flatMap(source =>
+    [...source.xml.matchAll(/<CEffectLaunchMissile\b[^>]*\bid="([^"]+)"[^>]*>[\s\S]*?<\/CEffectLaunchMissile>/g)]
+      .filter(m => m[0].includes(`<AmmoUnit value="${startId}"`))
+      .map(m => ({ block: m[0], tag: "CEffectLaunchMissile", source, id: m[1] })));
+  const period = firstNumber(weapon, "Period");
+  if (period) stats.period = parseFloat(period);
+  const roots = weapon.length || abil.length
+    ? valuesOf([...weapon, ...abil], /<Effect\b[^>]*\bvalue="([^"]+)"/g)
+    : effect.length ? [startId] : launchers.map(l => l.id);
+  const seen = new Set<string>();
+  for (const root of roots) walkEffect(sources, root, stats, seen);
+  const anchor = [...weapon, ...abil, ...effect][0] ?? launchers[0];
+  return { ...stats, anchorId: launchers[0]?.id ?? startId, source: anchor?.source ?? null };
+}

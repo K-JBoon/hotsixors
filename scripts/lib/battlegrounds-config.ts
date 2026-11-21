@@ -35,6 +35,23 @@ interface SummonConfig {
   variants: SummonVariantConfig[];
 }
 
+interface GalaxyRowConfig {
+  label: string;
+  galaxyConst: string;
+  note?: string;
+}
+
+export interface EffectCardConfig {
+  label: string;
+  /** Weapon, ability, effect or missile unit id. Damage, radius and period come from the effects below it. */
+  startId: string;
+  /** XML path relative to GAMEDATA_DIR root; adds a catalog outside the mod's standard files. */
+  xmlRelPath?: string;
+  rows?: GalaxyRowConfig[];
+  /** Galaxy function the card links to. */
+  code?: { galaxyFile: string; fn: string };
+}
+
 interface MechanicCodeBlockSpec {
   /** Path relative to GAMEDATA_DIR root. */
   galaxyFile: string;
@@ -80,6 +97,7 @@ export interface BattlegroundConfig {
   modPaths: string[];
   timers: TimerConfig[];
   summons: SummonConfig[];
+  effects?: EffectCardConfig[];
   mechanics: MechanicSpec[];
 }
 
@@ -699,6 +717,21 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
+    effects: [
+      {
+        label: "Temple shot",
+        startId: "LuxoriaTempleStage1Weapon",
+        xmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapobjectdata.xml",
+        rows: [{ label: "Shots per Temple", galaxyConst: "libMLCP_gv_mMSkyTempleTempleTotalShots", note: "includes the final volley" }],
+      },
+      {
+        label: "Final volley",
+        startId: "LuxoriaTempleFinalBlast",
+        xmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapobjectdata.xml",
+        rows: [{ label: "Shots", galaxyConst: "libMLCP_gv_mMSkyTempleTempleFinalShotCount_C" }],
+        code: { galaxyFile: MLCP, fn: "libMLCP_gf_MMSkyTempleBlessTempleFinalBlast" },
+      },
+    ],
     mechanics: [
       {
         title: "Temple capture",
@@ -868,6 +901,14 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Phase 2 Activates", galaxyConst: "libMTOD_gv_mMToDPhaseTwoDelay_C" },
     ],
     summons: [],
+    effects: [
+      {
+        label: "Altar shot",
+        startId: "MapEventRavenLordCannonLaunchMissile",
+        rows: [{ label: "Shots per capture", galaxyConst: "libMTOD_gv_mMToDCoreShots_C", note: "+1 per Bell Tower held" }],
+        code: { galaxyFile: MTOD, fn: "libMTOD_gf_MMToDAltarFireCannons" },
+      },
+    ],
     mechanics: [
       {
         title: "Core damage",
@@ -1052,6 +1093,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Damage Scaling Interval", galaxyConst: "libMSC2_gv_mMSC2NukeDamageScalingDelay_C" },
     ],
     summons: [],
+    effects: [
+      { label: "Nuke", startId: "NukeImpactSearchArea" },
+    ],
     mechanics: [
       {
         title: "Arming and interrupts",
@@ -1301,6 +1345,14 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         variants: [
           { unitId: "Payload_Neutral", label: "Payload", unitXmlRelPath: "heroesmapmods/battlegroundmapmods/hanamura.stormmod/base.stormdata/gamedata/payload.xml" },
         ],
+      },
+    ],
+    effects: [
+      {
+        label: "Payload shot",
+        startId: "Payload_AttackMissile",
+        xmlRelPath: "heroesmapmods/battlegroundmapmods/hanamura.stormmod/base.stormdata/gamedata/payload.xml",
+        rows: [{ label: "Shots", galaxyConst: "libMHmu_gv_payloadShotCount_C" }],
       },
     ],
     mechanics: [

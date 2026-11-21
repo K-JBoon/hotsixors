@@ -353,6 +353,24 @@ export interface BattlegroundSummon {
   variants: BattlegroundSummonVariant[];
 }
 
+export interface BattlegroundEffectRow {
+  label: string;
+  value: number;
+  note?: string;
+  galaxyConst: string;
+}
+
+export interface BattlegroundEffectCard {
+  label: string;
+  id: string;
+  damage: number | null;
+  radius: number | null;
+  period: number | null;
+  rows: BattlegroundEffectRow[];
+  xmlPath: string | null;
+  codePath: string | null;
+}
+
 export interface BattlegroundXmlFile {
   label: string;
   path: string; // Zola gamedata path (e.g. "mods/heroesmapmods/...")
@@ -408,6 +426,7 @@ export interface BattlegroundData {
   timers: BattlegroundTimer[];
   codeBlocks: BattlegroundCodeBlock[];
   summons: BattlegroundSummon[];
+  effects: BattlegroundEffectCard[];
   xmlFiles: BattlegroundXmlFile[];
 }
 

@@ -190,6 +190,30 @@
   </div>
   {% endif %}
 
+  {% if bg.effects %}
+  <div class="bg-section">
+    <h3>Effects</h3>
+    {% for e in bg.effects %}
+    <div class="card summon-card">
+      <div class="summon-card__header">
+        <h3 class="summon-card__name">{{ e.label }}</h3>
+        <code class="summon-ability__id">{{ e.id }}</code>
+        {% if e.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.xmlPath }}">XML</a>{% endif %}
+        {% if e.codePath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.codePath }}">Code</a>{% endif %}
+      </div>
+      <dl class="summon-card__stats">
+        {% if e.damage %}<dt>Damage</dt><dd>{{ e.damage }}</dd>{% endif %}
+        {% if e.radius %}<dt>Radius</dt><dd>{{ e.radius }}</dd>{% endif %}
+        {% if e.period %}<dt>Period</dt><dd>{{ e.period }}s</dd>{% endif %}
+        {% for row in e.rows %}
+        <dt>{{ row.label }}</dt><dd>{{ row.value }}{% if row.note %} <span class="bg-timer-note">{{ row.note }}</span>{% endif %}</dd>
+        {% endfor %}
+      </dl>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   {% for mechanic in bg.mechanics %}
   {% if mechanic.codeBlock %}
   <div class="bg-section bg-section--mechanic">
