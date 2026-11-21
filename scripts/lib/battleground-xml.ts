@@ -84,6 +84,21 @@ export function collectLinks(blocks: string[], tag: string): string[] {
   return out;
 }
 
+// Indexed entries replace the inherited slot; an empty Link clears it.
+export function arrayLinks(blocks: string[], tag: string): string[] {
+  const slots: string[] = [];
+  for (const b of [...blocks].reverse()) {
+    for (const m of b.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "g"))) {
+      const link = m[0].match(/\bLink="([^"]*)"/)?.[1];
+      if (link === undefined) continue;
+      const index = m[0].match(/\bindex="(\d+)"/)?.[1];
+      if (index === undefined) slots.push(link);
+      else slots[Number(index)] = link;
+    }
+  }
+  return [...new Set(slots.filter(Boolean))];
+}
+
 // Walk the CWeapon* parent chain across the given XML sources. Multiple
 // definitions of the same id (e.g. an override + a base) are all included.
 function weaponChain(weaponXmls: string[], weaponId: string): string[] {

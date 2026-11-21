@@ -18,15 +18,19 @@ export interface SummonVariantConfig {
   unitXmlRelPath?: string;
   /** Behaviors the map script adds at spawn, shown as extra ability rows. */
   affixes?: AffixConfig[];
+  /** Ability descriptions keyed by button face, for abilities without gamestring text. Same placeholders as `AffixConfig.text`. */
+  abilityText?: Record<string, string>;
 }
 
 export interface AffixConfig {
   behaviorId: string;
+  /** Used when the behavior has no button name. */
+  name?: string;
   /** Row text. `{Effect:Id.Tag}` or `{Effect:Id.Tag@Attr}` reads a catalog value (Effect, Behavior, Validator). */
   text: string;
 }
 
-interface SummonConfig {
+export interface SummonConfig {
   /** Card title shown above the variant columns. */
   label: string;
   /** stormmod dirs used as defaults for variants that do not override. */
@@ -118,8 +122,8 @@ export interface BattlegroundConfig {
   timers: TimerConfig[];
   summons: SummonConfig[];
   effects?: EffectCardConfig[];
-  /** Map-specific structure attacks. */
-  structures?: EffectCardConfig[];
+  /** Map-specific structure attacks and units. */
+  structures?: Array<EffectCardConfig | SummonConfig>;
   mechanics: MechanicSpec[];
 }
 
@@ -1296,6 +1300,29 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
+    structures: [
+      {
+        label: "General",
+        variants: [
+          {
+            unitId: "VanndarStormpike",
+            label: "General",
+            unitXmlRelPath: "heroesmapmods/battlegroundmapmods/alteracpass.stormmod/base.stormdata/gamedata/coregeneraldata.xml",
+            abilityText: {
+              AlteracBossWhirlwind: "Channels for {Behavior:AlteracBossWhirlwindChannel.Duration}s. Deals {Effect:AlteracBossWhirlwindDamage.Amount} damage every {Behavior:AlteracBossWhirlwindChannel.Period}s to enemies within {Effect:AlteracBossWhirlwindSearchArea.Radius} range. Double damage to minions, mercs, summons and Structures. {Abil:AlteracBossWhirlwind.Cooldown@TimeUse}s cooldown.",
+              AlteracBossCharge: "Dashes to an enemy within {Abil:AlteracBossCharge.Range} range and deals {Effect:AlteracBossChargeDamage.Amount} damage. Double damage to minions, mercs, summons and Structures. {Abil:AlteracBossCharge.Cooldown@TimeUse}s cooldown.",
+            },
+            affixes: [
+              {
+                behaviorId: "WarchiefAlive",
+                name: "Town Armor",
+                text: "+{Behavior:WarchiefAlive.ArmorModification@AllArmorBonus} Armor for each lane that still has a living town. All {Behavior:WarchiefAlive.MaxStackCount} lanes count at the start.",
+              },
+            ],
+          },
+        ],
+      },
+    ],
     mechanics: [
       {
         title: "Prison Camp capture",
@@ -1340,13 +1367,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "The General",
         intro: "The Core is a General that fights back. It gets +20 Armor for each lane that still has a living town. When the last town in a lane falls (usually the Keep), it loses that 20.",
-        rows: [
-          ["Armor", "+20 per lane with a living town, +60 at the start"],
-          ["Basic Attack", "330 damage"],
-          ["Whirlwind", "3s channel, 220 damage every 0.5s in 3.5 range. 12s cooldown."],
-          ["Charge", "Dashes to a target within 7 range for 330 damage. 6s cooldown."],
-          ["Against non-Heroes", "Whirlwind and Charge deal double damage to minions, mercs, summons and Structures"],
-        ],
+        rows: [],
         codeBlockSpec: {
           galaxyFile: MMAP,
           matchPattern: "UnitBehaviorRemove(libGame_gv_teams[lv_victimTeam].lv_core, \"WarchiefAlive\", 1);",

@@ -428,7 +428,7 @@ export interface BattlegroundData {
   codeBlocks: BattlegroundCodeBlock[];
   summons: BattlegroundSummon[];
   effects: BattlegroundEffectCard[];
-  structures: BattlegroundEffectCard[];
+  structures: Array<BattlegroundEffectCard | BattlegroundSummon>;
   xmlFiles: BattlegroundXmlFile[];
 }
 
