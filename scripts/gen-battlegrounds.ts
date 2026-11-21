@@ -1,8 +1,8 @@
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
 import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundWeapon, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, Gamestrings } from "./types.ts";
-import { BATTLEGROUNDS, type BattlegroundConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
-import { GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES } from "./lib/paths.ts";
+import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
+import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES } from "./lib/paths.ts";
 import { loadGamestrings, loadMapGamestringPatches } from "./lib/heroes-data.ts";
 import { shouldIncludeGamedataPath } from "./lib/gamedata-paths.ts";
 import { readFileSafe, writeJson, writeText } from "./lib/fs.ts";
@@ -10,7 +10,8 @@ import { frontmatter } from "./lib/frontmatter.ts";
 import { runScript } from "./lib/script.ts";
 import { buildAbilityIndex, extractAbilities } from "./lib/ability-text.ts";
 import { copyImageIfExists } from "./lib/hero-entries.ts";
-import { buildConstMap, collectLinks, extractArmor, extractScalingRows, extractUnit, extractWeapon, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
+import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
+import { buildConstMap, catalogValue, collectLinks, extractArmor, extractScalingRows, extractUnit, extractWeapon, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
 import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
@@ -177,12 +178,14 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const effectXmls: string[] = [];
   const behaviorXmls: string[] = [];
   const armorXmls: string[] = [];
+  const validatorXmls: string[] = [];
   for (const modPath of uniqueModPaths) {
     const dir = path.join(BATTLEGROUND_MODS_DIR, modPath, "base.stormdata/gamedata");
     const u = await readFileSafe(path.join(dir, "unitdata.xml")); if (u) { unitXmls.push(u); armorXmls.push(u); }
     const w = await readFileSafe(path.join(dir, "weapondata.xml")); if (w) weaponXmls.push(w);
     const e = await readFileSafe(path.join(dir, "effectdata.xml")); if (e) effectXmls.push(e);
     const b = await readFileSafe(path.join(dir, "behaviordata.xml")); if (b) behaviorXmls.push(b);
+    const v = await readFileSafe(path.join(dir, "validatordata.xml")); if (v) validatorXmls.push(v);
   }
   const baseUnit = await readFileSafe(path.join(HEROES_GAMEDATA_DIR, "unitdata.xml"));
   if (baseUnit) { unitXmls.push(baseUnit); armorXmls.push(baseUnit); }
@@ -209,7 +212,25 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   if (baseEffect) effectXmls.push(baseEffect);
   const baseBehavior = await readFileSafe(path.join(HEROES_GAMEDATA_DIR, "behaviordata.xml"));
   if (baseBehavior) behaviorXmls.push(baseBehavior);
+  const baseValidator = await readFileSafe(path.join(HEROES_GAMEDATA_DIR, "validatordata.xml"));
+  if (baseValidator) validatorXmls.push(baseValidator);
   const constMap = buildConstMap(behaviorXmls);
+  const catalogs: Record<string, string[]> = { Effect: effectXmls, Behavior: behaviorXmls, Validator: validatorXmls };
+
+  const fillCatalogText = (text: string, where: string): string =>
+    text.replace(/\{(\w+):(\w+)\.(\w+)(?:@(\w+))?\}/g, (whole, cat: string, id: string, tag: string, at?: string) => {
+      const value = catalogs[cat] ? catalogValue(catalogs[cat], `C${cat}`, id, tag, at) : null;
+      if (value === null) console.warn(`  WARNING: ${where}: no value for ${whole}`);
+      return value ?? whole;
+    });
+
+  const affixAbility = async (a: AffixConfig, modPaths: string[]): Promise<BattlegroundAbility> => {
+    const face = catalogValue(behaviorXmls, "CBehavior", a.behaviorId, "Face");
+    const strings = await Promise.all(modPaths.map(m => readLocalizedStrings(path.relative(DATA_ROOT, path.join(BATTLEGROUND_MODS_DIR, m)))));
+    const name = face ? strings.map(s => s.get(`Button/Name/${face}`)).find(Boolean) ?? null : null;
+    if (!name) console.warn(`  WARNING: no name for affix ${a.behaviorId}`);
+    return { id: a.behaviorId, name, fullDesc: fillCatalogText(a.text, a.behaviorId), slot: null };
+  };
 
   const processVariant = async (
     vc: SummonVariantConfig,
@@ -251,7 +272,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const hp = firstNumberAttr(blocks, "LifeMax", constMap);
     const speed = firstNumberAttr(blocks, "Speed", constMap);
 
-    const abilities: BattlegroundAbility[] = extractAbilities(blocks, abilityIndex);
+    const affixes = await Promise.all((vc.affixes ?? []).map(a => affixAbility(a, searchPaths)));
+    const abilities: BattlegroundAbility[] = [...extractAbilities(blocks, abilityIndex), ...affixes];
 
     const weaponLinks = collectLinks(blocks, "WeaponArray");
     const weapons: BattlegroundWeapon[] = weaponLinks.map(wid => extractWeapon(weaponXmls, effectXmls, wid));

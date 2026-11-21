@@ -16,6 +16,14 @@ export interface SummonVariantConfig {
   modPaths?: string[];
   /** XML path relative to GAMEDATA_DIR root; overrides the mod path lookup. */
   unitXmlRelPath?: string;
+  /** Behaviors the map script adds at spawn, shown as extra ability rows. */
+  affixes?: AffixConfig[];
+}
+
+export interface AffixConfig {
+  behaviorId: string;
+  /** Row text. `{Effect:Id.Tag}` or `{Effect:Id.Tag@Attr}` reads a catalog value (Effect, Behavior, Validator). */
+  text: string;
 }
 
 interface SummonConfig {
@@ -568,7 +576,24 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         label: "Punisher",
         modPaths: ["infernalshrinesdata.stormmod"],
-        variants: [{ unitId: "MercPunisherLaner", label: "Punisher" }],
+        variants: [{
+          unitId: "MercPunisherLaner",
+          label: "Punisher",
+          affixes: [
+            {
+              behaviorId: "DiabloArcane",
+              text: "Every {Behavior:DiabloArcane.Period}s, spawns an orb 3, 7 or 10 range from the Punisher. After {Behavior:DiabloArcaneRandomizeTurnDirection.Duration}s, the orb spins a beam {Effect:DiabloArcaneSearchArea.RectangleHeight} long. The beam deals {Effect:DiabloArcaneDamage.Amount} damage every {Behavior:DiabloArcaneDamage.Period}s, half to Structures. Orbs last {Behavior:DiabloArcaneTimedLife.Duration}s. Only on an Arcane Punisher.",
+            },
+            {
+              behaviorId: "DiabloFrozen",
+              text: "Every {Behavior:DiabloFrozen.Period}s, marks each enemy Hero within {Effect:DiabloFrozenInitialSearchArea.Radius} range and {Effect:DiabloFrozenInitialPersistent.PeriodCount} random spots near the Punisher. After {Effect:DiabloFrozenDelayPersistent.ExpireDelay}s, each mark deals {Effect:DiabloFrozenDamage.Amount} damage in {Effect:DiabloFrozenSearchArea.Radius} range and roots for {Behavior:DiabloFrozenRoot.Duration}s. Structures other than the Core are disabled for {Behavior:DiabloFrozenBuildingDisable.Duration}s instead. Only on a Frozen Punisher.",
+            },
+            {
+              behaviorId: "DiabloMortar",
+              text: "Every {Behavior:DiabloMortar.Period}s, picks up to {Effect:DiabloMortarInitialSearch.AreaArray@MaxCount} enemies within {Effect:DiabloMortarInitialSearch.Radius} range, Heroes first. Fires a shell at each target, then {Effect:DiabloMortarCreatePersistent.PeriodCount} more around it. No shells at targets within {Validator:DiabloMortarMinimumRange.Range} range. Each shell shows a {Effect:DiabloMortarCreateWarningPersistent.ExpireDelay}s warning, then deals {Effect:DiabloMortarDamage.Amount} damage in {Effect:DiabloMortarSearchArea.Radius} range. Only on a Mortar Punisher.",
+            },
+          ],
+        }],
       },
       {
         label: "Guardian",

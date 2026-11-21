@@ -32,7 +32,7 @@ function modRoot(relPath: string): string | null {
   return m ? m[1] : null;
 }
 
-async function readLocalizedStrings(mod: string): Promise<Map<string, string>> {
+export async function readLocalizedStrings(mod: string): Promise<Map<string, string>> {
   const file = path.join(DATA_ROOT, mod, "enus.stormdata/localizeddata/gamestrings.txt");
   const text = await readFile(file, "utf-8").catch(() => "");
   return new Map(

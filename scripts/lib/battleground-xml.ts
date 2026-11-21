@@ -4,7 +4,7 @@
 // takes the first hit, child first.
 
 import type { BattlegroundWeapon, ScalingSummaryRow } from "../types.ts";
-import { esc, summarizeMinuteBands, veterancyLevelBlocks } from "./catalog-xml.ts";
+import { block, esc, summarizeMinuteBands, veterancyLevelBlocks } from "./catalog-xml.ts";
 
 export function extractUnit(xml: string, unitId: string): string | null {
   const re = new RegExp(`<CUnit\\b[^>]+id="${esc(unitId)}"[^>]*?(?:/>|>[\\s\\S]*?</CUnit>)`, "i");
@@ -59,6 +59,15 @@ export function firstNumberAttr(blocks: string[], tag: string, consts?: Map<stri
 export function firstAttrValue(blocks: string[], tag: string): string | null {
   for (const b of blocks) {
     const m = b.match(new RegExp(`<${tag}\\b[^>]+value="([^"]+)"`));
+    if (m) return m[1];
+  }
+  return null;
+}
+
+export function catalogValue(xmls: string[], tagPrefix: string, id: string, tag: string, attrName = "value"): string | null {
+  const re = new RegExp(`<${esc(tag)}\\b[^>]*\\b${esc(attrName)}="([^"]+)"`);
+  for (const xml of xmls) {
+    const m = block(xml, tagPrefix, id)?.match(re);
     if (m) return m[1];
   }
   return null;
