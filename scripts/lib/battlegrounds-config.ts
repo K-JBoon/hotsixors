@@ -176,19 +176,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     ],
     summons: [
       {
-        label: "Immortal (Heaven)",
+        label: "Immortal",
         modPaths: ["battlefieldofeternity.stormmod"],
         variants: [
           { unitId: "BossDuelLanerHeaven", label: "Laner" },
           { unitId: "BossDuelBossHeaven", label: "Objective" },
-        ],
-      },
-      {
-        label: "Immortal (Hell)",
-        modPaths: ["battlefieldofeternity.stormmod"],
-        variants: [
-          { unitId: "BossDuelLanerHell", label: "Laner" },
-          { unitId: "BossDuelBossHell", label: "Objective" },
         ],
       },
     ],
