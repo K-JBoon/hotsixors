@@ -312,7 +312,24 @@ const EFFECT_REFS = [
 
 export interface EffectStats { damage: number | null; damagePercent: number | null; radius: number | null; period: number | null }
 
-function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, seen: Set<string>, consts: Map<string, string> = new Map()): boolean {
+const casterUnitType = (sources: CatalogSource[], validator: string): string | null => {
+  const defs = defChain(sources, "CValidatorUnitType", validator);
+  if (!defs.some(d => /<WhichUnit\b[^>]*\bValue="Caster"/.test(d.block))) return null;
+  return defs.map(d => d.block.match(/<Value\b[^>]*\bvalue="([^"]+)"/)?.[1]).find(Boolean) ?? null;
+};
+
+// Picks the case whose caster unit-type validator matches; drops cases for other casters.
+function switchRefs(sources: CatalogSource[], defs: CatalogDef[], caster: string[]): string[] {
+  const cases = defs.flatMap(d => [...d.block.matchAll(/<CaseArray\b([^>]*)>/g)].map(m => ({
+    effect: m[1].match(/\bEffect="([^"]+)"/)?.[1],
+    unit: casterUnitType(sources, m[1].match(/\bValidator="([^"]+)"/)?.[1] ?? ""),
+  })));
+  const hit = cases.find(c => c.unit && caster.includes(c.unit));
+  const refs = hit ? [hit.effect] : [...valuesOf(defs, EFFECT_REFS[0]), ...cases.filter(c => !c.unit).map(c => c.effect)];
+  return refs.filter((r): r is string => Boolean(r));
+}
+
+function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, seen: Set<string>, consts: Map<string, string> = new Map(), caster: string[] = []): boolean {
   if (seen.has(id)) return false;
   seen.add(id);
   const defs = defChain(sources, "CEffect", id);
@@ -326,9 +343,21 @@ function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, se
     damages = stats.damage !== null || stats.damagePercent !== null;
   }
   if (tag === "CEffectCreatePersistent") stats.period ??= num("PeriodicPeriodArray");
-  for (const re of EFFECT_REFS) for (const ref of valuesOf(defs, re)) damages = walkEffect(sources, ref, stats, seen, consts) || damages;
+  const refs = tag === "CEffectSwitch" && caster.length ? switchRefs(sources, defs, caster) : EFFECT_REFS.flatMap(re => valuesOf(defs, re));
+  for (const ref of refs) damages = walkEffect(sources, ref, stats, seen, consts, caster) || damages;
   if (tag === "CEffectEnumArea" && damages) stats.radius ??= num("Radius");
   return damages;
+}
+
+export const catalogHas = (sources: CatalogSource[], tagPrefix: string, id: string): boolean =>
+  catalogDefs(sources, tagPrefix, id).length > 0;
+
+/** First damage amount below ability `abilId` when a unit in `caster` casts it. */
+export function abilityDamage(sources: CatalogSource[], abilId: string, caster: string[], consts: Map<string, string> = new Map()): number | null {
+  const stats: EffectStats = { damage: null, damagePercent: null, radius: null, period: null };
+  const seen = new Set<string>();
+  for (const root of valuesOf(defChain(sources, "CAbil", abilId), /<Effect\b[^>]*\bvalue="([^"]+)"/g)) walkEffect(sources, root, stats, seen, consts, caster);
+  return stats.damage;
 }
 
 /** First numeric `attr` of `field` in the catalog entry `id` or its parents. */

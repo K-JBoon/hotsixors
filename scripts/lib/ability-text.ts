@@ -4,6 +4,7 @@ import type { BattlegroundAbility, Gamestrings } from "../types.ts";
 import type { MapGamestringPatch } from "./heroes-data.ts";
 import { applyJsonPatch } from "./json-patch.ts";
 import { stripMarkup } from "./gamestrings.ts";
+import { esc } from "./catalog-xml.ts";
 
 type AbilityText = { name: Record<string, string>; fullText: Record<string, string> };
 
@@ -89,4 +90,31 @@ export function extractAbilities(blocks: string[], abilityIndex: Map<string, { n
     });
   }
   return out;
+}
+
+/** Ability id behind each layout button face. */
+export function faceAbils(blocks: string[]): Map<string, string> {
+  const pairs = blocks.flatMap(b => [...b.matchAll(/<LayoutButtons\b[^>]*>/g)].map(m => [
+    m[0].match(/\bFace="([^"]+)"/)?.[1],
+    m[0].match(/\bAbilCmd="([^",]+)/)?.[1],
+  ]));
+  return new Map(pairs.filter((p): p is [string, string] => Boolean(p[0] && p[1])).reverse());
+}
+
+const D_REF = /<d\s+ref="([^"]+)"[^>]*\/>/g;
+
+/**
+ * HDP renders a `<d ref>` to an undefined catalog entry as 0. Replaces each
+ * such 0 in `text` with `value(ref)`, locating it through the raw tooltip.
+ */
+export function fillDeadRefs(raw: string, text: string, value: (ref: string) => string | null): string {
+  const values = [...raw.matchAll(D_REF)].map(m => value(m[1]));
+  if (values.every(v => v === null)) return text;
+  const literals = raw.split(/<d\s+ref="[^"]+"[^>]*\/>/).map(stripMarkup);
+  const m = text.match(new RegExp(`^${literals.map(esc).join("(.*?)")}$`, "s"));
+  if (!m) {
+    console.warn(`  WARNING: tooltip does not match text: ${text}`);
+    return text;
+  }
+  return literals.reduce((out, lit, i) => out + (i ? (m[i] === "0" ? values[i - 1] ?? m[i] : m[i]) : "") + lit, "");
 }

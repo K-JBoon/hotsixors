@@ -11,10 +11,10 @@ import { readFileSafe, writeJson, writeText } from "./lib/fs.ts";
 import { webpSize } from "./lib/webp.ts";
 import { frontmatter } from "./lib/frontmatter.ts";
 import { runScript } from "./lib/script.ts";
-import { buildAbilityIndex, extractAbilities } from "./lib/ability-text.ts";
+import { buildAbilityIndex, extractAbilities, faceAbils, fillDeadRefs } from "./lib/ability-text.ts";
 import { copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
-import { type CatalogSource, arrayLinks, buildConstMap, catalogNumber, catalogValue, collectLinks, extractArmor, extractEffectStats, extractScalingRows, extractUnit, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
+import { type CatalogSource, abilityDamage, arrayLinks, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, extractArmor, extractEffectStats, extractScalingRows, extractUnit, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
 import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
@@ -81,6 +81,11 @@ const fileText = (file: string): string => {
 const tally = (ids: string[]): Array<[string, number]> =>
   [...ids.reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>())];
 const HEROES_GAMEDATA_DIR = path.join(GAMEDATA_DIR, "heroesdata.stormmod/base.stormdata/gamedata");
+const localizedCache = new Map<string, Promise<Map<string, string>>>();
+const localizedStrings = (dir: string): Promise<Map<string, string>> => {
+  if (!localizedCache.has(dir)) localizedCache.set(dir, readLocalizedStrings(path.relative(DATA_ROOT, dir)));
+  return localizedCache.get(dir)!;
+};
 
 
 async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { name: string; full: string }>, camps: Camp[]): Promise<BattlegroundData> {
@@ -316,10 +321,26 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const speed = firstNumberAttr(blocks, "Speed", constMap);
 
     const affixes = await Promise.all((vc.affixes ?? []).map(a => affixAbility(a, searchPaths)));
+    const modClosure = [...closureOf(searchPaths)].reverse();
+    const abilSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...effectXmls, ...abilXmls, ...validatorXmls].map(xml => ({ relPath: "", xml }));
+    const caster = blocks.map(b => b.match(/\bid="([^"]+)"/)?.[1]).filter((id): id is string => Boolean(id));
+    const abils = faceAbils(blocks);
+    const strings = await Promise.all(modClosure.map(localizedStrings));
+    const deadRefValue = (abil: string) => (ref: string): string | null => {
+      const effect = ref.match(/^Effect,(\w+),Amount\b/)?.[1];
+      if (!effect || catalogHas(abilSources, "CEffect", effect)) return null;
+      const damage = abilityDamage(abilSources, abil, caster, constMap);
+      return damage === null ? null : String(damage);
+    };
+    const withDeadRefs = (ab: BattlegroundAbility): BattlegroundAbility => {
+      const raw = strings.map(s => s.get(`Button/Tooltip/${ab.id}`)).find(Boolean);
+      const abil = abils.get(ab.id);
+      return raw && abil && ab.fullDesc ? { ...ab, fullDesc: fillDeadRefs(raw, ab.fullDesc, deadRefValue(abil)) } : ab;
+    };
     const abilities: BattlegroundAbility[] = [
       ...extractAbilities(blocks, abilityIndex).map(ab => {
         const text = vc.abilityText?.[ab.id];
-        return text ? { ...ab, fullDesc: fillCatalogText(text, ab.id) } : ab;
+        return text ? { ...ab, fullDesc: fillCatalogText(text, ab.id) } : withDeadRefs(ab);
       }),
       ...affixes,
     ];
