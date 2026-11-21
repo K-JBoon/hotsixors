@@ -396,6 +396,7 @@ export interface BattlegroundFact {
 
 export interface BattlegroundMechanic {
   title: string;
+  id: string;
   intro?: string;
   rows: BattlegroundFact[];
   codeBlock?: BattlegroundCodeBlock;
@@ -437,6 +438,15 @@ export interface BattlegroundData {
   structures: Array<BattlegroundEffectCard | BattlegroundSummon>;
   camps: BattlegroundSummon[];
   xmlFiles: BattlegroundXmlFile[];
+  plate?: BattlegroundPlate;
+}
+
+/** Top-down plate; marker positions are percentages of its size. */
+export interface BattlegroundPlate {
+  src: string;
+  width: number;
+  height: number;
+  markers: Array<{ label: string; left: number; top: number; href?: string }>;
 }
 
 /** One weapon as the unit catalogs describe it. */

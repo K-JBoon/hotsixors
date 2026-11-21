@@ -47,8 +47,17 @@
       <span>{{<prose.lines text={bg.loop.nextRound} />}}</span>
     </div>
 
+    {% if bg.plate %}
+    <figure class="bg-plate">
+      <img src="{{ bg.plate.src }}" width="{{ bg.plate.width }}" height="{{ bg.plate.height }}" loading="lazy" alt="{{ bg.name }} map">
+      {% for m in bg.plate.markers %}
+      {% if m.href %}<a class="badge bg-plate__marker" href="{{ m.href }}" style="left: {{ m.left }}%; top: {{ m.top }}%">{{ m.label }}</a>{% else %}<span class="badge bg-plate__marker" style="left: {{ m.left }}%; top: {{ m.top }}%">{{ m.label }}</span>{% endif %}
+      {% endfor %}
+    </figure>
+    {% endif %}
+
     {% for mechanic in bg.mechanics %}
-    <div class="bg-section bg-guide-mechanic">
+    <div class="bg-section bg-guide-mechanic" id="{{ mechanic.id }}">
       <h3>{{ mechanic.title }}</h3>
       {% if mechanic.intro %}<p class="bg-mechanic-desc">{{<prose.lines text={mechanic.intro} />}}</p>{% endif %}
       {% if mechanic.rows %}
@@ -86,7 +95,7 @@
     {% for group in ["effects", "structures"] %}
     {% set cards = bg | get(key=group, default=[]) %}
     {% if cards %}
-    <div class="bg-section">
+    <div class="bg-section" id="{{ group }}">
       <h3>{{ group | capitalize }}</h3>
       {% if group == "structures" %}<p class="bg-mechanic-desc">Base Core stats are on the <a href="/structures/#core">Structures</a> page.</p>{% endif %}
       {% for e in cards %}

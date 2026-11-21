@@ -96,6 +96,11 @@
   font-size: var(--text-sm);
 }
 
+.bg-plate { position: relative; margin: var(--space-lg) 0 0; }
+.bg-plate img { display: block; width: 100%; height: auto; border-radius: var(--radius-md); }
+.bg-plate__marker { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
+a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold); }
+
 .bg-group { margin-top: var(--space-2xl); }
 .bg-group > h2 { margin-bottom: var(--space-md); border-bottom: 1px solid var(--border-dim); padding-bottom: var(--space-xs); }
 

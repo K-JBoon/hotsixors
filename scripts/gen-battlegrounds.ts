@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
-import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundWeapon, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, Gamestrings } from "./types.ts";
+import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundWeapon, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, BattlegroundPlate, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
-import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES } from "./lib/paths.ts";
+import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
 import { loadGamestrings, loadMapGamestringPatches } from "./lib/heroes-data.ts";
 import { shouldIncludeGamedataPath } from "./lib/gamedata-paths.ts";
@@ -413,6 +413,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     }
     mechanics.push({
       title: ms.title,
+      id: `mechanic-${slugify(ms.title)}`,
       intro: ms.intro,
       rows: ms.rows.map(([label, value]) => ({ label, value })),
       codeBlock,
@@ -498,6 +499,44 @@ async function buildEffectCards(configs: EffectCardConfig[], modPaths: string[],
   });
 }
 
+const PLATE_SCALE = 16;
+const OBJECTIVE_LINKS: Record<string, RegExp> = { core: /core/i, statue: /dragon knight/i };
+
+interface BattlegroundObjects {
+  camps: Camp[];
+  objectives: Array<{ kind: string; x: number; y: number }>;
+}
+
+function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: { mapWidth: number; mapHeight: number }): BattlegroundPlate {
+  const at = (x: number, y: number) => ({
+    left: +(x / size.mapWidth * 100).toFixed(2),
+    top: +((1 - y / size.mapHeight) * 100).toFixed(2),
+  });
+  const mechanicHref = (kind: string) => {
+    const m = data.mechanics.find(m => (OBJECTIVE_LINKS[kind] ?? new RegExp(kind, "i")).test(m.title));
+    return m ? `#${m.id}` : undefined;
+  };
+  const objectiveHref = (kind: string) =>
+    kind === "core"
+      ? (data.structures.length ? "#structures" : mechanicHref(kind))
+      : mechanicHref(kind) ?? (data.mechanics[0] && `#${data.mechanics[0].id}`);
+  const camps = objects.camps.map(c => {
+    const id = `camp-${c.defender.toLowerCase()}`;
+    const card = data.camps.find(card => card.id === id);
+    return { label: card?.label ?? c.defender, ...at(c.beacon.x, c.beacon.y), ...(card ? { href: `#${id}` } : {}) };
+  });
+  const objectives = objects.objectives.map(o => {
+    const href = objectiveHref(o.kind);
+    return { label: o.kind[0]!.toUpperCase() + o.kind.slice(1), ...at(o.x, o.y), ...(href ? { href } : {}) };
+  });
+  return {
+    src: `/replay/plates/${data.slug}.webp`,
+    width: size.mapWidth * PLATE_SCALE,
+    height: size.mapHeight * PLATE_SCALE,
+    markers: [...objectives, ...camps],
+  };
+}
+
 async function main() {
   const gsFile = await loadGamestrings<Gamestrings>();
   const mapPatches = await loadMapGamestringPatches();
@@ -513,10 +552,17 @@ async function main() {
     }),
   );
 
-  const objects = JSON.parse(readFileSync(path.join(SITE_DATA, "battleground-objects.json"), "utf8")) as Record<string, { camps: Camp[] }>;
+  const objects = JSON.parse(readFileSync(path.join(SITE_DATA, "battleground-objects.json"), "utf8")) as Record<string, BattlegroundObjects>;
+  const plates = new Set(JSON.parse(readFileSync(path.join(SITE_STATIC_REPLAY, "plates/index.json"), "utf8")) as string[]);
+  const mapSizes = new Map(
+    Object.values(JSON.parse(readFileSync(path.join(SITE_STATIC_REPLAY, "maps.json"), "utf8")) as Array<{ slug: string; mapWidth: number; mapHeight: number }>)
+      .map(m => [m.slug, m]),
+  );
 
   for (const cfg of BATTLEGROUNDS) {
-    const data = await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? []);
+    const mapData = await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? []);
+    const size = mapSizes.get(cfg.slug);
+    const data = plates.has(cfg.slug) && size && objects[cfg.slug] ? { ...mapData, plate: buildPlate(mapData, objects[cfg.slug]!, size) } : mapData;
 
     await writeJson(path.join(SITE_DATA_BATTLEGROUNDS, `${cfg.slug}.json`), data, 2);
 
