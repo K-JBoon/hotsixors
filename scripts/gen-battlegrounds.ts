@@ -48,6 +48,13 @@ function loopSteps(objectives: BattlegroundObjective[], loop: BattlegroundData["
 
 const isSummon = (c: EffectCardConfig | SummonConfig): c is SummonConfig => "variants" in c;
 
+const CAMP_TITLES: Array<[RegExp, string]> = [
+  [/^siege/i, "Easy"],
+  [/^(bruiser|knights)/i, "Hard"],
+  [/^(boss|gravegolem)/i, "Boss"],
+  [/^doubloons/i, "Doubloon"],
+];
+
 const BATTLEGROUND_MODS_DIR = path.join(GAMEDATA_DIR, "heroesmapmods/battlegroundmapmods");
 const closureOf = modDirs();
 
@@ -341,11 +348,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const specificFirst = [...closure].reverse();
     const strings = await Promise.all(specificFirst.map(dir => readLocalizedStrings(path.relative(DATA_ROOT, dir))));
     const unitName = (id: string) => strings.map(s => s.get(`Unit/Name/${id}`)).find(Boolean) ?? id;
-    // mapmechanicslib's fallback camp label, for boss units named "Boss".
-    const campName = (id: string) => {
-      const name = unitName(id);
-      return name === "Boss" ? strings.map(s => s.get("Param/Value/lib_MapM_E13C6C4C")).find(Boolean) ?? name : name;
-    };
+    const campTitle = (type: string, unitId: string) =>
+      cfg.campNames?.[type] ?? CAMP_TITLES.find(([re]) => re.test(type))?.[1] ?? unitName(unitId);
     const files = specificFirst.flatMap(gamedataXmls);
     const defining = (id: string) => files.filter(f => fileText(f).includes(`id="${id}"`) && extractUnit(fileText(f), id));
     const rewardTypes = Object.keys(cfg.campRewards ?? {});
@@ -376,7 +380,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       const rewardIndex = rewardTypes.indexOf(type);
       cards.push({
         id: `camp-${type.toLowerCase()}`,
-        label: campName(camp.defenders[0]?.type ?? type),
+        label: campTitle(type, camp.defenders[0]?.type ?? type),
         count: group.length,
         variants,
         ...(rewardIndex >= 0 ? { reward: rewards[rewardIndex] } : {}),
@@ -499,7 +503,7 @@ async function buildEffectCards(configs: EffectCardConfig[], modPaths: string[],
   });
 }
 
-const PLATE_SCALE = 16;
+const PLATE_SCALE = 8;
 const OBJECTIVE_LINKS: Record<string, RegExp> = { core: /core/i, statue: /dragon knight/i };
 
 interface BattlegroundObjects {
@@ -530,7 +534,7 @@ function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: 
     return { label: o.kind[0]!.toUpperCase() + o.kind.slice(1), ...at(o.x, o.y), ...(href ? { href } : {}) };
   });
   return {
-    src: `/replay/plates/${data.slug}.webp`,
+    src: `/images/battlegrounds/plates/${data.slug}.webp`,
     width: size.mapWidth * PLATE_SCALE,
     height: size.mapHeight * PLATE_SCALE,
     markers: [...objectives, ...camps],
@@ -553,7 +557,6 @@ async function main() {
   );
 
   const objects = JSON.parse(readFileSync(path.join(SITE_DATA, "battleground-objects.json"), "utf8")) as Record<string, BattlegroundObjects>;
-  const plates = new Set(JSON.parse(readFileSync(path.join(SITE_STATIC_REPLAY, "plates/index.json"), "utf8")) as string[]);
   const mapSizes = new Map(
     Object.values(JSON.parse(readFileSync(path.join(SITE_STATIC_REPLAY, "maps.json"), "utf8")) as Array<{ slug: string; mapWidth: number; mapHeight: number }>)
       .map(m => [m.slug, m]),
@@ -562,7 +565,7 @@ async function main() {
   for (const cfg of BATTLEGROUNDS) {
     const mapData = await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? []);
     const size = mapSizes.get(cfg.slug);
-    const data = plates.has(cfg.slug) && size && objects[cfg.slug] ? { ...mapData, plate: buildPlate(mapData, objects[cfg.slug]!, size) } : mapData;
+    const data = existsSync(path.join(SITE_STATIC_IMAGES, "battlegrounds/plates", `${cfg.slug}.webp`)) && size && objects[cfg.slug] ? { ...mapData, plate: buildPlate(mapData, objects[cfg.slug]!, size) } : mapData;
 
     await writeJson(path.join(SITE_DATA_BATTLEGROUNDS, `${cfg.slug}.json`), data, 2);
 

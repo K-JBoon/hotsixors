@@ -128,6 +128,8 @@ export interface BattlegroundConfig {
   structures?: Array<EffectCardConfig | SummonConfig>;
   /** Capture rewards of camps that send no laner, keyed by camp type. */
   campRewards?: Record<string, EffectCardConfig>;
+  /** Camp titles that differ from the default for their camp type. */
+  campNames?: Record<string, string>;
   mechanics: MechanicSpec[];
 }
 
@@ -563,6 +565,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       nextRound: "After both lane Golems die.",
     },
     modPaths: ["hauntedmines.stormmod"],
+    campNames: { SiegeCamp1: "Sapper" },
     timers: [
       { label: "First Mine Warning", galaxyConst: "libMHtM_gv_mMUnderworldStartTime_C" },
       { label: "Mine Cooldown", galaxyConst: "libMHtM_gv_mMUnderworldEventCooldown_C", note: "runs 12s shorter, then prep starts" },
@@ -1093,6 +1096,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       nextRound: "3:00 after the Protector dies.",
     },
     modPaths: ["volskayamechanics.stormmod", "volskayadata.stormmod"],
+    campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Heal" },
     campRewards: {
       BruiserCamp3: {
         label: "Healing Pulse",
@@ -1492,6 +1496,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       nextRound: "3:00 after a delivery, with a 30s warning.",
     },
     modPaths: ["hanamura.stormmod", "hanamuradata.stormmod"],
+    campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Vision" },
     timers: [
       { label: "Payload Cooldown", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "from gates open or the last delivery; includes the 30s warning" },
     ],
