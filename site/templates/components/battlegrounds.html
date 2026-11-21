@@ -5,7 +5,7 @@
     <h3 class="summon-card__name">{{ summon.label }}</h3>
   </div>
   {% if summon.image %}<img class="summon-card__image" src="{{ summon.image.src }}" width="{{ summon.image.width }}" height="{{ summon.image.height }}" alt="" loading="lazy" decoding="async">{% endif %}
-  <div class="summon-card__variants" style="--variant-count: {{ columns }}">
+  <div class="summon-card__variants">
     {% for v in summon.variants %}
     <div class="summon-variant">
       {% if v.image %}<img class="summon-card__image" src="{{ v.image.src }}" width="{{ v.image.width }}" height="{{ v.image.height }}" alt="" loading="lazy" decoding="async">{% endif %}
@@ -61,6 +61,7 @@
       {% if v.weapons %}
       <div class="summon-card__weapons">
         <h5>Weapons</h5>
+        <div class="table-wrap">
         <table class="table bg-timers-table">
           <thead><tr><th scope="col" data-datamining>ID</th><th scope="col">Damage</th><th scope="col">Period</th><th scope="col">Range</th></tr></thead>
           <tbody>
@@ -74,6 +75,7 @@
             {% endfor %}
           </tbody>
         </table>
+        </div>
       </div>
       {% endif %}
     </div>
