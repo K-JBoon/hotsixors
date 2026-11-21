@@ -64,7 +64,11 @@ const SLOT_LABEL: Record<string, string> = {
   Mount: "Z",
 };
 
-export function extractAbilities(blocks: string[], abilityIndex: Map<string, { name: string; full: string }>): BattlegroundAbility[] {
+export function extractAbilities(
+  blocks: string[],
+  abilityIndex: Map<string, { name: string; full: string }>,
+  visible: (face: string) => boolean = () => true,
+): BattlegroundAbility[] {
   const seen = new Set<string>();
   const collected: { face: string; slot: string }[] = [];
   for (const block of blocks) {
@@ -74,6 +78,7 @@ export function extractAbilities(blocks: string[], abilityIndex: Map<string, { n
       if (!SLOT_ORDER.includes(slot)) continue;
       if (seen.has(face)) continue;
       seen.add(face);
+      if (!visible(face)) continue;
       collected.push({ face, slot });
     }
   }

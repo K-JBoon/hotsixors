@@ -77,6 +77,12 @@ const fileText = (file: string): string => {
   return textCache.get(file)!;
 };
 
+const HERO_BUTTONS = new Set(
+  gamedataXmls(path.join(GAMEDATA_DIR, "heroesdata.stormmod"))
+    .filter(f => f.includes(`${path.sep}heroes${path.sep}`))
+    .flatMap(f => [...fileText(f).matchAll(/<CButton\b[^>]*\bid="([^"]+)"/g)].map(m => m[1])),
+);
+
 /** Unit counts in first-seen order. */
 const tally = (ids: string[]): Array<[string, number]> =>
   [...ids.reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>())];
@@ -337,8 +343,10 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       const abil = abils.get(ab.id);
       return raw && abil && ab.fullDesc ? { ...ab, fullDesc: fillDeadRefs(raw, ab.fullDesc, deadRefValue(abil)) } : ab;
     };
+    const visible = (face: string) => !HERO_BUTTONS.has(face)
+      && Boolean(vc.abilityText?.[face] || abilityIndex.get(face)?.full || strings.some(s => s.has(`Button/SimpleDisplayText/${face}`)));
     const abilities: BattlegroundAbility[] = [
-      ...extractAbilities(blocks, abilityIndex).map(ab => {
+      ...extractAbilities(blocks, abilityIndex, visible).map(ab => {
         const text = vc.abilityText?.[ab.id];
         return text ? { ...ab, fullDesc: fillCatalogText(text, ab.id) } : withDeadRefs(ab);
       }),
