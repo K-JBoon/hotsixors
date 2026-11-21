@@ -64,6 +64,120 @@
       {% endif %}
     </div>
     {% endfor %}
+
+    {% if bg.summons %}
+    <div class="bg-section">
+      <h3>Units</h3>
+      {% for summon in bg.summons %}
+      <div class="card summon-card{% if summon.variants | length > 1 %} summon-card--multi{% endif %}">
+        <div class="summon-card__header">
+          <h3 class="summon-card__name">{{ summon.label }}</h3>
+        </div>
+        <div class="summon-card__variants" style="--variant-count: {{ summon.variants | length }}">
+          {% for v in summon.variants %}
+          <div class="summon-variant">
+            {% if summon.variants | length > 1 %}
+            <div class="summon-variant__header">
+              <h4 class="summon-variant__label">{{ v.label }}</h4>
+              {% if v.xmlPath %}
+                <a class="summon-card__xml-link" href="/gamedata/{{ v.xmlPath }}/" data-datamining>XML</a>
+              {% endif %}
+            </div>
+            {% elif v.xmlPath %}
+            <div class="summon-variant__header">
+              <a class="summon-card__xml-link" href="/gamedata/{{ v.xmlPath }}/" data-datamining>XML</a>
+            </div>
+            {% endif %}
+            {% if v.hp or v.speed or v.armor %}
+            <dl class="summon-card__stats">
+              {% if v.hp %}<dt>HP</dt><dd>{{ v.hp }}</dd>{% endif %}
+              {% if v.speed %}<dt>Speed</dt><dd>{{ v.speed }}</dd>{% endif %}
+              {% if v.armor %}<dt>Armor</dt><dd>{{ v.armor }}</dd>{% endif %}
+            </dl>
+            {% endif %}
+            {% if v.scalingRows %}
+            <div class="summon-card__scaling">
+              <h5>Scaling</h5>
+              <dl class="scaling-summary">
+                {% for row in v.scalingRows %}
+                <div>
+                  <dt>{{ row.label }}</dt>
+                  <dd>{{ row.summary }}</dd>
+                </div>
+                {% endfor %}
+              </dl>
+            </div>
+            {% endif %}
+            {% if v.abilities %}
+            <div class="summon-card__abilities">
+              <h5>Abilities</h5>
+              <ul class="summon-abilities">
+                {% for ab in v.abilities %}
+                <li>
+                  <div class="summon-ability__head">
+                    {% if ab.slot %}<span class="summon-ability__slot">{{ ab.slot }}</span>{% endif %}
+                    <span class="summon-ability__name">{{ ab.name | default(value=ab.id) }}</span>
+                    <code class="summon-ability__id" data-datamining>{{ ab.id }}</code>
+                  </div>
+                  {% if ab.fullDesc %}<p class="summon-ability__desc">{{ ab.fullDesc }}</p>{% endif %}
+                </li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endif %}
+            {% if v.weapons %}
+            <div class="summon-card__weapons">
+              <h5>Weapons</h5>
+              <table class="table bg-timers-table">
+                <thead><tr><th scope="col" data-datamining>ID</th><th scope="col">Damage</th><th scope="col">Period</th><th scope="col">Range</th></tr></thead>
+                <tbody>
+                  {% for w in v.weapons %}
+                  <tr>
+                    <td data-datamining><code>{{ w.id }}</code></td>
+                    <td>{% if w.damage %}{{ w.damage }}{% else %}—{% endif %}</td>
+                    <td>{% if w.period %}{{ w.period }}s{% else %}—{% endif %}</td>
+                    <td>{% if w.range %}{{ w.range }}{% else %}—{% endif %}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% for group in ["effects", "structures"] %}
+    {% set cards = bg | get(key=group, default=[]) %}
+    {% if cards %}
+    <div class="bg-section">
+      <h3>{{ group | capitalize }}</h3>
+      {% if group == "structures" %}<p class="bg-mechanic-desc">Base Core stats are on the <a href="/structures/#core">Structures</a> page.</p>{% endif %}
+      {% for e in cards %}
+      <div class="card summon-card">
+        <div class="summon-card__header">
+          <h3 class="summon-card__name">{{ e.label }}</h3>
+          <code class="summon-ability__id" data-datamining>{{ e.id }}</code>
+          {% if e.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.xmlPath }}" data-datamining>XML</a>{% endif %}
+          {% if e.codePath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.codePath }}" data-datamining>Code</a>{% endif %}
+        </div>
+        <dl class="summon-card__stats">
+          {% if e.damage %}<dt>Damage</dt><dd>{{ e.damage }}</dd>{% elif e.damagePercent %}<dt>Damage</dt><dd>{{ e.damagePercent }}% of max Health</dd>{% endif %}
+          {% if e.radius %}<dt>Radius</dt><dd>{{ e.radius }}</dd>{% endif %}
+          {% if e.period %}<dt>Period</dt><dd>{{ e.period }}s</dd>{% endif %}
+          {% for row in e.rows %}
+          <dt>{{ row.label }}</dt><dd>{{ row.value }}{% if row.note %} <span class="bg-timer-note">{{ row.note }}</span>{% endif %}</dd>
+          {% endfor %}
+        </dl>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% endfor %}
   </section>
 
   {% if bg.timers %}
@@ -103,120 +217,6 @@
 
   <section class="bg-group" data-datamining>
     <h2>Dataminer Reference</h2>
-
-  {% if bg.summons %}
-  <div class="bg-section">
-    <h3>Units</h3>
-    {% for summon in bg.summons %}
-    <div class="card summon-card{% if summon.variants | length > 1 %} summon-card--multi{% endif %}">
-      <div class="summon-card__header">
-        <h3 class="summon-card__name">{{ summon.label }}</h3>
-      </div>
-      <div class="summon-card__variants" style="--variant-count: {{ summon.variants | length }}">
-        {% for v in summon.variants %}
-        <div class="summon-variant">
-          {% if summon.variants | length > 1 %}
-          <div class="summon-variant__header">
-            <h4 class="summon-variant__label">{{ v.label }}</h4>
-            {% if v.xmlPath %}
-              <a class="summon-card__xml-link" href="/gamedata/{{ v.xmlPath }}/" data-datamining>XML</a>
-            {% endif %}
-          </div>
-          {% elif v.xmlPath %}
-          <div class="summon-variant__header">
-            <a class="summon-card__xml-link" href="/gamedata/{{ v.xmlPath }}/" data-datamining>XML</a>
-          </div>
-          {% endif %}
-          {% if v.hp or v.speed or v.armor %}
-          <dl class="summon-card__stats">
-            {% if v.hp %}<dt>HP</dt><dd>{{ v.hp }}</dd>{% endif %}
-            {% if v.speed %}<dt>Speed</dt><dd>{{ v.speed }}</dd>{% endif %}
-            {% if v.armor %}<dt>Armor</dt><dd>{{ v.armor }}</dd>{% endif %}
-          </dl>
-          {% endif %}
-          {% if v.scalingRows %}
-          <div class="summon-card__scaling">
-            <h5>Scaling</h5>
-            <dl class="scaling-summary">
-              {% for row in v.scalingRows %}
-              <div>
-                <dt>{{ row.label }}</dt>
-                <dd>{{ row.summary }}</dd>
-              </div>
-              {% endfor %}
-            </dl>
-          </div>
-          {% endif %}
-          {% if v.abilities %}
-          <div class="summon-card__abilities">
-            <h5>Abilities</h5>
-            <ul class="summon-abilities">
-              {% for ab in v.abilities %}
-              <li>
-                <div class="summon-ability__head">
-                  {% if ab.slot %}<span class="summon-ability__slot">{{ ab.slot }}</span>{% endif %}
-                  <span class="summon-ability__name">{{ ab.name | default(value=ab.id) }}</span>
-                  <code class="summon-ability__id" data-datamining>{{ ab.id }}</code>
-                </div>
-                {% if ab.fullDesc %}<p class="summon-ability__desc">{{ ab.fullDesc }}</p>{% endif %}
-              </li>
-              {% endfor %}
-            </ul>
-          </div>
-          {% endif %}
-          {% if v.weapons %}
-          <div class="summon-card__weapons">
-            <h5>Weapons</h5>
-            <table class="table bg-timers-table">
-              <thead><tr><th scope="col" data-datamining>ID</th><th scope="col">Damage</th><th scope="col">Period</th><th scope="col">Range</th></tr></thead>
-              <tbody>
-                {% for w in v.weapons %}
-                <tr>
-                  <td data-datamining><code>{{ w.id }}</code></td>
-                  <td>{% if w.damage %}{{ w.damage }}{% else %}—{% endif %}</td>
-                  <td>{% if w.period %}{{ w.period }}s{% else %}—{% endif %}</td>
-                  <td>{% if w.range %}{{ w.range }}{% else %}—{% endif %}</td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          {% endif %}
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-    {% endfor %}
-  </div>
-  {% endif %}
-
-  {% for group in ["effects", "structures"] %}
-  {% set cards = bg | get(key=group, default=[]) %}
-  {% if cards %}
-  <div class="bg-section">
-    <h3>{{ group | capitalize }}</h3>
-    {% if group == "structures" %}<p class="bg-mechanic-desc">Base Core stats are on the <a href="/structures/#core">Structures</a> page.</p>{% endif %}
-    {% for e in cards %}
-    <div class="card summon-card">
-      <div class="summon-card__header">
-        <h3 class="summon-card__name">{{ e.label }}</h3>
-        <code class="summon-ability__id">{{ e.id }}</code>
-        {% if e.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.xmlPath }}">XML</a>{% endif %}
-        {% if e.codePath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.codePath }}">Code</a>{% endif %}
-      </div>
-      <dl class="summon-card__stats">
-        {% if e.damage %}<dt>Damage</dt><dd>{{ e.damage }}</dd>{% elif e.damagePercent %}<dt>Damage</dt><dd>{{ e.damagePercent }}% of max Health</dd>{% endif %}
-        {% if e.radius %}<dt>Radius</dt><dd>{{ e.radius }}</dd>{% endif %}
-        {% if e.period %}<dt>Period</dt><dd>{{ e.period }}s</dd>{% endif %}
-        {% for row in e.rows %}
-        <dt>{{ row.label }}</dt><dd>{{ row.value }}{% if row.note %} <span class="bg-timer-note">{{ row.note }}</span>{% endif %}</dd>
-        {% endfor %}
-      </dl>
-    </div>
-    {% endfor %}
-  </div>
-  {% endif %}
-  {% endfor %}
 
   {% for mechanic in bg.mechanics %}
   {% if mechanic.codeBlock %}

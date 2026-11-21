@@ -222,7 +222,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Immortal (duel)",
         intro: "An Immortal can't die in the duel. At 0 Health it falls and the other Immortal wins. Both Immortals fight each other and the enemy Heroes near them.",
         rows: [
-          ["Health", "16,250 at 0:00. Health and ability damage scale with game time."],
+          ["Ability damage", "Scales with game time"],
           ["Cleave", "1.5s after the cast, 200 damage to all enemies within 4.5 range, a knockback and a 0.5s stun. 14s cooldown. Cast when an enemy is within 4 range."],
           ["Explosions", "Marks up to 5 spots. Each explodes after 2s for 400 damage in 2 range and a 2s stun. A second volley follows 4s later. 14s cooldown. Cast when an enemy is within 8 range."],
           ["Explosion targets", "Heroes 6 to 8.5 range away first, then summons, then minions and mercs. Units closer than 6 range are skipped. Leftover spots land at random points 6 to 8.5 range away."],
@@ -234,8 +234,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Immortal (pushing)",
         intro: "The pushing Immortal's Basic Attack only hits Structures. Its abilities hit Heroes.",
         rows: [
-          ["Health", "10,500 at 0:00, plus the Shield from the duel. Health and damage scale with game time."],
-          ["Basic Attack", "900 damage to Structures every 2s in 1.5 range"],
+          ["Basic Attack", "900 damage to Structures"],
           ["Cleave", "1.5s after the cast, 150 damage to all enemies within 4.5 range, a knockback and a 0.5s stun. 16s cooldown. Cast when a Hero is within 4 range, or 3 or more enemies are."],
           ["Explosions", "Up to 3 spots 6 to 8.5 range away, Heroes first. Each explodes after 2s for 200 damage in 2 range and a 2s stun. 16s cooldown."],
           ["Shared cooldown", "After Explosions, Cleave waits at least 10s. After Cleave, Explosions waits at least 6s."],
@@ -339,7 +338,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Core",
         intro: "The Core defends itself against Heroes.",
         rows: [
-          ["Attack", "Every 4s, hits enemy Heroes within 12 range for 5% of their max Health"],
           ["Effect", "70% slow for 1.5s and a knockback"],
         ],
       },
@@ -569,10 +567,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Grave Golem (lane)",
         intro: "Each team's Grave Golem spawns 30s after the mines event ends and pushes its lane. Its Basic Attack only hits Structures. Each skull stack makes it stronger, but skulls give less past about 27.",
         rows: [
-          ["Health", "4,000 before skulls. Health and damage scale with game time."],
           ["Skull stacks", "floor(−0.0054n² + 1.2913n) for n skulls, e.g. 51 stacks at 50 skulls, 54 at 55"],
           ["Per stack", "+7% max Health and +7% damage"],
-          ["Basic Attack", "140 damage to Structures every 1.5s in 2 range"],
+          ["Basic Attack", "Hits Structures"],
           ["Mega Smash", "2s after the cast, 150 damage and a 2s stun to all enemies within 4.5 range. 10s cooldown. Cast when an enemy Hero is within 4.5 range."],
           ["Binding Roots", "At enemy Heroes 4 to 8 range away. After 1.5s, roots enemies in 2 range for 3s: 50 damage on hit, then 40 per second. 15s cooldown."],
           ["Against non-Heroes", "Double damage to minions, mercs and summons. Mega Smash also deals double damage to Structures."],
@@ -587,8 +584,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Grave Golem (mines)",
         intro: "The neutral boss in the mines. It drops 8 skulls each time it falls below 75%, 50% and 25% Health, and 14 when it dies.",
         rows: [
-          ["Health", "9,000 at 0:00, scales with game time"],
-          ["Basic Attack", "250 damage every 1s in 2 range"],
           ["Mega Smash", "2s after the cast, 485 damage and a 2s stun to all enemies within 4.5 range. 10s cooldown."],
           ["Binding Roots", "At a point within 8 range. After 1.5s, roots enemies in 2 range for 3s: 160 damage on hit, then 80 per second. 15s cooldown."],
           ["Against non-Heroes", "Double damage to minions, mercs and summons"],
@@ -688,8 +683,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Punisher",
         intro: "The Punisher pushes the lane closest to its Shrine. Its normal Basic Attack ignores Heroes. It goes after Heroes with Punish, then fixates on one for a few seconds and returns to its lane.",
         rows: [
-          ["Health", "14,500 at 0:00. Health and damage scale with game time."],
-          ["Basic Attack", "320 damage every 1s in 1.5 range to minions, mercs, summons and Structures. Each hit kills lane minions and summons within 1 range of the target."],
+          ["Basic Attack", "320 damage to minions, mercs, summons and Structures. Each hit kills lane minions and summons within 1 range of the target."],
           ["Punish", "Leaps to the nearest Hero or Town Gate within 10 range. On landing, 1 damage and a 1s stun in 3 range, and kills lane minions and summons. 15s cooldown, first use 5s after spawn."],
           ["Fixate", "After Punish, chases the nearest Hero within 10 range for up to 4s: 160 damage every 0.5s in 2 range, and reveals the target. Then it stands still for 1.25s. 10s cooldown."],
           ["Town Gates", "350 damage per hit during Fixate"],
@@ -777,8 +771,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Temple capture",
         intro: "Stand on the Temple to make it shoot. It only fires while your team holds it and no enemy Heroes contest it. After 40 shots, the last 5 fire on their own, even if you leave. The Temple itself can't be attacked.",
         rows: [
-          ["Shot", "450 damage to one Structure every 1s. Only hits Structures."],
-          ["Final volley", "After a 4s charge, 5 shots of 450 damage, about 0.2s apart"],
+          ["Shot", "Hits one Structure at a time. Only hits Structures."],
+          ["Final volley", "After a 4s charge, shots about 0.2s apart"],
           ["Scaling", "+20 damage per shot per minute of game time, set when the Temple activates"],
         ],
         codeBlockSpec: {
@@ -822,12 +816,10 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Temple Guardians",
         intro: "Guardians wake up when a team starts to capture a Temple and attack both teams. The big Guardian comes first. Two Ranged Guardians join after 10 shots, and two more after 25.",
         rows: [
-          ["Guardian Health", "4000, +150 per minute"],
-          ["Guardian Basic Attack", "80 damage every 2s in 2.25 range. Also hits other enemies in a 90° arc of 4 range for 40 damage. Double damage to mercs and summons."],
+          ["Guardian Basic Attack", "Also hits other enemies in a 90° arc of 4 range for 40 damage. Double damage to mercs and summons."],
           ["Mighty Swing", "1.875s wind-up, then 280 damage in a 90° cone of 5 range with a knockback. 8s cooldown. Used when a Hero is within 7 range."],
           ["Guardian drop", "1 Regen Globe"],
-          ["Ranged Guardian Health", "1200, +35 per minute"],
-          ["Ranged Guardian Basic Attack", "28 damage every 1s in 6 range. Double damage to minions, mercs, summons and Structures."],
+          ["Ranged Guardian Basic Attack", "Double damage to minions, mercs, summons and Structures."],
         ],
       },
     ],
@@ -898,9 +890,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Webweaver",
         intro: "A Webweaver walks to its lane at double Movement Speed. It is invulnerable and untargetable until it gets near enemy minions or Structures, and for 4s after. It loses Health every second until it dies. Its Basic Attack never targets Heroes, but Death Wave hits them.",
         rows: [
-          ["Health", "8000. Health and damage scale with game time."],
           ["Health loss", "100 every 1s, +1 per minute of game time"],
-          ["Basic Attack", "80 damage every 2s. Double damage to minions, mercs and Structures. Doesn't attack Heroes or summons."],
+          ["Basic Attack", "Double damage to minions, mercs and Structures. Doesn't attack Heroes or summons."],
           ["Death Wave", "4s cast on a target within 10 range, Structures first, then Heroes. The wave travels 20 range and is 6 wide. 500 damage to each enemy in its path, 665 to minions and mercs. 7s cooldown."],
           ["Spawn Spiders", "2 Spiders, 2s cast. 20s cooldown."],
           ["Defensive Structures", "Deal 50% less damage to it"],
@@ -910,8 +901,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Spiders",
         intro: "Spiders fight in lane for 60s. They attack minions, mercs and Structures, never Heroes.",
         rows: [
-          ["Health", "900. Health and damage scale with game time."],
-          ["Basic Attack", "80 damage every 1s in melee range. Double damage to minions, mercs and Structures."],
+          ["Basic Attack", "Double damage to minions, mercs and Structures."],
           ["Defensive Structures", "Deal 50% less damage to them"],
         ],
       },
@@ -1083,7 +1073,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Triglav Protector: pilot",
         intro: "The pilot moves the Protector and uses Charge, Rocket Fist and Shield Emitter. The timer starts when it spawns and keeps running while it is empty.",
         rows: [
-          ["Health", "11500. Health and Basic Attack damage scale with game time."],
           ["Duration", "50s + 3s per minute of game time, e.g. 80s at 10:00"],
           ["Basic Attack", "130 damage every 1.25s in 2 range. Double damage to Structures."],
           ["Charge", "0.5s cast, charges a target within 10 range and deals 160 damage within 2 range on arrival. Non-Heroes take 960. 8s cooldown."],
@@ -1154,7 +1143,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Damage",
         intro: "Nukes deal flat damage to Structures and minions. Heroes take 30% of their max Health instead.",
         rows: [
-          ["Non-Heroes", "1750 + 70 per minute since gates open, set at pickup, no cap"],
+          ["Non-Heroes", "+70 per minute since gates open, set at pickup, no cap"],
           ["Forts, Keeps, Core", "×1.25, plus a burn of 120 per tick, +4.8 per scaling step"],
           ["Ground burn", "250 per tick to non-Heroes, 2.5% max Health per tick to Heroes"],
         ],
@@ -1352,9 +1341,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Dragon Knight",
         intro: "One Hero controls the Dragon Knight. It is permanently Unstoppable. Its Basic Attack and Flame Breath deal double damage to minions, mercs and Structures, and it takes 60% less damage from defensive Structures.",
         rows: [
-          ["Health", "8350. Health and Basic Attack damage scale with game time."],
           ["Duration", "55s + 1s per full 30s of game time, e.g. 75s at 10:00 and 76s at 10:30"],
-          ["Basic Attack", "180 damage every 1s in 2 range"],
           ["Flame Breath", "60° cone out to 10 range for 85 damage. The ground then burns for 10 damage every 0.25s for 4s (160 total). 6s cooldown."],
           ["Savage Charge", "Targets an enemy Hero within 7 range. After 0.625s it charges, deals 450 damage and knocks the Hero far back. Can't target minions, summons or Structures. 10s cooldown."],
           ["Death", "Knocks back enemies within 8 range"],
@@ -1441,7 +1428,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Delivery: 12 shots",
         rows: [
-          ["Damage", "2165 to one Structure. 1732 against the Core. No splash."],
+          ["Damage", "Hits one Structure. 1732 against the Core. No splash."],
           ["Firing rhythm", "Volleys of 3 shots, 0.75s apart, then a 2s pause. Each shot lands 1.5s after launch."],
           ["Town", "One enemy town pair, then the other. It hits the town with more Structure Health. Ties pick at random."],
           ["In a town", "Towers, then gates, then Healing Fountains, then the Fort or Keep. Walls are never targeted."],
@@ -1471,8 +1458,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Recon camps and Core barrage",
         rows: [
           ["Recon camp", "Vision around it. Respawns on your side."],
-          ["Core barrage", "8s cooldown, random spots within 10 range"],
-          ["Per shell", "5% max Health, 70% slow for 1.25s"],
+          ["Core barrage", "Random spots within 10 range"],
+          ["Per shell", "70% slow for 1.25s"],
         ],
         codeBlockSpec: {
           galaxyFile: MHMU,
@@ -1594,9 +1581,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Core missiles",
         rows: [
-          ["Rate", "Every 4s, one enemy Hero within 12 range"],
-          ["Missiles", "5"],
-          ["Damage", "5% max Health of each Heroic unit hit"],
+          ["Target", "One enemy Hero"],
         ],
       },
       {
@@ -1616,11 +1601,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Zerg units",
         intro: "Zerg Health and damage scale with game time. Guardians and Ultralisks are Unstoppable.",
         rows: [
-          ["Zergling", "360 Health. 10 damage every 0.33s in melee range. Half damage to Heroes."],
-          ["Baneling", "450 Health. Runs at minions and Structures, not Heroes, and explodes for 200 damage in 3 range. Heroes in the blast take 300."],
-          ["Hydralisk", "680 Health. 70 damage every 1s at 6 range. Takes 50% more damage from Forts and Keeps."],
-          ["Guardian", "800 Health. 90 damage every 2s at 10 range."],
-          ["Ultralisk", "3000 Health. 100 damage every 1.5s in melee range. Other enemies within 1.5 range of the target take 50."],
+          ["Zergling", "10 damage every 0.33s in melee range. Half damage to Heroes."],
+          ["Baneling", "Runs at minions and Structures, not Heroes, and explodes for 200 damage in 3 range. Heroes in the blast take 300."],
+          ["Hydralisk", "70 damage every 1s at 6 range. Takes 50% more damage from Forts and Keeps."],
+          ["Guardian", "90 damage every 2s at 10 range."],
+          ["Ultralisk", "100 damage every 1.5s in melee range. Other enemies within 1.5 range of the target take 50."],
         ],
       },
     ],
