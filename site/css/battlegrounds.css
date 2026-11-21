@@ -271,3 +271,15 @@ a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold)
 }
 .bg-xml-list a { color: var(--accent-blue); text-decoration: none; font-family: monospace; }
 .bg-xml-list a:hover { text-decoration: underline; }
+
+.bg-time {
+  position: sticky;
+  top: 4.5rem;
+  z-index: 10;
+  max-width: none;
+  margin-top: var(--space-lg);
+  padding: var(--space-xs) var(--space-lg);
+  border: 1px solid var(--border-dim);
+  background: var(--bg-panel);
+}
+.bg-time .hero-level__slider { flex: 0 1 22rem; }

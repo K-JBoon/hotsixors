@@ -7,7 +7,7 @@
 {% block content %}
 {% set bg = load_data(path="data/battlegrounds/" ~ page.extra.battleground_slug ~ ".json") %}
 
-<div class="battleground-detail">
+<div class="battleground-detail" data-time-scope>
 
   <div class="panel hero-banner role-battleground">
     {% if page.extra.loading_screen %}
@@ -25,6 +25,12 @@
         <a class="hero-wiki-link" href="https://nexus-patch-notes.github.io/battlegrounds/{{ page.extra.battleground_slug }}.html" target="_blank" rel="noopener noreferrer"><svg class="hero-wiki-link__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>Nexus Patch Notes</a>
       </div>
     </div>
+  </div>
+
+  <div class="hero-level bg-time" data-time-control>
+    <label class="hero-level__label" for="bg-time-slider">Minute</label>
+    <output class="hero-level__value" data-time-display>0</output>
+    <input id="bg-time-slider" class="hero-level__slider" type="range" min="0" max="30" value="0" step="1" data-time-slider>
   </div>
 
   <section class="bg-group">
@@ -113,7 +119,7 @@
     <div class="bg-section">
       <h3>Units</h3>
       {% for summon in bg.summons %}
-      {{<battlegrounds.summon_card summon={summon} />}}
+      {{<battlegrounds.summon_card summon={summon} scale_hp={loop.first} />}}
       {% endfor %}
     </div>
     {% endif %}
@@ -199,3 +205,8 @@
 
 </div>
 {% endblock content %}
+
+{% block scripts %}
+{% set bundles = load_data(path="data/bundles.json") %}
+<script defer src="{{ get_url(path=bundles['game-time-slider.js']) }}"></script>
+{% endblock scripts %}

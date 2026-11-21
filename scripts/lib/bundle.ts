@@ -10,7 +10,7 @@ const SOURCES = path.join(SITE_DATA, "bundle-sources.json");
 
 /** Entry scripts the templates load, by their path under site/static. */
 const MODULE_ENTRIES = ["hotsixors.js", "replay/replay-ui.js", "draft/draft.js", "stats/stats-ui.js", "stats/parse-worker.js"];
-const CLASSIC_ENTRIES = ["level-slider.js", "underdog-calc.js"];
+const CLASSIC_ENTRIES = ["level-slider.js", "underdog-calc.js", "game-time-slider.js"];
 
 /** Sheets under site/css, published as `<name>.css`. */
 const SITE_ENTRIES = ["main.css", "gamedata.css"];
