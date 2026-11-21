@@ -47,6 +47,41 @@
       <span>{{<prose.lines text={bg.loop.nextRound} />}}</span>
     </div>
 
+    {% if bg.timers %}
+    <div class="bg-section">
+      <h3>Cheatsheet</h3>
+      <table class="table bg-timers-table">
+        <thead>
+          <tr>
+            <th scope="col">Event</th>
+            <th scope="col">Duration</th>
+            <th scope="col">Seconds</th>
+            <th scope="col" data-datamining>Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in bg.timers %}
+          <tr>
+            <td>
+              {{ t.label }}
+              {%- if t.note %} <span class="bg-timer-note">{{ t.note }}</span>{% endif -%}
+            </td>
+            <td class="bg-timers-table__display">
+              {%- if t.displayMin %}{{ t.displayMin }}–{{ t.displayMax }}{% else %}{{ t.display }}{% endif -%}
+            </td>
+            <td class="bg-timers-table__seconds">
+              {%- if t.min %}{{ t.min }}–{{ t.max }}s{% else %}{{ t.seconds }}s{% endif -%}
+            </td>
+            <td class="bg-timers-table__source" data-datamining>
+              {%- if t.galaxyConst %}<code>{{ t.galaxyConst }}</code>{% else %}—{% endif -%}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
     {% if bg.plate %}
     <figure class="bg-plate">
       <img src="{{ bg.plate.src }}" width="{{ bg.plate.width }}" height="{{ bg.plate.height }}" loading="lazy" alt="{{ bg.name }} map">
@@ -125,40 +160,6 @@
     {% endfor %}
   </section>
 
-  {% if bg.timers %}
-  <section class="bg-group">
-    <h2>Map Cheatsheet</h2>
-    <table class="table bg-timers-table">
-      <thead>
-        <tr>
-          <th scope="col">Event</th>
-          <th scope="col">Duration</th>
-          <th scope="col">Seconds</th>
-          <th scope="col" data-datamining>Source</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for t in bg.timers %}
-        <tr>
-          <td>
-            {{ t.label }}
-            {%- if t.note %} <span class="bg-timer-note">{{ t.note }}</span>{% endif -%}
-          </td>
-          <td class="bg-timers-table__display">
-            {%- if t.displayMin %}{{ t.displayMin }}–{{ t.displayMax }}{% else %}{{ t.display }}{% endif -%}
-          </td>
-          <td class="bg-timers-table__seconds">
-            {%- if t.min %}{{ t.min }}–{{ t.max }}s{% else %}{{ t.seconds }}s{% endif -%}
-          </td>
-          <td class="bg-timers-table__source" data-datamining>
-            {%- if t.galaxyConst %}<code>{{ t.galaxyConst }}</code>{% else %}—{% endif -%}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </section>
-  {% endif %}
 
   <section class="bg-group" data-datamining>
     <h2>Dataminer Reference</h2>
