@@ -570,6 +570,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         modPaths: ["infernalshrinesdata.stormmod"],
         variants: [{ unitId: "MercPunisherLaner", label: "Punisher" }],
       },
+      {
+        label: "Guardian",
+        modPaths: ["infernalshrinesdata.stormmod"],
+        variants: [{ unitId: "CursedShrineMinion", label: "Guardian" }],
+      },
     ],
     mechanics: [
       {
