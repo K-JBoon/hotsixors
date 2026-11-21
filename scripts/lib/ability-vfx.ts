@@ -31,7 +31,12 @@ export interface CastAnim {
   bracket: boolean;
 }
 
-const VFX_ROOTS = ["mods/core.stormmod/base.stormdata/gamedata", "mods/heroesdata.stormmod/base.stormdata/gamedata", "mods/heromods"];
+const VFX_ROOTS = [
+  "mods/core.stormmod/base.stormdata/gamedata",
+  "mods/heroesdata.stormmod/base.stormdata/gamedata",
+  "mods/heromods",
+  "mods/heroesmapmods/battlegroundmapmods",
+];
 // Hero folders hold every skin; `<hero>skindata/<hero>basedata/` is the base one.
 const SKIN_RE = /skindata\//i;
 const BASE_SKIN_RE = /\/(\w+)skindata\/\1basedata\//i;
@@ -92,6 +97,11 @@ export function buildVfxIndex(index: CatalogIndex): VfxIndex {
     }
   }
   return { index, byTrigger, creates, missiles };
+}
+
+export function unitAbilities(index: CatalogIndex, unit: string): string[] {
+  const links = [...chain(index, "CUnit", unit)].flatMap((n) => n.children.filter((c) => c.tag === "AbilArray").map((c) => c.attrs.Link));
+  return [...new Set(links.filter(Boolean))];
 }
 
 const isGuide = (index: CatalogIndex, actor: string) =>
@@ -155,7 +165,7 @@ function behaviorHost(index: CatalogIndex, reached: string[], behavior: string):
 
 export function abilityVfx(graph: EffectGraph, vfx: VfxIndex, abilId: string): AbilityVfx[] {
   const { index } = vfx;
-  const reached = walk(graph, abilId, null).filter((v) => v.gates.length === 0).map((v) => v.id);
+  const reached = reachedEffects(graph, abilId);
   const found = new Map<string, AbilityVfx>();
   const add = (actor: string, event: VfxEvent, trigger: string, at: AbilityVfx["at"], depth = 0) => {
     if (found.has(actor) || depth > 3 || isGuide(index, actor)) return;
@@ -180,18 +190,45 @@ export function abilityVfx(graph: EffectGraph, vfx: VfxIndex, abilId: string): A
 
 const CAST_TERMS = ["SourceCastStart", "SourcePrecast", "SourceChannelStart"];
 
+export const reachedEffects = (graph: EffectGraph, abilId: string): string[] =>
+  walk(graph, abilId, null).filter((v) => v.gates.length === 0).map((v) => v.id);
+
+const props = (raw: string) => raw.split(",").filter(Boolean);
+
+// Clips an actor plays when effects of an ability start, in the order the cast
+// reaches them, e.g. the Immortal's cleave wind-up then swing.
+function effectAnims(nodes: CatalogNode[], effectAbils: Map<string, string[]>): Map<string, CastAnim> {
+  const plays = new Map<string, Map<string, string[]>>();
+  for (const on of nodes.flatMap((n) => n.children.filter((c) => c.tag === "On"))) {
+    const effect = /^Effect\.([^.;\s]+)\.Start$/.exec(on.attrs.Terms ?? "")?.[1];
+    const send = (on.attrs.Send ?? "").split(/\s+/);
+    if (!effect || send[0] !== "AnimPlay" || send.length < 3) continue;
+    for (const abil of effectAbils.get(effect) ?? []) {
+      if (!plays.has(abil)) plays.set(abil, new Map());
+      if (!plays.get(abil)!.has(effect)) plays.get(abil)!.set(effect, props(send[2]));
+    }
+  }
+  return new Map([...plays].map(([abil, byEffect]) => {
+    const order = [...effectAbils].filter(([, abils]) => abils.includes(abil)).map(([effect]) => effect);
+    const clips = [...byEffect].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b)).map(([, clip]) => clip);
+    return [abil, { clips, bracket: false }];
+  }));
+}
+
 // Clips the casting unit's actor plays, by actor id then ability id. The cast
-// start wins over the precast, and a bracket over a plain play.
-export function castAnims(index: CatalogIndex): Map<string, Map<string, CastAnim>> {
+// start wins over the precast, and a bracket over a plain play. `effectAbils`
+// maps effect ids to the abilities that reach them, for actors that animate on
+// effect starts rather than on the ability; those rank last.
+export function castAnims(index: CatalogIndex, effectAbils = new Map<string, string[]>()): Map<string, Map<string, CastAnim>> {
   const out = new Map<string, Map<string, CastAnim>>();
   for (const [key, nodes] of index.entries) {
     if (!key.startsWith("CActor:")) continue;
     const ranked = new Map<string, { rank: number; anim: CastAnim }>();
+    for (const [abil, anim] of effectAnims(nodes, effectAbils)) ranked.set(abil, { rank: Infinity, anim });
     for (const on of nodes.flatMap((n) => n.children.filter((c) => c.tag === "On"))) {
       const term = /^Abil\.([^.;\s]+)\.(\w+)/.exec(on.attrs.Terms ?? "");
       const send = (on.attrs.Send ?? "").split(/\s+/);
       if (!term || !CAST_TERMS.includes(term[2])) continue;
-      const props = (raw: string) => raw.split(",").filter(Boolean);
       const anim: CastAnim | null =
         send[0] === "AnimBracketStart" && send.length >= 4 ? { clips: [props(send[2]), props(send[3])], bracket: true }
           : send[0] === "AnimPlay" && send.length >= 3 ? { clips: [props(send[2])], bracket: false }

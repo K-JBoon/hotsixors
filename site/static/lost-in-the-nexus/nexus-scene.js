@@ -1611,7 +1611,8 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
   let heroesPromise = null;
   const heroSources = new Map();
   function heroIndex() {
-    heroesPromise ||= fetchJson(asset('/lost-in-the-nexus/models/heroes.json')).then((v) => v?.units || {});
+    heroesPromise ||= Promise.all(['heroes', 'units'].map((name) => fetchJson(asset(`/lost-in-the-nexus/models/${name}.json`))))
+      .then((files) => Object.assign({}, ...files.map((v) => v?.units || {})));
     return heroesPromise;
   }
 
