@@ -94,6 +94,12 @@ function galaxyFiles(modDir: string): string[] {
   return out.sort((a, b) => Number(!a.endsWith("_h.galaxy")) - Number(!b.endsWith("_h.galaxy")));
 }
 
+/** Mod dirs of a closure, dependencies first. */
+export function modDirs(root = GAMEDATA_DIR): (roots: string[]) => string[] {
+  const mods = modIndex(root);
+  return (roots) => modClosure(roots.map((r) => r.toLowerCase().replace(/\.stormmod$/, "")), mods).map((mod) => mods.get(mod)!);
+}
+
 /** Galaxy sources of a map's mod closure, read once per mod across maps. */
 export function modSources(root = GAMEDATA_DIR): (roots: string[]) => string[] {
   const mods = modIndex(root);
@@ -262,7 +268,7 @@ type Fields = Map<string, string>;
 // bumps before each camp. Hanamura lays out a second camp set in the else of
 // an `if (flag == true)`, so branches on a known flag are followed; any other
 // branch is taken.
-function campFields(script: string, flags: Map<string, boolean>): Fields[] {
+function campFields(script: string, flags: Map<string, boolean>): [number, Fields][] {
   const camps = new Map<number, Fields>();
   const counters = new Map<string, number>();
   const branches: { live: boolean; taken: boolean }[] = [];
@@ -289,7 +295,20 @@ function campFields(script: string, flags: Map<string, boolean>): Fields[] {
       camps.get(index)!.set(m[2]!, m[3]!);
     }
   }
-  return [...camps].sort(([a], [b]) => a - b).map(([, fields]) => fields);
+  return [...camps].sort(([a], [b]) => a - b);
+}
+
+// Laners a map script spawns itself on capture, keyed by camp index, e.g.
+// Braxis libSCHO_gf_MMHOSpawnLanerArchangel.
+function scriptedLaners(sources: string[]): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  for (const text of sources)
+    for (const m of text.matchAll(/^\w+ \w*SpawnLaner\w* \([^)]*\) \{\n([\s\S]*?)^\}/gm)) {
+      const index = /== (\d+)\) \{/.exec(m[1]!)?.[1];
+      const units = [...m[1]!.matchAll(/CreateUnits\w*\((\d+), "(\w+)"/g)].flatMap((u) => Array(Number(u[1])).fill(u[2]!));
+      if (index && units.length) out.set(Number(index), units);
+    }
+  return out;
 }
 
 /** Bool globals as their InitVariables leave them. */
@@ -318,6 +337,7 @@ export function mercCamps(
     : [];
   const sources = [...sourcesFor(roots), script];
   const { consts, definitions, lanerDefinitions } = defenderTable(sources);
+  const scripted = scriptedLaners(sources);
   const defenderNames = new Map(
     [...consts]
       .filter(([name]) => name.startsWith("libMapM_ge_JungleCampDefenderTypes_"))
@@ -337,7 +357,7 @@ export function mercCamps(
     return consts.get(e) ?? (/^\d+$/.test(e) ? Number(e) : undefined);
   };
 
-  return campFields(script, boolFlags(sources)).flatMap((fields): Camp[] => {
+  return campFields(script, boolFlags(sources)).flatMap(([index, fields]): Camp[] => {
     const captain = pointOf(fields.get("lv_mapDataCampCaptainSpawnPoint"));
     if (!captain) return [];
     const missing: string[] = [];
@@ -394,7 +414,7 @@ export function mercCamps(
         radius: small ? SMALL_CAPTURE_RADIUS : CAPTURE_RADIUS,
         beacon,
         defenders,
-        laners: custom.length ? [] : (chosen?.laners ?? lanerDefinitions.get(mercType ?? -1)?.at(-1) ?? []),
+        laners: scripted.get(index) ?? (custom.length ? [] : (chosen?.laners ?? lanerDefinitions.get(mercType ?? -1)?.at(-1) ?? [])),
         ...(sconce ? { banner: { x: sconce.x, y: sconce.y, rot: sconce.rot } } : {}),
         ...(missing.length ? { missing } : {}),
       },

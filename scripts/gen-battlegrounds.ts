@@ -1,8 +1,10 @@
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
 import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundWeapon, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
-import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES } from "./lib/paths.ts";
+import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES } from "./lib/paths.ts";
+import { modDirs, type Camp } from "./lib/merc-camps.ts";
 import { loadGamestrings, loadMapGamestringPatches } from "./lib/heroes-data.ts";
 import { shouldIncludeGamedataPath } from "./lib/gamedata-paths.ts";
 import { readFileSafe, writeJson, writeText } from "./lib/fs.ts";
@@ -47,10 +49,33 @@ function loopSteps(objectives: BattlegroundObjective[], loop: BattlegroundData["
 const isSummon = (c: EffectCardConfig | SummonConfig): c is SummonConfig => "variants" in c;
 
 const BATTLEGROUND_MODS_DIR = path.join(GAMEDATA_DIR, "heroesmapmods/battlegroundmapmods");
+const closureOf = modDirs();
+
+const xmlFilesCache = new Map<string, string[]>();
+function gamedataXmls(modDir: string): string[] {
+  if (!xmlFilesCache.has(modDir)) {
+    const root = path.join(modDir, "base.stormdata/gamedata");
+    const files = existsSync(root)
+      ? readdirSync(root, { recursive: true, encoding: "utf8" }).filter(f => f.endsWith(".xml")).sort().map(f => path.join(root, f))
+      : [];
+    xmlFilesCache.set(modDir, files);
+  }
+  return xmlFilesCache.get(modDir)!;
+}
+
+const textCache = new Map<string, string>();
+const fileText = (file: string): string => {
+  if (!textCache.has(file)) textCache.set(file, readFileSync(file, "utf8"));
+  return textCache.get(file)!;
+};
+
+/** Unit counts in first-seen order. */
+const tally = (ids: string[]): Array<[string, number]> =>
+  [...ids.reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>())];
 const HEROES_GAMEDATA_DIR = path.join(GAMEDATA_DIR, "heroesdata.stormmod/base.stormdata/gamedata");
 
 
-async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { name: string; full: string }>): Promise<BattlegroundData> {
+async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { name: string; full: string }>, camps: Camp[]): Promise<BattlegroundData> {
   console.log(`  Processing: ${cfg.name}`);
 
   const allConsts = new Map<string, ConstEntry>();
@@ -243,6 +268,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const processVariant = async (
     vc: SummonVariantConfig,
     parentModPaths: string[] | undefined,
+    extraXmls: string[] = [],
   ): Promise<BattlegroundSummonVariant> => {
     let directBlock: string | null = null;
     let unitXmlPath: string | null = null;
@@ -274,7 +300,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       return { id: vc.unitId, label: vc.label, hp: null, speed: null, armor: null, scalingRows: [], abilities: [], weapons: [], xmlPath: null };
     }
 
-    const chain = unitChain(vc.unitId, unitXmls);
+    const chain = unitChain(vc.unitId, [...extraXmls, ...unitXmls]);
     const blocks = chain.length ? chain : [directBlock];
 
     const hp = firstNumberAttr(blocks, "LifeMax", constMap);
@@ -290,12 +316,12 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     ];
 
     const weaponLinks = arrayLinks(blocks, "WeaponArray");
-    const weapons: BattlegroundWeapon[] = weaponLinks.map(wid => extractWeapon(weaponXmls, effectXmls, wid));
+    const weapons: BattlegroundWeapon[] = weaponLinks.map(wid => extractWeapon([...extraXmls, ...weaponXmls], [...extraXmls, ...effectXmls], wid));
 
     const scalingIds = collectLinks(blocks, "BehaviorArray").filter(id => /scaling/i.test(id));
-    const scalingRows = extractScalingRows(behaviorXmls, scalingIds, constMap);
+    const scalingRows = extractScalingRows([...extraXmls, ...behaviorXmls], scalingIds, constMap);
 
-    const armor = extractArmor(blocks, armorXmls);
+    const armor = extractArmor(blocks, [...extraXmls, ...armorXmls]);
 
     return { id: vc.unitId, label: vc.label, hp, speed, armor, scalingRows, abilities, weapons, xmlPath: unitXmlPath };
   };
@@ -309,10 +335,63 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const summons: BattlegroundSummon[] = [];
   for (const sc of cfg.summons) summons.push(await processSummon(sc));
 
+  async function buildCampCards(mapCamps: Camp[]): Promise<BattlegroundSummon[]> {
+    if (!mapCamps.length) return [];
+    const closure = closureOf(cfg.modPaths);
+    const specificFirst = [...closure].reverse();
+    const strings = await Promise.all(specificFirst.map(dir => readLocalizedStrings(path.relative(DATA_ROOT, dir))));
+    const unitName = (id: string) => strings.map(s => s.get(`Unit/Name/${id}`)).find(Boolean) ?? id;
+    // mapmechanicslib's fallback camp label, for boss units named "Boss".
+    const campName = (id: string) => {
+      const name = unitName(id);
+      return name === "Boss" ? strings.map(s => s.get("Param/Value/lib_MapM_E13C6C4C")).find(Boolean) ?? name : name;
+    };
+    const files = specificFirst.flatMap(gamedataXmls);
+    const defining = (id: string) => files.filter(f => fileText(f).includes(`id="${id}"`) && extractUnit(fileText(f), id));
+    const rewardTypes = Object.keys(cfg.campRewards ?? {});
+    const rewards = await buildEffectCards(Object.values(cfg.campRewards ?? {}), uniqueModPaths, allConsts);
+
+    const byType = new Map<string, Camp[]>();
+    for (const camp of mapCamps) byType.set(camp.defender, [...(byType.get(camp.defender) ?? []), camp]);
+
+    const cards: BattlegroundSummon[] = [];
+    for (const [type, group] of byType) {
+      const camp = group[0];
+      const sides: Array<[string, string[]]> = [["Defender", camp.defenders.map(d => d.type)], ["Laner", camp.laners]];
+      const variants: BattlegroundSummonVariant[] = [];
+      for (const [side, ids] of sides) {
+        const firstId = new Map<string, string>();
+        for (const id of ids) if (!firstId.has(unitName(id))) firstId.set(unitName(id), id);
+        const counts = tally(ids.map(unitName));
+        for (const [name, n] of counts) {
+          const unitId = firstId.get(name)!;
+          const sources = defining(unitId);
+          const label = `${side}${counts.length > 1 ? `: ${name}` : ""}${n > 1 ? ` ×${n}` : ""}`;
+          const relPaths = sources.map(f => path.relative(GAMEDATA_DIR, f));
+          const linkable = relPaths.find(r => shouldIncludeGamedataPath(`mods/${r}`));
+          const variant = await processVariant({ unitId, label, unitXmlRelPath: linkable ?? relPaths[0] }, undefined, sources.map(fileText));
+          variants.push(linkable ? variant : { ...variant, xmlPath: null });
+        }
+      }
+      const rewardIndex = rewardTypes.indexOf(type);
+      cards.push({
+        id: `camp-${type.toLowerCase()}`,
+        label: campName(camp.defenders[0]?.type ?? type),
+        count: group.length,
+        variants,
+        ...(rewardIndex >= 0 ? { reward: rewards[rewardIndex] } : {}),
+      });
+    }
+    for (const type of rewardTypes) if (!byType.has(type)) console.warn(`  WARNING: camp reward for missing camp type ${type}`);
+    return cards;
+  }
+
   const effects = await buildEffectCards(cfg.effects ?? [], uniqueModPaths, allConsts);
   const structureEffects = await buildEffectCards((cfg.structures ?? []).filter((c): c is EffectCardConfig => !isSummon(c)), uniqueModPaths, allConsts);
   const structures: Array<BattlegroundEffectCard | BattlegroundSummon> = [];
   for (const c of cfg.structures ?? []) structures.push(isSummon(c) ? await processSummon(c) : structureEffects.shift()!);
+
+  const campCards = await buildCampCards(camps);
 
   const mechanics: BattlegroundMechanic[] = [];
   for (const ms of cfg.mechanics) {
@@ -367,6 +446,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     summons,
     effects,
     structures,
+    camps: campCards,
     xmlFiles: uniqueXmlFiles,
   };
 }
@@ -398,7 +478,7 @@ async function buildEffectCards(configs: EffectCardConfig[], modPaths: string[],
       return v;
     };
     const period = c.period ? field(c.period) : derivedPeriod;
-    const xmlRows = (c.xmlRows ?? []).flatMap(r => { const value = field(r); return value === null ? [] : [{ label: r.label, value }]; });
+    const xmlRows = (c.xmlRows ?? []).flatMap(r => { const value = field(r); return value === null ? [] : [{ label: r.label, value: r.scale ? +(value * r.scale).toFixed(4) : value }]; });
     const galaxyRows: BattlegroundEffectRow[] = (c.rows ?? []).flatMap(r => {
       const entry = consts.get(r.galaxyConst);
       if (!entry) { console.warn(`  WARNING: constant not found: ${r.galaxyConst}`); return []; }
@@ -433,8 +513,10 @@ async function main() {
     }),
   );
 
+  const objects = JSON.parse(readFileSync(path.join(SITE_DATA, "battleground-objects.json"), "utf8")) as Record<string, { camps: Camp[] }>;
+
   for (const cfg of BATTLEGROUNDS) {
-    const data = await processMap(cfg, abilityIndex);
+    const data = await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? []);
 
     await writeJson(path.join(SITE_DATA_BATTLEGROUNDS, `${cfg.slug}.json`), data, 2);
 

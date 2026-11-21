@@ -74,6 +74,15 @@
     </div>
     {% endif %}
 
+    {% if bg.camps %}
+    <div class="bg-section">
+      <h3>Mercenary camps</h3>
+      {% for camp in bg.camps %}
+      {{<battlegrounds.summon_card summon={camp} />}}
+      {% endfor %}
+    </div>
+    {% endif %}
+
     {% for group in ["effects", "structures"] %}
     {% set cards = bg | get(key=group, default=[]) %}
     {% if cards %}

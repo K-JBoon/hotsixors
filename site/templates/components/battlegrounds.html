@@ -1,12 +1,14 @@
 {% component battlegrounds.summon_card(summon) %}
-<div class="card summon-card{% if summon.variants | length > 1 %} summon-card--multi{% endif %}">
+{% set columns = summon.variants | length %}{% if summon.reward %}{% set columns = columns + 1 %}{% endif %}
+<div class="card summon-card{% if columns > 1 %} summon-card--multi{% endif %}"{% if summon.id %} id="{{ summon.id }}"{% endif %}>
   <div class="summon-card__header">
     <h3 class="summon-card__name">{{ summon.label }}</h3>
+    {% if summon.count %}<span class="bg-timer-note">{{ summon.count }} {% if summon.count == 1 %}camp{% else %}camps{% endif %}</span>{% endif %}
   </div>
-  <div class="summon-card__variants" style="--variant-count: {{ summon.variants | length }}">
+  <div class="summon-card__variants" style="--variant-count: {{ columns }}">
     {% for v in summon.variants %}
     <div class="summon-variant">
-      {% if summon.variants | length > 1 %}
+      {% if columns > 1 %}
       <div class="summon-variant__header">
         <h4 class="summon-variant__label">{{ v.label }}</h4>
         {% if v.xmlPath %}
@@ -75,6 +77,24 @@
       {% endif %}
     </div>
     {% endfor %}
+    {% if summon.reward %}
+    {% set r = summon.reward %}
+    <div class="summon-variant">
+      <div class="summon-variant__header">
+        <h4 class="summon-variant__label">Reward: {{ r.label }}</h4>
+        {% if r.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ r.xmlPath }}" data-datamining>XML</a>{% endif %}
+        {% if r.codePath %}<a class="summon-card__xml-link" href="/gamedata/{{ r.codePath }}" data-datamining>Code</a>{% endif %}
+      </div>
+      <dl class="summon-card__stats">
+        {% if r.damage %}<dt>Damage</dt><dd>{{ r.damage }}</dd>{% elif r.damagePercent %}<dt>Damage</dt><dd>{{ r.damagePercent }}% of max Health</dd>{% endif %}
+        {% if r.radius %}<dt>Radius</dt><dd>{{ r.radius }}</dd>{% endif %}
+        {% if r.period %}<dt>Period</dt><dd>{{ r.period }}s</dd>{% endif %}
+        {% for row in r.rows %}
+        <dt>{{ row.label }}</dt><dd>{{ row.value }}{% if row.note %} <span class="bg-timer-note">{{ row.note }}</span>{% endif %}</dd>
+        {% endfor %}
+      </dl>
+    </div>
+    {% endif %}
   </div>
 </div>
 {% endcomponent battlegrounds.summon_card %}

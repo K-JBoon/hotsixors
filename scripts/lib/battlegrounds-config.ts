@@ -56,6 +56,8 @@ interface CatalogFieldConfig {
 
 interface XmlRowConfig extends CatalogFieldConfig {
   label: string;
+  /** Multiplies the catalog value, such as 100 for a fraction shown as a percent. */
+  scale?: number;
 }
 
 export interface EffectCardConfig {
@@ -124,6 +126,8 @@ export interface BattlegroundConfig {
   effects?: EffectCardConfig[];
   /** Map-specific structure attacks and units. */
   structures?: Array<EffectCardConfig | SummonConfig>;
+  /** Capture rewards of camps that send no laner, keyed by camp type. */
+  campRewards?: Record<string, EffectCardConfig>;
   mechanics: MechanicSpec[];
 }
 
@@ -1000,6 +1004,14 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         code: { galaxyFile: MTOD, fn: "libMTOD_gf_MMToDAltarFireCannons" },
       },
     ],
+    campRewards: {
+      BossCamp1: {
+        label: "Core volley",
+        startId: "BossMercCampCannonLaunchMissile",
+        rows: [{ label: "Shots", galaxyConst: "libMTOD_gv_mMToDBossCannonShots_C" }],
+        code: { galaxyFile: MTOD, fn: "libMTOD_gf_MMToDBossCampFireCannons" },
+      },
+    },
     mechanics: [
       {
         title: "Core damage",
@@ -1049,7 +1061,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Headless Horseman",
         intro: "The boss camp. Capturing it fires 4 shots at the enemy Core, 1 damage each. Nothing walks down a lane. The camp respawns 5 minutes later.",
         rows: [
-          ["Health", "13,000. Health and damage scale with game time."],
           ["Basic Attack", "180 damage to every enemy in a sweep in front of him, once per second. Double damage to summons."],
           ["Flying Head", "When a non-minion enemy is within 11 range, he throws his head. It flies for up to 6s and spits one fireball at an enemy within 8 range: 108 damage in 2.25 range, then 27 every 0.5s for 3s. 3s cooldown after the head returns."],
         ],
@@ -1058,7 +1069,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Sappers",
         intro: "The siege camp on this map. Captured Sappers walk down a lane and blow themselves up on enemy Structures. A Sapper that reaches the enemy base fires one shot at the Core for 1 damage, then dies.",
         rows: [
-          ["Health", "1,800. Health and damage scale with game time."],
           ["Basic Attack", "45 damage every 1s at 4 range. Enemies within 1 range of the impact take 75%. Double damage to minions, mercs and summons."],
           ["Charge", "Sees an enemy Structure within 12 range, stops for 0.375s, then charges. Gains Movement Speed as it runs and takes no damage from Structures."],
           ["Explosion", "1,750 damage to Structures, 187 to other units in 2.25 range. Heroes take no damage."],
@@ -1083,6 +1093,20 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       nextRound: "3:00 after the Protector dies.",
     },
     modPaths: ["volskayamechanics.stormmod", "volskayadata.stormmod"],
+    campRewards: {
+      BruiserCamp3: {
+        label: "Healing Pulse",
+        startId: "HealingPulseCastSet",
+        noDamage: true,
+        modPaths: ["overwatchdata.stormmod"],
+        xmlRows: [
+          { label: "Radius", id: "HealingPulseCastSearch", field: "Radius" },
+          { label: "Duration (s)", id: "HealingPulse", field: "Duration", tag: "CBehavior" },
+          { label: "Max Health per second (%)", id: "HealingPulseCreateHealerLife", field: "RechargeVitalFraction", scale: 100 },
+          { label: "Max Mana per second (%)", id: "HealingPulseCreateHealerMana", field: "RechargeVitalFraction", scale: 100 },
+        ],
+      },
+    },
     timers: [
       { label: "First Capture Point Cooldown", galaxyConst: "libVLSK_gv_mechanicInitialSpawnTimerDuration_C" },
       { label: "Capture Point Cooldown", galaxyConst: "libVLSK_gv_cooldownTimerDuration_C" },
@@ -1688,7 +1712,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           ["Spawn", "5:00"],
           ["Respawn", "250s after capture"],
           ["Lane", "Enemy lane with a living Fort first, then most Structure Health. Keep towns if both Forts are gone. Ties pick at random."],
-          ["Health", "15,500 at 0:00"],
           ["Basic Attack", "25 damage every 0.0625s at 4 range. Double damage to minions and mercs. Can't target Heroes."],
           ["Mortar", "Every 3s at one enemy between 3.5 and 9 range, never Structures. About 1s later, 250 damage in 1.5 range. Double damage to minions and mercs."],
           ["Bulletstorm", "Fired at a Structure within 9 range. Bullets hit a line 4.5 wide and 16 long, Heroes included: 65 damage every 0.125s for 2.5s. 12s cooldown."],

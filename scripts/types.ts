@@ -351,6 +351,12 @@ export interface BattlegroundSummonVariant {
 export interface BattlegroundSummon {
   label: string;
   variants: BattlegroundSummonVariant[];
+  /** Anchor; camp cards use the camp type. */
+  id?: string;
+  /** Camps of this type on the map. */
+  count?: number;
+  /** What a camp gives on capture when it sends no laner. */
+  reward?: BattlegroundEffectCard;
 }
 
 export interface BattlegroundEffectRow {
@@ -429,6 +435,7 @@ export interface BattlegroundData {
   summons: BattlegroundSummon[];
   effects: BattlegroundEffectCard[];
   structures: Array<BattlegroundEffectCard | BattlegroundSummon>;
+  camps: BattlegroundSummon[];
   xmlFiles: BattlegroundXmlFile[];
 }
 

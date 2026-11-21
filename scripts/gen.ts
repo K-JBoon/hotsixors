@@ -36,7 +36,7 @@ export const TASKS: Task[] = [
   { name: "gen-replay-movement", stage: "mods", needs: ["gen-replay-abillinks"] },
 
   { name: "gen-heroes", stage: "parsed", needs: ["gen-gamedata"] },
-  { name: "gen-battlegrounds", stage: "parsed" },
+  { name: "gen-battlegrounds", stage: "parsed", needs: ["gen-battleground-objects"] },
   { name: "gen-replay-summons", stage: "parsed" },
   { name: "gen-replay-hero-units", stage: "parsed" },
   { name: "gen-replay-minimap-icons", stage: "parsed" },
