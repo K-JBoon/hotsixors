@@ -1,13 +1,15 @@
 {% component battlegrounds.summon_card(summon) %}
 {% set columns = summon.variants | length %}{% if summon.reward %}{% set columns = columns + 1 %}{% endif %}
-<div class="card summon-card{% if columns > 1 %} summon-card--multi{% endif %}"{% if summon.id %} id="{{ summon.id }}"{% endif %}>
+<div class="card summon-card{% if columns > 1 %} summon-card--multi{% endif %}{% if summon.image %} summon-card--image{% endif %}"{% if summon.id %} id="{{ summon.id }}"{% endif %}>
   <div class="summon-card__header">
     <h3 class="summon-card__name">{{ summon.label }}</h3>
     {% if summon.count %}<span class="bg-timer-note">{{ summon.count }} {% if summon.count == 1 %}camp{% else %}camps{% endif %}</span>{% endif %}
   </div>
+  {% if summon.image %}<img class="summon-card__image" src="{{ summon.image.src }}" width="{{ summon.image.width }}" height="{{ summon.image.height }}" alt="" loading="lazy" decoding="async">{% endif %}
   <div class="summon-card__variants" style="--variant-count: {{ columns }}">
     {% for v in summon.variants %}
     <div class="summon-variant">
+      {% if v.image %}<img class="summon-card__image" src="{{ v.image.src }}" width="{{ v.image.width }}" height="{{ v.image.height }}" alt="" loading="lazy" decoding="async">{% endif %}
       {% if columns > 1 %}
       <div class="summon-variant__header">
         <h4 class="summon-variant__label">{{ v.label }}</h4>

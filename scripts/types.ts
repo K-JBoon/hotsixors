@@ -346,11 +346,20 @@ export interface BattlegroundSummonVariant {
   abilities: BattlegroundAbility[];
   weapons: BattlegroundWeapon[];
   xmlPath: string | null;
+  image?: BattlegroundUnitImage;
+}
+
+export interface BattlegroundUnitImage {
+  src: string;
+  width: number;
+  height: number;
 }
 
 export interface BattlegroundSummon {
   label: string;
   variants: BattlegroundSummonVariant[];
+  /** Set when every variant renders the same model. */
+  image?: BattlegroundUnitImage;
   /** Anchor; camp cards use the camp type. */
   id?: string;
   /** Camps of this type on the map. */

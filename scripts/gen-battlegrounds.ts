@@ -1,13 +1,14 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
-import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundWeapon, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, BattlegroundPlate, Gamestrings } from "./types.ts";
+import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundWeapon, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
 import { loadGamestrings, loadMapGamestringPatches } from "./lib/heroes-data.ts";
 import { shouldIncludeGamedataPath } from "./lib/gamedata-paths.ts";
 import { readFileSafe, writeJson, writeText } from "./lib/fs.ts";
+import { webpSize } from "./lib/webp.ts";
 import { frontmatter } from "./lib/frontmatter.ts";
 import { runScript } from "./lib/script.ts";
 import { buildAbilityIndex, extractAbilities } from "./lib/ability-text.ts";
@@ -541,6 +542,29 @@ function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: 
   };
 }
 
+function withUnitImages(data: BattlegroundData): BattlegroundData {
+  const file = (id: string) => path.join(SITE_STATIC_IMAGES, "battlegrounds/units", data.slug, `${id}.webp`);
+  const image = (id: string): [Buffer, BattlegroundUnitImage] | null => {
+    if (!existsSync(file(id))) return null;
+    const buf = readFileSync(file(id));
+    return [buf, { src: `/images/battlegrounds/units/${data.slug}/${id}.webp`, ...webpSize(buf) }];
+  };
+  const card = (c: BattlegroundSummon): BattlegroundSummon => {
+    const images = c.variants.map(v => image(v.id));
+    const [first] = images;
+    if (first && images.every(i => i && i[0].equals(first[0]))) return { ...c, image: first[1] };
+    return { ...c, variants: c.variants.map((v, i) => (images[i] ? { ...v, image: images[i]![1] } : v)) };
+  };
+  return {
+    ...data,
+    summons: data.summons.map(card),
+    camps: data.camps.map(card),
+    structures: data.structures.map(c => (isSummonCard(c) ? card(c) : c)),
+  };
+}
+
+const isSummonCard = (c: BattlegroundEffectCard | BattlegroundSummon): c is BattlegroundSummon => "variants" in c;
+
 async function main() {
   const gsFile = await loadGamestrings<Gamestrings>();
   const mapPatches = await loadMapGamestringPatches();
@@ -563,7 +587,7 @@ async function main() {
   );
 
   for (const cfg of BATTLEGROUNDS) {
-    const mapData = await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? []);
+    const mapData = withUnitImages(await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? []));
     const size = mapSizes.get(cfg.slug);
     const data = existsSync(path.join(SITE_STATIC_IMAGES, "battlegrounds/plates", `${cfg.slug}.webp`)) && size && objects[cfg.slug] ? { ...mapData, plate: buildPlate(mapData, objects[cfg.slug]!, size) } : mapData;
 
