@@ -1295,7 +1295,14 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     timers: [
       { label: "Payload Cooldown", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "from gates open or the last delivery; includes the 30s warning" },
     ],
-    summons: [],
+    summons: [
+      {
+        label: "Payload",
+        variants: [
+          { unitId: "Payload_Neutral", label: "Payload", unitXmlRelPath: "heroesmapmods/battlegroundmapmods/hanamura.stormmod/base.stormdata/gamedata/payload.xml" },
+        ],
+      },
+    ],
     mechanics: [
       {
         title: "Payload escort",
@@ -1393,6 +1400,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Boss Respawn", seconds: 250 },
     ],
     summons: [
+      {
+        label: "Beacon",
+        modPaths: ["braxisholdoutdata.stormmod"],
+        variants: [{ unitId: "ZergHiveControlBeacon", label: "Beacon" }],
+      },
       {
         label: "Zerg Wave",
         modPaths: ["braxisholdoutdata.stormmod"],

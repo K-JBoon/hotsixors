@@ -127,11 +127,13 @@
             <a class="summon-card__xml-link" href="/gamedata/{{ v.xmlPath }}/" data-datamining>XML</a>
           </div>
           {% endif %}
+          {% if v.hp or v.speed or v.armor %}
           <dl class="summon-card__stats">
             {% if v.hp %}<dt>HP</dt><dd>{{ v.hp }}</dd>{% endif %}
             {% if v.speed %}<dt>Speed</dt><dd>{{ v.speed }}</dd>{% endif %}
             {% if v.armor %}<dt>Armor</dt><dd>{{ v.armor }}</dd>{% endif %}
           </dl>
+          {% endif %}
           {% if v.scalingRows %}
           <div class="summon-card__scaling">
             <h5>Scaling</h5>
