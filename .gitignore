@@ -15,6 +15,7 @@ site/static/images/*
 site/static/images/battlegrounds/*
 !site/static/images/battlegrounds/objectives/
 !site/static/images/battlegrounds/plates/
+!site/static/images/battlegrounds/units/
 site/static/processed_images/
 site/static/shortcode-data.json
 site/static/gamedata-xref/

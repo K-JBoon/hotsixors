@@ -5,15 +5,15 @@
 // building model. The viewer pastes the sprites over the plate and drops each
 // one when the replay says the structure died.
 
-import { createServer } from "node:http";
-import { createReadStream, existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import puppeteer, { type Page } from "puppeteer";
 
 import { SITE_STATIC, SITE_STATIC_REPLAY } from "./lib/paths.ts";
 import { readJsonSafe, writeBinary, writeJson } from "./lib/fs.ts";
 import { runScript } from "./lib/script.ts";
+import { serveStatic } from "./lib/static-server.ts";
 
 declare global {
   interface Window {
@@ -82,37 +82,6 @@ interface SpriteEntry {
   anchorY: number;
   file: string;
   [key: string]: unknown;
-}
-
-const MIME: Record<string, string> = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".json": "application/json",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".webp": "image/webp",
-  ".bin": "application/octet-stream",
-  ".gltf": "model/gltf+json",
-  ".dds": "application/octet-stream",
-};
-
-function serveStatic(root: string) {
-  const server = createServer(async (req, res) => {
-    const url = new URL(req.url || "/", "http://localhost");
-    const file = join(root, normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, ""));
-    if (!file.startsWith(root) || !existsSync(file) || !(await stat(file)).isFile()) {
-      res.writeHead(404).end();
-      return;
-    }
-    res.writeHead(200, { "content-type": MIME[extname(file)] || "application/octet-stream" });
-    createReadStream(file).pipe(res);
-  });
-  return new Promise<{ port: number; close: () => Promise<void> }>((resolve) => {
-    server.listen(0, "127.0.0.1", () => {
-      const port = (server.address() as { port: number }).port;
-      resolve({ port, close: () => new Promise((done) => server.close(() => done())) });
-    });
-  });
 }
 
 const decodeImage = (dataUrl: string) => Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");

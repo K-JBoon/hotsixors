@@ -1440,17 +1440,31 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
   // lands in the image, so the viewer can place it from a world position.
   const modelCamera = seesAll(new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 8000));
   const SPRITE_PAD = 0.15; // game units of margin, so antialiasing has room
-  async function renderModel(name, { pxPerUnit = 26, pitch: spritePitch = 60, team, r = 0, s = 0, format = 'image/png', quality = 0.92 } = {}) {
+  async function renderModel(name, {
+    pxPerUnit = 26, height, pitch: spritePitch = 60, team, r = 0, s = 0,
+    clip, at = 0, drop, format = 'image/png', quality = 0.92,
+  } = {}) {
     const models = await modelsIndex();
     const entry = models?.models?.[name];
     const gltf = entry?.gltf && (await loadGltf(asset(entry.gltf)));
     if (!gltf) return null;
     clearWorld();
     applyGlow(gltf.scene);
+    if (drop) {
+      const dropped = [];
+      gltf.scene.traverse((child) => child.isMesh && drop(child) && dropped.push(child));
+      for (const mesh of dropped) mesh.removeFromParent();
+    }
     if (team !== undefined && entry.team) applyTeam(gltf.scene, team);
     const node = gltf.scene;
     node.rotation.y = r;
     if (s) node.scale.setScalar(s);
+    const animation = clip && (gltf.animations.find((a) => a.name === clip) ?? gltf.animations[0]);
+    if (animation) {
+      const mixer = new THREE.AnimationMixer(node);
+      mixer.clipAction(animation).play();
+      mixer.setTime(at);
+    }
     node.updateMatrixWorld(true);
     world.add(node);
     markShadows();
@@ -1499,14 +1513,15 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
 
     const worldW = right - left;
     const worldH = top - bottom;
-    const width = Math.max(1, Math.round(worldW * pxPerUnit));
-    const height = Math.max(1, Math.round(worldH * pxPerUnit));
+    const scale = height ? height / worldH : pxPerUnit;
+    const w = Math.max(1, Math.round(worldW * scale));
+    const h = Math.max(1, Math.round(worldH * scale));
     const origin = point.set(0, 0, 0).applyMatrix4(toCamera);
-    const png = readTarget(modelCamera, width, height, true).toDataURL(format, quality);
+    const png = readTarget(modelCamera, w, h, true).toDataURL(format, quality);
     return {
       png,
-      w: width,
-      h: height,
+      w,
+      h,
       worldW: Number(worldW.toFixed(3)),
       worldH: Number(worldH.toFixed(3)),
       anchorX: Number(((origin.x - left) / worldW).toFixed(4)),

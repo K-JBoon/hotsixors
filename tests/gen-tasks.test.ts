@@ -44,7 +44,7 @@ test("the task graph is acyclic", () => {
 test("every gen script the pipeline owns is a task", async () => {
   const dir = path.join(import.meta.dirname, "..", "scripts");
   // Run on demand rather than as part of `npm run gen`.
-  const standalone = new Set(["gen-og-card", "gen-replay-map3d", "gen-bg-plates", "gen-replay-stats"]);
+  const standalone = new Set(["gen-og-card", "gen-replay-map3d", "gen-bg-plates", "gen-bg-units", "gen-replay-stats"]);
   const scripts = (await readdir(dir))
     .filter((file) => file.startsWith("gen-") && file.endsWith(".ts"))
     .map((file) => path.basename(file, ".ts"))

@@ -19,6 +19,7 @@
     "refresh": "tsx scripts/refresh.ts",
     "gen:map3d": "tsx scripts/gen-replay-map3d.ts",
     "gen:bg-plates": "tsx scripts/gen-bg-plates.ts",
+    "gen:bg-units": "tsx scripts/gen-bg-units.ts",
     "typecheck": "tsc",
     "test": "tsx --test tests/*.test.ts",
     "bundle": "tsx scripts/bundle-client.ts",
