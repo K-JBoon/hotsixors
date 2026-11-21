@@ -125,61 +125,39 @@ function weaponChain(weaponXmls: string[], weaponId: string): string[] {
   return chain;
 }
 
-export function extractWeapon(weaponXmls: string[], effectXmls: string[], weaponId: string): BattlegroundWeapon {
+function extractWeapon(weaponXmls: string[], effects: CatalogSource[], weaponId: string, consts: Map<string, string>): BattlegroundWeapon & { ancestors: string[] } {
   const blocks = weaponChain(weaponXmls, weaponId);
   const periodM = blocks.map(b => b.match(/<Period\b[^>]+value="([\d.]+)"/)).find(Boolean);
   const rangeM = blocks.map(b => b.match(/<Range\b[^>]+value="([\d.]+)"/)).find(Boolean);
-  let damage: number | null = null;
-  for (const b of blocks) {
-    const effectId = (b.match(/<DisplayEffect\b[^>]+value="([^"]+)"/)?.[1])
-      ?? (b.match(/<Effect\b[^>]+value="([^"]+)"/)?.[1])
-      ?? null;
-    if (effectId) {
-      damage = lookupEffectAmount(effectXmls, effectId);
-      if (damage !== null) break;
-    }
-  }
+  const roots = blocks.flatMap(b => [
+    b.match(/<DisplayEffect\b[^>]+value="([^"]+)"/)?.[1],
+    b.match(/<Effect\b[^>]+value="([^"]+)"/)?.[1],
+  ]).filter((id): id is string => Boolean(id));
+  const damage = roots.reduce<number | null>((found, root) => {
+    if (found !== null) return found;
+    const stats: EffectStats = { damage: null, damagePercent: null, radius: null, period: null };
+    walkEffect(effects, root, stats, new Set(), consts);
+    return stats.damage;
+  }, null);
   return {
     id: weaponId,
     damage,
     period: periodM ? parseFloat(periodM[1]) : null,
     range: rangeM ? parseFloat(rangeM[1]) : null,
+    ancestors: blocks.map(b => b.match(/\bid="([^"]+)"/)?.[1]).filter((id): id is string => Boolean(id) && id !== weaponId),
   };
 }
 
-// Resolve an effect's basic damage Amount. Walks CEffectDamage directly,
-// follows CEffectSet sub-effects shallowly, and also walks the parent chain
-// (e.g. AllianceSuperCavalryWeaponDamage parent="AlteracSuperCavalryWeaponDamage")
-// since the Amount often lives only on the parent.
-function lookupEffectAmount(effectXmls: string[], effectId: string, depth = 0, visited = new Set<string>()): number | null {
-  if (depth > 6 || visited.has(effectId)) return null;
-  visited.add(effectId);
-  for (const xml of effectXmls) {
-    const re = new RegExp(`<(CEffect\\w*)\\b[^>]+id="${esc(effectId)}"[^>]*?(?:/>|>[\\s\\S]*?</\\1>)`, "i");
-    const m = xml.match(re);
-    if (!m) continue;
-    const block = m[0];
-    const tag = m[1];
-    if (tag === "CEffectDamage") {
-      const am = block.match(/<Amount[^>]+value="([\d.]+)"/);
-      if (am) return parseFloat(am[1]);
-    }
-    const refs = [
-      ...block.matchAll(/<EffectArray\b[^>]+value="([^"]+)"/g),
-      ...block.matchAll(/<CaseArray\b[^>]+Effect="([^"]+)"/g),
-      ...block.matchAll(/<CaseDefault[^>]+value="([^"]+)"/g),
-    ].map(x => x[1]);
-    for (const r of refs) {
-      const val = lookupEffectAmount(effectXmls, r, depth + 1, visited);
-      if (val !== null) return val;
-    }
-    const parentM = block.match(/<CEffect\w*\b[^>]*?\bparent="([^"]+)"/);
-    if (parentM) {
-      const val = lookupEffectAmount(effectXmls, parentM[1], depth + 1, visited);
-      if (val !== null) return val;
-    }
-  }
-  return null;
+const sameStats = (a: BattlegroundWeapon, b: BattlegroundWeapon) =>
+  a.damage === b.damage && a.period === b.period && a.range === b.range;
+
+/** Weapons in `ids`, minus children that only re-target a listed parent. */
+export function extractWeapons(weaponXmls: string[], effectXmls: string[], ids: string[], consts: Map<string, string> = new Map()): BattlegroundWeapon[] {
+  const effects = effectXmls.map(xml => ({ relPath: "", xml }));
+  const weapons = ids.map(id => extractWeapon(weaponXmls, effects, id, consts));
+  return weapons
+    .filter(w => !weapons.some(o => w.ancestors.includes(o.id) && sameStats(w, o)))
+    .map(({ ancestors: _, ...w }) => w);
 }
 
 // Parse <const id="$X" value="..."/> definitions out of all behavior XMLs.
@@ -329,11 +307,12 @@ const EFFECT_REFS = [
   /<PeriodicEffectArray\b[^>]*\bvalue="([^"]+)"/g,
   /<AreaArray\b[^>]*\bEffect="([^"]+)"/g,
   /<ExpireEffect\b[^>]*\bvalue="([^"]+)"/g,
+  /<Effect\b[^>]*\bvalue="([^"]+)"/g,
 ];
 
 export interface EffectStats { damage: number | null; damagePercent: number | null; radius: number | null; period: number | null }
 
-function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, seen: Set<string>): boolean {
+function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, seen: Set<string>, consts: Map<string, string> = new Map()): boolean {
   if (seen.has(id)) return false;
   seen.add(id);
   const defs = defChain(sources, "CEffect", id);
@@ -341,13 +320,13 @@ function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, se
   const tag = defs[0]?.tag;
   let damages = false;
   if (tag === "CEffectDamage" && stats.damage === null && stats.damagePercent === null) {
-    stats.damage = num("Amount") || null;
+    stats.damage = defs.map(d => d.block.match(/<Amount\b[^>]*\bvalue="([^"]+)"/)?.[1]).map(v => v ? resolveConst(v, consts) : null).find(v => v !== null) || null;
     const fraction = defs.map(d => d.block.match(/<VitalFractionMax\b[^>]*\bindex="Life"[^>]*\bvalue="([\d.]+)"/)?.[1]).find(Boolean);
     stats.damagePercent = fraction ? Math.round(parseFloat(fraction) * 1000) / 10 : null;
     damages = stats.damage !== null || stats.damagePercent !== null;
   }
   if (tag === "CEffectCreatePersistent") stats.period ??= num("PeriodicPeriodArray");
-  for (const re of EFFECT_REFS) for (const ref of valuesOf(defs, re)) damages = walkEffect(sources, ref, stats, seen) || damages;
+  for (const re of EFFECT_REFS) for (const ref of valuesOf(defs, re)) damages = walkEffect(sources, ref, stats, seen, consts) || damages;
   if (tag === "CEffectEnumArea" && damages) stats.radius ??= num("Radius");
   return damages;
 }
