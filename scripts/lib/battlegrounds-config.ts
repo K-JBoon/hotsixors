@@ -1624,11 +1624,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     ],
     summons: [
       {
-        label: "Beacon",
-        modPaths: ["braxisholdoutdata.stormmod"],
-        variants: [{ unitId: "ZergHiveControlBeacon", label: "Beacon" }],
-      },
-      {
         label: "Zerg Wave",
         modPaths: ["braxisholdoutdata.stormmod"],
         variants: [
