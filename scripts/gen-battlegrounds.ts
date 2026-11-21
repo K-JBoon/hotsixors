@@ -14,7 +14,7 @@ import { runScript } from "./lib/script.ts";
 import { buildAbilityIndex, extractAbilities, faceAbils, fillDeadRefs } from "./lib/ability-text.ts";
 import { copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
-import { type CatalogSource, abilityDamage, arrayLinks, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, extractArmor, extractEffectStats, extractScalingRows, extractUnit, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
+import { type CatalogSource, abilityDamage, arrayLinks, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, extractArmor, extractEffectStats, extractScaling, extractUnit, scalingRows, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
 import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
@@ -329,7 +329,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
     if (!directBlock) {
       console.warn(`  WARNING: unit not found: ${vc.unitId}`);
-      return { id: vc.unitId, label: vc.label, hp: null, speed: null, armor: null, scalingRows: [], abilities: [], weapons: [], xmlPath: null };
+      return { id: vc.unitId, label: vc.label, hp: null, speed: null, armor: null, scalingRows: [], scaling: {}, abilities: [], weapons: [], xmlPath: null };
     }
 
     const chain = unitChain(vc.unitId, [...extraXmls, ...unitXmls]);
@@ -368,12 +368,12 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const weapons = extractWeapons([...extraXmls, ...catalogXmls, ...weaponXmls], [...extraXmls, ...catalogXmls, ...effectXmls], arrayLinks(blocks, "WeaponArray"), constMap);
 
     const scalingIds = collectLinks(blocks, "BehaviorArray").filter(id => /scaling/i.test(id));
-    const scalingRows = extractScalingRows([...extraXmls, ...behaviorXmls], scalingIds, constMap);
+    const scaling = extractScaling([...extraXmls, ...behaviorXmls], scalingIds, constMap);
 
     const behaviorSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...behaviorXmls].map(xml => ({ relPath: "", xml }));
     const armor = extractArmor(blocks, [...extraXmls, ...armorXmls], behaviorSources);
 
-    return { id: vc.unitId, label: vc.label, hp, speed, armor, scalingRows, abilities, weapons, xmlPath: unitXmlPath };
+    return { id: vc.unitId, label: vc.label, hp, speed, armor, scalingRows: [...scalingRows(scaling), ...(vc.scalingNote ? [vc.scalingNote] : [])], scaling, abilities, weapons, xmlPath: unitXmlPath };
   };
 
   const processSummon = async (sc: SummonConfig): Promise<BattlegroundSummon> => {

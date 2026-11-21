@@ -38,7 +38,7 @@ const OBJECTIVE_KINDS: Record<string, string> = {
 };
 
 // Map script statements that hand a battleground's possible spawn spots to its mechanic.
-const SPAWN_RULES: Record<string, Array<{ kind: string; statement: RegExp; ref?: "Unit" }>> = {
+const SPAWN_RULES: Record<string, Array<{ kind: string; statement: RegExp; ref?: "Point" | "Unit" }>> = {
   "cursed-hollow": [{ kind: "tribute", statement: /libMapM_gv_mMRavenTributeSpawnPoints\[\w+\] = [^;]*/g }],
   "garden-of-terror": [{ kind: "seed", statement: /libGRDN_gf_InitializeSeedLocation\([^;]*/g }],
   "blackhearts-bay": [{ kind: "chest", statement: /libBBAY_gf_MMBBCannonballsInitTreasureChestInfo\([^;]*/g }],

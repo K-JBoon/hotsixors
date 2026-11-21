@@ -92,7 +92,7 @@ export function summarizeMinuteBands(values: string[]) {
 }
 
 export function veterancyLevelBlocks(behaviorBlock: string) {
-  return [...behaviorBlock.matchAll(/<VeterancyLevelArray\b[^>]*(?:\/>|>[\s\S]*?<\/VeterancyLevelArray>)/gi)].map((match) => match[0]);
+  return [...behaviorBlock.matchAll(/<VeterancyLevelArray\b[^>]*?(?:\/>|>[\s\S]*?<\/VeterancyLevelArray>)/gi)].map((match) => match[0]);
 }
 
 // Which per-minute veterancy stats a caller wants summarized, and under what

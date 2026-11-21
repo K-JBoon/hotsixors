@@ -343,6 +343,7 @@ export interface BattlegroundSummonVariant {
   speed: number | null;
   armor: string | null;
   scalingRows: ScalingSummaryRow[];
+  scaling: UnitScaling;
   abilities: BattlegroundAbility[];
   weapons: BattlegroundWeapon[];
   xmlPath: string | null;
@@ -472,6 +473,16 @@ export interface ScalingSummaryRow {
   label: string;
   summary: string;
 }
+
+export interface ScalingBracket {
+  fromMinute: number;
+  toMinute: number | null;
+  perMinute: number;
+}
+
+export type ScalingStat = "life" | "basic" | "ability";
+
+export type UnitScaling = Partial<Record<ScalingStat, ScalingBracket[]>>;
 
 export interface MinionMercStats {
   id: string;

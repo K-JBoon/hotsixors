@@ -3,8 +3,8 @@
 // stub in an earlier catalog, so a lookup collects every block for an id and
 // takes the first hit, child first.
 
-import type { BattlegroundWeapon, ScalingSummaryRow } from "../types.ts";
-import { block, esc, summarizeMinuteBands, veterancyLevelBlocks } from "./catalog-xml.ts";
+import type { BattlegroundWeapon, ScalingBracket, ScalingStat, ScalingSummaryRow, UnitScaling } from "../types.ts";
+import { block, esc, veterancyLevelBlocks } from "./catalog-xml.ts";
 
 export function extractUnit(xml: string, unitId: string): string | null {
   const re = new RegExp(`<CUnit\\b[^>]+id="${esc(unitId)}"[^>]*?(?:/>|>[\\s\\S]*?</CUnit>)`, "i");
@@ -224,38 +224,79 @@ function resolveConst(raw: string, consts: Map<string, string>, depth = 0): numb
   return null;
 }
 
-function parseScalingValue(raw: string, consts: Map<string, string>): string | null {
-  if (/^[-+]?[\d.]+$/.test(raw)) return raw;
-  const resolved = resolveConst(raw, consts);
-  if (resolved === null) return null;
-  // Trim trailing zeros; keep at most 4 fractional digits.
-  return Number.isInteger(resolved) ? String(resolved) : String(parseFloat(resolved.toFixed(4)));
-}
+const SCALING_FIELDS: Array<[ScalingStat, RegExp]> = [
+  ["life", /<VitalMaxArray\b[^>]+index="Life"[^>]+value="([^"]+)"/i],
+  ["basic", /<DamageDealtScaled\b[^>]+index="Basic"[^>]+value="([^"]+)"/i],
+  ["ability", /<DamageDealtScaled\b[^>]+index="Ability"[^>]+value="([^"]+)"/i],
+];
 
-export function extractScalingRows(behaviorXmls: string[], scalingIds: string[], consts: Map<string, string>): ScalingSummaryRow[] {
-  const valuesByLabel = new Map<string, string[]>();
-  for (const id of scalingIds) {
-    let block: string | null = null;
-    for (const xml of behaviorXmls) {
-      const re = new RegExp(`<(CBehavior\\w*)\\b[^>]+id="${esc(id)}"[^>]*?(?:/>|>[\\s\\S]*?</\\1>)`, "i");
-      const m = xml.match(re);
-      if (m) { block = m[0]; break; }
-    }
-    if (!block) continue;
-    for (const level of veterancyLevelBlocks(block)) {
-      const lifeRaw = /<VitalMaxArray\b[^>]+index="Life"[^>]+value="([^"]+)"/i.exec(level)?.[1];
-      const damageRaw = /<DamageDealtScaled\b[^>]+index="Basic"[^>]+value="([^"]+)"/i.exec(level)?.[1];
-      const life = lifeRaw ? parseScalingValue(lifeRaw, consts) : null;
-      const damage = damageRaw ? parseScalingValue(damageRaw, consts) : null;
-      if (life) valuesByLabel.set("Life", [...(valuesByLabel.get("Life") ?? []), life]);
-      if (damage) valuesByLabel.set("Basic damage", [...(valuesByLabel.get("Basic damage") ?? []), damage]);
-    }
+function toBrackets(perMinute: number[]): ScalingBracket[] {
+  const brackets: ScalingBracket[] = [];
+  for (let from = 0; from < perMinute.length;) {
+    let to = from;
+    while (to + 1 < perMinute.length && perMinute[to + 1] === perMinute[from]) to += 1;
+    if (perMinute[from]) brackets.push({ fromMinute: from, toMinute: to === perMinute.length - 1 ? null : to, perMinute: perMinute[from] });
+    from = to + 1;
   }
-  return [...valuesByLabel.entries()]
-    .map(([label, values]) => ({ label, summary: summarizeMinuteBands(values) }))
-    .filter((row): row is ScalingSummaryRow => row.summary !== null);
+  return brackets;
 }
 
+// Entry k applies once XP reaches the running sum of MinVeterancyXP; the scaling timer grants 1 XP per game minute.
+const entryMinutes = (levels: string[]) =>
+  levels.reduce<number[]>((acc, level) =>
+    [...acc, (acc.at(-1) ?? 0) + Number(/\bMinVeterancyXP="([\d.]+)"/.exec(level)?.[1] ?? 0)], []);
+
+const perMinute = (levels: string[], re: RegExp, consts: Map<string, string>) => {
+  const minutes = entryMinutes(levels);
+  const out = Array<number>((minutes.at(-1) ?? -1) + 1).fill(0);
+  levels.forEach((level, i) => {
+    const raw = re.exec(level)?.[1];
+    out[minutes[i]] += raw ? resolveConst(raw, consts) ?? 0 : 0;
+  });
+  return out;
+};
+
+const sumByMinute = (a: number[], b: number[]) =>
+  Array.from({ length: Math.max(a.length, b.length) }, (_, i) => (a[i] ?? 0) + (b[i] ?? 0));
+
+const levelIndex = (level: string) => /^<VeterancyLevelArray\b[^>]*\bindex="(\d+)"/.exec(level)?.[1];
+
+// Defs with indexed entries patch the full array; patch fields shadow base fields because regexes take the first match.
+const veterancyEntries = (defs: string[]): string[] => {
+  const levels = defs.map(veterancyLevelBlocks).filter(l => l.length);
+  const base = levels.find(l => !l.some(levelIndex)) ?? [];
+  const patches = levels.filter(l => l.some(levelIndex))
+    .map(l => new Map(l.map((level, i) => [Number(levelIndex(level) ?? i), level])));
+  return base.map((level, i) => [...patches.map(p => p.get(i) ?? ""), level].join(""));
+};
+
+const scalingDefs = (behaviorXmls: string[], id: string) => {
+  const re = new RegExp(`<(CBehavior\\w*)\\b[^>]+id="${esc(id)}"[^>]*?(?:/>|>[\\s\\S]*?</\\1>)`, "i");
+  return [...new Set(behaviorXmls.map(xml => xml.match(re)?.[0]).filter((b): b is string => Boolean(b)))];
+};
+
+export function extractScaling(behaviorXmls: string[], scalingIds: string[], consts: Map<string, string>): UnitScaling {
+  const behaviors = scalingIds.map(id => veterancyEntries(scalingDefs(behaviorXmls, id)));
+  return Object.fromEntries(SCALING_FIELDS
+    .map(([stat, re]) => [stat, toBrackets(behaviors.map(levels => perMinute(levels, re, consts)).reduce(sumByMinute, []))] as const)
+    .filter(([, brackets]) => brackets.length));
+}
+
+const SUMMARY_LABELS: Array<[ScalingStat, string]> = [["life", "Life"], ["basic", "Basic damage"]];
+
+const minuteRange = ({ fromMinute, toMinute }: ScalingBracket) =>
+  toMinute === null ? `${fromMinute}+` : fromMinute === toMinute ? `${fromMinute}` : `${fromMinute}-${toMinute}`;
+
+const summarizeBrackets = (brackets: ScalingBracket[]) => {
+  const rate = (b: ScalingBracket) => `+${parseFloat(b.perMinute.toFixed(4))}/min`;
+  const [only] = brackets;
+  return brackets.length === 1 && only.fromMinute === 1 && only.toMinute === null
+    ? rate(only)
+    : brackets.map(b => `${rate(b)} ${minuteRange(b)}`).join(", ");
+};
+
+export const scalingRows = (scaling: UnitScaling): ScalingSummaryRow[] =>
+  SUMMARY_LABELS.flatMap(([stat, label]) => scaling[stat] ? [{ label, summary: summarizeBrackets(scaling[stat]) }] : []);
 
 type ArmorEntry = [set: string, category: string, value: number];
 
