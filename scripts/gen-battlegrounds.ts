@@ -549,10 +549,20 @@ async function buildEffectCards(configs: EffectCardConfig[], modPaths: string[],
 
 const PLATE_SCALE = 8;
 const OBJECTIVE_LINKS: Record<string, RegExp> = { core: /core/i, statue: /dragon knight/i };
+const SPAWN_LINKS: Record<string, RegExp> = {
+  tribute: /tribute spawn/i,
+  seed: /seed spawn/i,
+  chest: /chest spawn/i,
+  warhead: /warhead waves/i,
+  "mine entrance": /skull collection/i,
+  golem: /grave golem \(lane\)/i,
+  "capture point": /capture point/i,
+};
 
 interface BattlegroundObjects {
   camps: Camp[];
   objectives: Array<{ kind: string; x: number; y: number }>;
+  spawns: Array<{ kind: string; x: number; y: number }>;
 }
 
 function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: { mapWidth: number; mapHeight: number }): BattlegroundPlate {
@@ -577,11 +587,16 @@ function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: 
     const href = objectiveHref(o.kind);
     return { label: o.kind[0]!.toUpperCase() + o.kind.slice(1), ...at(o.x, o.y), ...(href ? { href } : {}) };
   });
+  const spawns = objects.spawns.map(s => {
+    const m = data.mechanics.find(m => SPAWN_LINKS[s.kind]?.test(m.title));
+    if (!m) console.warn(`  WARNING: no mechanic for ${s.kind} spawns`);
+    return { label: s.kind[0]!.toUpperCase() + s.kind.slice(1), ...at(s.x, s.y), spawn: true as const, ...(m ? { href: `#${m.id}` } : {}) };
+  });
   return {
     src: `/images/battlegrounds/plates/${data.slug}.webp`,
     width: size.mapWidth * PLATE_SCALE,
     height: size.mapHeight * PLATE_SCALE,
-    markers: [...objectives, ...camps],
+    markers: [...spawns, ...objectives, ...camps],
   };
 }
 

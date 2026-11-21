@@ -406,12 +406,15 @@ const spot = (tag: string): Spot => {
   return { x: round(x), y: round(y), rot: round(Number(attr(tag, "Rotation") ?? 0), 4) };
 };
 
-export function objectPoints(archive: MPQArchive): Map<number, Spot> {
+function objectSpots(archive: MPQArchive, tag: "ObjectPoint" | "ObjectUnit"): Map<number, Spot> {
   const xml = readText(archive, "Objects") ?? "";
   return new Map(
-    [...xml.matchAll(/<ObjectPoint\b[^>]*>/g)].map((m) => [Number(attr(m[0], "Id")), spot(m[0])])
+    [...xml.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "g"))].map((m) => [Number(attr(m[0], "Id")), spot(m[0])])
   );
 }
+
+export const objectPoints = (archive: MPQArchive) => objectSpots(archive, "ObjectPoint");
+export const unitSpots = (archive: MPQArchive) => objectSpots(archive, "ObjectUnit");
 
 export function placedUnits(archive: MPQArchive): PlacedUnit[] {
   const xml = readText(archive, "Objects") ?? "";

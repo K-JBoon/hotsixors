@@ -86,7 +86,7 @@
     <figure class="bg-plate">
       <img src="{{ bg.plate.src }}" width="{{ bg.plate.width }}" height="{{ bg.plate.height }}" loading="lazy" alt="{{ bg.name }} map">
       {% for m in bg.plate.markers %}
-      {% if m.href %}<a class="badge bg-plate__marker" href="{{ m.href }}" style="left: {{ m.left }}%; top: {{ m.top }}%">{{ m.label }}</a>{% else %}<span class="badge bg-plate__marker" style="left: {{ m.left }}%; top: {{ m.top }}%">{{ m.label }}</span>{% endif %}
+      {% if m.href %}<a class="badge bg-plate__marker{% if m.spawn %} bg-plate__spawn{% endif %}" href="{{ m.href }}" style="left: {{ m.left }}%; top: {{ m.top }}%">{{ m.label }}</a>{% else %}<span class="badge bg-plate__marker{% if m.spawn %} bg-plate__spawn{% endif %}" style="left: {{ m.left }}%; top: {{ m.top }}%">{{ m.label }}</span>{% endif %}
       {% endfor %}
     </figure>
     {% endif %}

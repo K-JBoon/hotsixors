@@ -455,7 +455,7 @@ export interface BattlegroundPlate {
   src: string;
   width: number;
   height: number;
-  markers: Array<{ label: string; left: number; top: number; href?: string }>;
+  markers: Array<{ label: string; left: number; top: number; href?: string; spawn?: true }>;
 }
 
 /** One weapon as the unit catalogs describe it. */

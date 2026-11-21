@@ -100,6 +100,8 @@
 .bg-plate img { display: block; width: 100%; height: auto; border-radius: var(--radius-md); }
 .bg-plate__marker { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
 a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold); }
+.bg-plate__spawn { border-color: var(--accent-blue); color: var(--accent-blue); z-index: 1; }
+.bg-plate__spawn:not(:hover, :focus-visible) { width: 0.6rem; height: 0.6rem; padding: 0; border-radius: 50%; font-size: 0; background: var(--accent-blue); z-index: 0; }
 
 .bg-group { margin-top: var(--space-2xl); }
 .bg-group > h2 { margin-bottom: var(--space-md); border-bottom: 1px solid var(--border-dim); padding-bottom: var(--space-xs); }
