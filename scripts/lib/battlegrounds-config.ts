@@ -690,7 +690,15 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Temple Phase Cooldown", galaxyConst: "libMLCP_gv_mMSkyTempleTempleCooldown_C" },
       { label: "Temple Warning", galaxyConst: "libMLCP_gv_mMSkyTempleTempleBlessWarningTimeLong_C" },
     ],
-    summons: [],
+    summons: [
+      {
+        label: "Defender",
+        variants: [
+          { unitId: "TempleGuardianBoss", label: "Melee", unitXmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml" },
+          { unitId: "TempleDefenderRanged", label: "Ranged", unitXmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml" },
+        ],
+      },
+    ],
     mechanics: [
       {
         title: "Temple capture",
