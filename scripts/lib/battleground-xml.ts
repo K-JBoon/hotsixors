@@ -228,6 +228,7 @@ const SCALING_FIELDS: Array<[ScalingStat, RegExp]> = [
   ["life", /<VitalMaxArray\b[^>]+index="Life"[^>]+value="([^"]+)"/i],
   ["basic", /<DamageDealtScaled\b[^>]+index="Basic"[^>]+value="([^"]+)"/i],
   ["ability", /<DamageDealtScaled\b[^>]+index="Ability"[^>]+value="([^"]+)"/i],
+  ["abilityFraction", /<DamageDealtFraction\b[^>]+index="Ability"[^>]+value="([^"]+)"/i],
 ];
 
 function toBrackets(perMinute: number[]): ScalingBracket[] {
@@ -383,7 +384,7 @@ const EFFECT_REFS = [
   /<Effect\b[^>]*\bvalue="([^"]+)"/g,
 ];
 
-export interface EffectStats { damage: number | null; damagePercent: number | null; radius: number | null; period: number | null }
+export interface EffectStats { damage: number | null; damagePercent: number | null; radius: number | null; period: number | null; damageEffect?: string }
 
 const casterUnitType = (sources: CatalogSource[], validator: string): string | null => {
   const defs = defChain(sources, "CValidatorUnitType", validator);
@@ -414,6 +415,7 @@ function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, se
     const fraction = defs.map(d => d.block.match(/<VitalFractionMax\b[^>]*\bindex="Life"[^>]*\bvalue="([\d.]+)"/)?.[1]).find(Boolean);
     stats.damagePercent = fraction ? Math.round(parseFloat(fraction) * 1000) / 10 : null;
     damages = stats.damage !== null || stats.damagePercent !== null;
+    if (damages) stats.damageEffect = id;
   }
   if (tag === "CEffectCreatePersistent") stats.period ??= num("PeriodicPeriodArray");
   const refs = tag === "CEffectSwitch" && caster.length ? switchRefs(sources, defs, caster) : EFFECT_REFS.flatMap(re => valuesOf(defs, re));
@@ -425,12 +427,26 @@ function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, se
 export const catalogHas = (sources: CatalogSource[], tagPrefix: string, id: string): boolean =>
   catalogDefs(sources, tagPrefix, id).length > 0;
 
-/** First damage amount below ability `abilId` when a unit in `caster` casts it. */
-export function abilityDamage(sources: CatalogSource[], abilId: string, caster: string[], consts: Map<string, string> = new Map()): number | null {
+function abilityStats(sources: CatalogSource[], abilId: string, caster: string[], consts: Map<string, string>): EffectStats {
   const stats: EffectStats = { damage: null, damagePercent: null, radius: null, period: null };
   const seen = new Set<string>();
   for (const root of valuesOf(defChain(sources, "CAbil", abilId), /<Effect\b[^>]*\bvalue="([^"]+)"/g)) walkEffect(sources, root, stats, seen, consts, caster);
-  return stats.damage;
+  return stats;
+}
+
+/** First damage amount below ability `abilId` when a unit in `caster` casts it. */
+export const abilityDamage = (sources: CatalogSource[], abilId: string, caster: string[], consts: Map<string, string> = new Map()): number | null =>
+  abilityStats(sources, abilId, caster, consts).damage;
+
+/** Id of the effect that `abilityDamage` reads. */
+export const abilityDamageEffect = (sources: CatalogSource[], abilId: string, caster: string[], consts: Map<string, string> = new Map()): string | null =>
+  abilityStats(sources, abilId, caster, consts).damageEffect ?? null;
+
+/** Damage kind of a CEffectDamage, or null for other effects. Unset kinds inherit the engine default, Basic. */
+export function damageKind(sources: CatalogSource[], effectId: string): string | null {
+  const defs = defChain(sources, "CEffect", effectId);
+  if (defs[0]?.tag !== "CEffectDamage") return null;
+  return defs.map(d => d.block.match(/<Kind\b[^>]*\bvalue="([^"]+)"/)?.[1]).find(Boolean) ?? "Basic";
 }
 
 /** First numeric `attr` of `field` in the catalog entry `id` or its parents. */

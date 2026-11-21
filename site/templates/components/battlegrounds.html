@@ -52,7 +52,7 @@
               <span class="summon-ability__name">{{ ab.name | default(value=ab.id) }}</span>
               <code class="summon-ability__id" data-datamining>{{ ab.id }}</code>
             </div>
-            {% if ab.fullDesc %}<p class="summon-ability__desc">{{ ab.fullDesc }}</p>{% endif %}
+            {% if ab.fullDesc %}<p class="summon-ability__desc">{{ ab.fullDesc | safe }}</p>{% endif %}
           </li>
           {% endfor %}
         </ul>

@@ -11,10 +11,10 @@ import { readFileSafe, writeJson, writeText } from "./lib/fs.ts";
 import { webpSize } from "./lib/webp.ts";
 import { frontmatter } from "./lib/frontmatter.ts";
 import { runScript } from "./lib/script.ts";
-import { buildAbilityIndex, extractAbilities, faceAbils, fillDeadRefs } from "./lib/ability-text.ts";
+import { buildAbilityIndex, descHtml, extractAbilities, faceAbils, fillRefs, markDamage } from "./lib/ability-text.ts";
 import { copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
-import { type CatalogSource, abilityDamage, arrayLinks, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, extractArmor, extractEffectStats, extractScaling, extractUnit, scalingRows, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
+import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, scalingRows, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
 import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
@@ -276,7 +276,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       : catalogs[cat] && tag ? catalogValue(catalogs[cat], `C${cat}`, id, tag, at) : null;
 
   // Values print as magnitudes; a trailing % prints a factor as a percent.
-  const fillCatalogText = (text: string, where: string): string =>
+  const fillCatalogText = (text: string, where: string, scales: (effect: string) => boolean = () => false): string =>
     text.replace(/\{(\w+):(\w+)(?:\.(\w+)(?:@(\w+))?)?(%?)\}/g, (whole, cat: string, id: string, tag?: string, at?: string, pct?: string) => {
       const value = placeholderValue(cat, id, tag, at);
       if (value === null) {
@@ -284,16 +284,17 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         return whole;
       }
       const n = parseFloat(value);
+      if (cat === "Effect" && tag === "Amount" && !at && !pct && n > 0 && scales(id)) return markDamage(value);
       if (Number.isNaN(n) || (!pct && n >= 0)) return value;
       return String(pct ? Math.abs(n) * 100 : -n);
     });
 
-  const affixAbility = async (a: AffixConfig, modPaths: string[]): Promise<BattlegroundAbility> => {
+  const affixAbility = async (a: AffixConfig, modPaths: string[], scales: (effect: string) => boolean): Promise<BattlegroundAbility> => {
     const face = catalogValue(behaviorXmls, "CBehavior", a.behaviorId, "Face");
     const strings = await Promise.all(modPaths.map(m => readLocalizedStrings(path.relative(DATA_ROOT, path.join(BATTLEGROUND_MODS_DIR, m)))));
     const name = (face ? strings.map(s => s.get(`Button/Name/${face}`)).find(Boolean) : undefined) ?? a.name ?? null;
     if (!name) console.warn(`  WARNING: no name for affix ${a.behaviorId}`);
-    return { id: a.behaviorId, name, fullDesc: fillCatalogText(a.text, a.behaviorId), slot: null };
+    return { id: a.behaviorId, name, fullDesc: fillCatalogText(a.text, a.behaviorId, scales), slot: null };
   };
 
   const processVariant = async (
@@ -338,7 +339,9 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const hp = firstNumberAttr(blocks, "LifeMax", constMap);
     const speed = firstNumberAttr(blocks, "Speed", constMap);
 
-    const affixes = await Promise.all((vc.affixes ?? []).map(a => affixAbility(a, searchPaths)));
+    const scalingIds = collectLinks(blocks, "BehaviorArray").filter(id => /scaling/i.test(id));
+    const scaling = extractScaling([...extraXmls, ...behaviorXmls], scalingIds, constMap);
+
     const modClosure = [...closureOf(searchPaths)].reverse();
     const abilSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...effectXmls, ...abilXmls, ...validatorXmls].map(xml => ({ relPath: "", xml }));
     const caster = blocks.map(b => b.match(/\bid="([^"]+)"/)?.[1]).filter((id): id is string => Boolean(id));
@@ -350,25 +353,35 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       const damage = abilityDamage(abilSources, abil, caster, constMap);
       return damage === null ? null : String(damage);
     };
-    const withDeadRefs = (ab: BattlegroundAbility): BattlegroundAbility => {
+    const scalesEffect = (effect: string) => Boolean(scaling.ability || scaling.abilityFraction) && damageKind(abilSources, effect) === "Ability";
+    const scalesRef = (abil: string | undefined) => (ref: string): boolean => {
+      const effect = ref.match(/^Effect,(\w+),Amount(?:\[0\])?$/)?.[1];
+      if (!effect) return false;
+      const source = catalogHas(abilSources, "CEffect", effect) ? effect : abil && abilityDamageEffect(abilSources, abil, caster, constMap);
+      return Boolean(source && scalesEffect(source));
+    };
+    const withRefs = (ab: BattlegroundAbility): BattlegroundAbility => {
       const raw = strings.map(s => s.get(`Button/Tooltip/${ab.id}`)).find(Boolean);
       const abil = abils.get(ab.id);
-      return raw && abil && ab.fullDesc ? { ...ab, fullDesc: fillDeadRefs(raw, ab.fullDesc, deadRefValue(abil)) } : ab;
+      const value = abil ? deadRefValue(abil) : () => null;
+      return raw && ab.fullDesc ? { ...ab, fullDesc: fillRefs(raw, ab.fullDesc, value, scalesRef(abil)) } : ab;
     };
+    const affixes = await Promise.all((vc.affixes ?? []).map(a => affixAbility(a, searchPaths, scalesEffect)));
     const visible = (face: string) => !HERO_BUTTONS.has(face)
       && Boolean(vc.abilityText?.[face] || abilityIndex.get(face)?.full || strings.some(s => s.has(`Button/SimpleDisplayText/${face}`)));
+    const brackets = (base: number) => [
+      ...scaling.ability ?? [],
+      ...(scaling.abilityFraction ?? []).map(b => ({ ...b, perMinute: +(b.perMinute * base).toFixed(4) })),
+    ];
     const abilities: BattlegroundAbility[] = [
       ...extractAbilities(blocks, abilityIndex, visible).map(ab => {
         const text = vc.abilityText?.[ab.id];
-        return text ? { ...ab, fullDesc: fillCatalogText(text, ab.id) } : withDeadRefs(ab);
+        return text ? { ...ab, fullDesc: fillCatalogText(text, ab.id, scalesEffect) } : withRefs(ab);
       }),
       ...affixes,
-    ];
+    ].map(ab => ab.fullDesc ? { ...ab, fullDesc: descHtml(ab.fullDesc, brackets) } : ab);
 
     const weapons = extractWeapons([...extraXmls, ...catalogXmls, ...weaponXmls], [...extraXmls, ...catalogXmls, ...effectXmls], arrayLinks(blocks, "WeaponArray"), constMap);
-
-    const scalingIds = collectLinks(blocks, "BehaviorArray").filter(id => /scaling/i.test(id));
-    const scaling = extractScaling([...extraXmls, ...behaviorXmls], scalingIds, constMap);
 
     const behaviorSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...behaviorXmls].map(xml => ({ relPath: "", xml }));
     const armor = extractArmor(blocks, [...extraXmls, ...armorXmls], behaviorSources);

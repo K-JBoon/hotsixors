@@ -332,6 +332,7 @@ export interface BattlegroundWeapon {
 export interface BattlegroundAbility {
   id: string;
   name: string | null;
+  /** Escaped HTML. */
   fullDesc: string | null;
   slot: string | null;
 }
@@ -480,7 +481,7 @@ export interface ScalingBracket {
   perMinute: number;
 }
 
-export type ScalingStat = "life" | "basic" | "ability";
+export type ScalingStat = "life" | "basic" | "ability" | "abilityFraction";
 
 export type UnitScaling = Partial<Record<ScalingStat, ScalingBracket[]>>;
 

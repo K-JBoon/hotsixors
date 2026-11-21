@@ -1,9 +1,9 @@
 // Ability names and descriptions for battleground-spawned units.
 
-import type { BattlegroundAbility, Gamestrings } from "../types.ts";
+import type { BattlegroundAbility, Gamestrings, ScalingBracket } from "../types.ts";
 import type { MapGamestringPatch } from "./heroes-data.ts";
 import { applyJsonPatch } from "./json-patch.ts";
-import { stripMarkup } from "./gamestrings.ts";
+import { escapeHtml, stripMarkup } from "./gamestrings.ts";
 import { esc } from "./catalog-xml.ts";
 
 type AbilityText = { name: Record<string, string>; fullText: Record<string, string> };
@@ -107,19 +107,42 @@ export function faceAbils(blocks: string[]): Map<string, string> {
 }
 
 const D_REF = /<d\s+ref="([^"]+)"[^>]*\/>/g;
+const DAMAGE = /^\uE000([^\uE001]*)\uE001$/;
+
+/** Wraps a damage number so `descHtml` can scale it. */
+export const markDamage = (value: string): string => `\uE000${value}\uE001`;
 
 /**
  * HDP renders a `<d ref>` to an undefined catalog entry as 0. Replaces each
- * such 0 in `text` with `value(ref)`, locating it through the raw tooltip.
+ * such 0 in `text` with `value(ref)`, locating it through the raw tooltip,
+ * and wraps the values of refs that `scales` accepts in `markDamage`.
  */
-export function fillDeadRefs(raw: string, text: string, value: (ref: string) => string | null): string {
-  const values = [...raw.matchAll(D_REF)].map(m => value(m[1]));
-  if (values.every(v => v === null)) return text;
+export function fillRefs(raw: string, text: string, value: (ref: string) => string | null, scales: (ref: string) => boolean = () => false): string {
+  const refs = [...raw.matchAll(D_REF)].map(m => m[1]);
+  const values = refs.map(value);
+  const marks = refs.map(scales);
+  if (values.every(v => v === null) && !marks.some(Boolean)) return text;
   const literals = raw.split(/<d\s+ref="[^"]+"[^>]*\/>/).map(stripMarkup);
   const m = text.match(new RegExp(`^${literals.map(esc).join("(.*?)")}$`, "s"));
   if (!m) {
     console.warn(`  WARNING: tooltip does not match text: ${text}`);
     return text;
   }
-  return literals.reduce((out, lit, i) => out + (i ? (m[i] === "0" ? values[i - 1] ?? m[i] : m[i]) : "") + lit, "");
+  const filled = (i: number) => {
+    const v = m[i] === "0" ? values[i - 1] ?? m[i] : m[i];
+    return marks[i - 1] && /^\d+(\.\d+)?$/.test(v) && parseFloat(v) > 0 ? markDamage(v) : v;
+  };
+  return literals.reduce((out, lit, i) => out + (i ? filled(i) : "") + lit, "");
+}
+
+/** Escaped HTML for ability text. Marked damage numbers become slider targets when `brackets` returns any. */
+export function descHtml(text: string, brackets: (base: number) => ScalingBracket[]): string {
+  return text.split(/(\uE000[^\uE001]*\uE001)/).map(part => {
+    const value = part.match(DAMAGE)?.[1];
+    if (value === undefined) return escapeHtml(part);
+    const b = brackets(parseFloat(value));
+    return b.length
+      ? `<span data-base="${escapeHtml(value)}" data-brackets="${escapeHtml(JSON.stringify(b))}">${escapeHtml(value)}</span>`
+      : escapeHtml(value);
+  }).join("");
 }
