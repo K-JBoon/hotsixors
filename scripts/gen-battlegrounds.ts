@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
-import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundWeapon, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, Gamestrings } from "./types.ts";
+import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundWeapon, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES } from "./lib/paths.ts";
 import { loadGamestrings, loadMapGamestringPatches } from "./lib/heroes-data.ts";
@@ -11,7 +11,7 @@ import { runScript } from "./lib/script.ts";
 import { buildAbilityIndex, extractAbilities } from "./lib/ability-text.ts";
 import { copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
-import { type CatalogSource, buildConstMap, catalogValue, collectLinks, extractArmor, extractEffectStats, extractScalingRows, extractUnit, extractWeapon, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
+import { type CatalogSource, buildConstMap, catalogNumber, catalogValue, collectLinks, extractArmor, extractEffectStats, extractScalingRows, extractUnit, extractWeapon, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
 import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
@@ -294,6 +294,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   }
 
   const effects = await buildEffectCards(cfg.effects ?? [], uniqueModPaths, allConsts);
+  const structures = await buildEffectCards(cfg.structures ?? [], uniqueModPaths, allConsts);
 
   const mechanics: BattlegroundMechanic[] = [];
   for (const ms of cfg.mechanics) {
@@ -347,11 +348,12 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     codeBlocks,
     summons,
     effects,
+    structures,
     xmlFiles: uniqueXmlFiles,
   };
 }
 
-const EFFECT_CATALOGS = ["effectdata.xml", "weapondata.xml", "abildata.xml", "unitdata.xml"];
+const EFFECT_CATALOGS = ["effectdata.xml", "weapondata.xml", "abildata.xml", "behaviordata.xml", "unitdata.xml"];
 
 async function loadSources(relPaths: string[]): Promise<CatalogSource[]> {
   const loaded = await Promise.all(relPaths.map(async relPath => ({ relPath, xml: await readFileSafe(path.join(GAMEDATA_DIR, relPath)) })));
@@ -365,14 +367,21 @@ async function buildEffectCards(configs: EffectCardConfig[], modPaths: string[],
   if (!configs.length) return [];
   const sources = await loadSources([
     ...configs.flatMap(c => c.xmlRelPath ? [c.xmlRelPath] : []),
-    ...modPaths.flatMap(m => EFFECT_CATALOGS.map(f => `heroesmapmods/battlegroundmapmods/${m}/base.stormdata/gamedata/${f}`)),
+    ...[...new Set([...modPaths, ...configs.flatMap(c => c.modPaths ?? [])])].flatMap(m => EFFECT_CATALOGS.map(f => `heroesmapmods/battlegroundmapmods/${m}/base.stormdata/gamedata/${f}`)),
     ...EFFECT_CATALOGS.map(f => `heroesdata.stormmod/base.stormdata/gamedata/${f}`),
   ]);
   return configs.map(c => {
-    const { damage, radius, period, anchorId, source } = extractEffectStats(sources, c.startId);
+    const { damage, damagePercent, radius, period: derivedPeriod, anchorId, source } = extractEffectStats(sources, c.startId);
     if (!source) console.warn(`  WARNING: effect start not found: ${c.startId}`);
-    else if (damage === null) console.warn(`  WARNING: no damage below ${c.startId}`);
-    const rows = (c.rows ?? []).flatMap(r => {
+    else if (damage === null && damagePercent === null) console.warn(`  WARNING: no damage below ${c.startId}`);
+    const field = (f: { id: string; field: string; attr?: string }) => {
+      const v = catalogNumber(sources, f.id, f.field, f.attr);
+      if (v === null) console.warn(`  WARNING: ${f.field} not found on ${f.id}`);
+      return v;
+    };
+    const period = c.period ? field(c.period) : derivedPeriod;
+    const xmlRows = (c.xmlRows ?? []).flatMap(r => { const value = field(r); return value === null ? [] : [{ label: r.label, value }]; });
+    const galaxyRows: BattlegroundEffectRow[] = (c.rows ?? []).flatMap(r => {
       const entry = consts.get(r.galaxyConst);
       if (!entry) { console.warn(`  WARNING: constant not found: ${r.galaxyConst}`); return []; }
       return [{ label: r.label, value: entry.value, galaxyConst: r.galaxyConst, ...(r.note ? { note: r.note } : {}) }];
@@ -381,9 +390,10 @@ async function buildEffectCards(configs: EffectCardConfig[], modPaths: string[],
       label: c.label,
       id: c.startId,
       damage,
+      damagePercent,
       radius,
       period,
-      rows,
+      rows: [...galaxyRows, ...xmlRows],
       xmlPath: source ? gamedataLink(source.relPath, anchorId) : null,
       codePath: c.code ? gamedataLink(c.code.galaxyFile, c.code.fn) : null,
     };

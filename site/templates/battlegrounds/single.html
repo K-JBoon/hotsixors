@@ -190,10 +190,13 @@
   </div>
   {% endif %}
 
-  {% if bg.effects %}
+  {% for group in ["effects", "structures"] %}
+  {% set cards = bg | get(key=group, default=[]) %}
+  {% if cards %}
   <div class="bg-section">
-    <h3>Effects</h3>
-    {% for e in bg.effects %}
+    <h3>{{ group | capitalize }}</h3>
+    {% if group == "structures" %}<p class="bg-mechanic-desc">Base Core stats are on the <a href="/structures/#core">Structures</a> page.</p>{% endif %}
+    {% for e in cards %}
     <div class="card summon-card">
       <div class="summon-card__header">
         <h3 class="summon-card__name">{{ e.label }}</h3>
@@ -202,7 +205,7 @@
         {% if e.codePath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.codePath }}">Code</a>{% endif %}
       </div>
       <dl class="summon-card__stats">
-        {% if e.damage %}<dt>Damage</dt><dd>{{ e.damage }}</dd>{% endif %}
+        {% if e.damage %}<dt>Damage</dt><dd>{{ e.damage }}</dd>{% elif e.damagePercent %}<dt>Damage</dt><dd>{{ e.damagePercent }}% of max Health</dd>{% endif %}
         {% if e.radius %}<dt>Radius</dt><dd>{{ e.radius }}</dd>{% endif %}
         {% if e.period %}<dt>Period</dt><dd>{{ e.period }}s</dd>{% endif %}
         {% for row in e.rows %}
@@ -213,6 +216,7 @@
     {% endfor %}
   </div>
   {% endif %}
+  {% endfor %}
 
   {% for mechanic in bg.mechanics %}
   {% if mechanic.codeBlock %}

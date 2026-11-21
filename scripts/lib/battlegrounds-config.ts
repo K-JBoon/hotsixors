@@ -41,13 +41,29 @@ interface GalaxyRowConfig {
   note?: string;
 }
 
+interface CatalogFieldConfig {
+  id: string;
+  field: string;
+  /** Attribute that holds the number. Defaults to `value`. */
+  attr?: string;
+}
+
+interface XmlRowConfig extends CatalogFieldConfig {
+  label: string;
+}
+
 export interface EffectCardConfig {
   label: string;
-  /** Weapon, ability, effect or missile unit id. Damage, radius and period come from the effects below it. */
+  /** Weapon, ability, effect, behavior or missile unit id. Damage, radius and period come from the effects below it. */
   startId: string;
   /** XML path relative to GAMEDATA_DIR root; adds a catalog outside the mod's standard files. */
   xmlRelPath?: string;
+  /** Extra .stormmod dirs whose standard catalogs the card reads. */
+  modPaths?: string[];
+  /** Overrides the derived period. */
+  period?: CatalogFieldConfig;
   rows?: GalaxyRowConfig[];
+  xmlRows?: XmlRowConfig[];
   /** Galaxy function the card links to. */
   code?: { galaxyFile: string; fn: string };
 }
@@ -98,6 +114,8 @@ export interface BattlegroundConfig {
   timers: TimerConfig[];
   summons: SummonConfig[];
   effects?: EffectCardConfig[];
+  /** Map-specific structure attacks. */
+  structures?: EffectCardConfig[];
   mechanics: MechanicSpec[];
 }
 
@@ -248,6 +266,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Chest Respawn", galaxyConst: "libBBAY_gv_mMBBCannonballsTreasureChestTimerMid_C2" },
     ],
     summons: [],
+    structures: [
+      {
+        label: "Bombardment",
+        startId: "BlackheartsCoreBombard",
+        xmlRows: [
+          { label: "Targets", id: "BlackheartsCoreBombardTargetSearch", field: "MaxCount" },
+          { label: "Range", id: "BlackheartsCoreBombardTargetSearch", field: "Radius" },
+        ],
+      },
+    ],
     mechanics: [
       {
         title: "Doubloon collection",
@@ -617,6 +645,18 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         label: "Guardian",
         modPaths: ["infernalshrinesdata.stormmod"],
         variants: [{ unitId: "CursedShrineMinion", label: "Guardian" }],
+      },
+    ],
+    structures: [
+      {
+        label: "Frozen",
+        startId: "DiabloCoreFrozen",
+        modPaths: ["heavenhell.stormmod"],
+        period: { id: "DiabloCoreFrozenCooldown", field: "Duration" },
+        xmlRows: [
+          { label: "First wave blasts", id: "DiabloCoreFrozenInitialPersistent", field: "PeriodCount" },
+          { label: "Second wave blasts", id: "DiabloCoreFrozenSecondPersistent", field: "PeriodCount" },
+        ],
       },
     ],
     mechanics: [
@@ -1285,6 +1325,14 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
+    structures: [
+      {
+        label: "Petrify",
+        startId: "DragonShireCorePetrify",
+        period: { id: "DragonShireCorePetrify", field: "Cooldown", attr: "TimeUse" },
+        xmlRows: [{ label: "Range", id: "DragonShireCorePetrifyInitialSearchRandom", field: "Radius" }],
+      },
+    ],
     mechanics: [
       {
         title: "Holding both Shrines",
@@ -1353,6 +1401,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         startId: "Payload_AttackMissile",
         xmlRelPath: "heroesmapmods/battlegroundmapmods/hanamura.stormmod/base.stormdata/gamedata/payload.xml",
         rows: [{ label: "Shots", galaxyConst: "libMHmu_gv_payloadShotCount_C" }],
+      },
+    ],
+    structures: [
+      {
+        label: "Barrage",
+        startId: "HanamuraCoreBarrageLaunchPersistent",
+        xmlRelPath: "heroesmapmods/battlegroundmapmods/hanamura.stormmod/base.stormdata/gamedata/henchmen.xml",
+        period: { id: "HanamuraCoreBarrage", field: "Cooldown", attr: "TimeUse" },
+        xmlRows: [{ label: "Missiles", id: "HanamuraCoreBarrageDummyPersistent", field: "PeriodCount" }],
+        code: { galaxyFile: MHMU, fn: "libMHmu_gt_HanamuraCoreBarrageProc_Func" },
       },
     ],
     mechanics: [
@@ -1466,6 +1524,17 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           { unitId: "ZergHydralisk", label: "Hydralisk" },
           { unitId: "ZergGuardian", label: "Guardian" },
           { unitId: "ZergUltralisk", label: "Ultralisk" },
+        ],
+      },
+    ],
+    structures: [
+      {
+        label: "Missile Storm",
+        startId: "BraxisCoreMissileStorm",
+        period: { id: "BraxisCoreMissileStorm", field: "Cooldown", attr: "TimeUse" },
+        xmlRows: [
+          { label: "Missiles", id: "BraxisCoreMissileStormTargetPersistent", field: "PeriodCount" },
+          { label: "Range", id: "BraxisCoreMissileStorm", field: "Range" },
         ],
       },
     ],

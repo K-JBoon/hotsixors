@@ -357,13 +357,14 @@ export interface BattlegroundEffectRow {
   label: string;
   value: number;
   note?: string;
-  galaxyConst: string;
+  galaxyConst?: string;
 }
 
 export interface BattlegroundEffectCard {
   label: string;
   id: string;
   damage: number | null;
+  damagePercent: number | null;
   radius: number | null;
   period: number | null;
   rows: BattlegroundEffectRow[];
@@ -427,6 +428,7 @@ export interface BattlegroundData {
   codeBlocks: BattlegroundCodeBlock[];
   summons: BattlegroundSummon[];
   effects: BattlegroundEffectCard[];
+  structures: BattlegroundEffectCard[];
   xmlFiles: BattlegroundXmlFile[];
 }
 

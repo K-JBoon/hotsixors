@@ -298,8 +298,8 @@ function defChain(sources: CatalogSource[], tagPrefix: string, id: string): Cata
   return out;
 }
 
-const firstNumber = (defs: CatalogDef[], tag: string) =>
-  defs.map(d => d.block.match(new RegExp(`<${tag}\\b[^>]*\\bvalue="([\\d.]+)"`))?.[1]).find(Boolean);
+const firstNumber = (defs: CatalogDef[], tag: string, attr = "value") =>
+  defs.map(d => d.block.match(new RegExp(`<${tag}\\b[^>]*\\b${attr}="([\\d.]+)"`))?.[1]).find(Boolean);
 
 const valuesOf = (defs: CatalogDef[], re: RegExp) =>
   [...new Set(defs.flatMap(d => [...d.block.matchAll(re)].map(m => m[1])))];
@@ -313,43 +313,60 @@ const EFFECT_REFS = [
   /<InitialEffect\b[^>]*\bvalue="([^"]+)"/g,
   /<PeriodicEffectArray\b[^>]*\bvalue="([^"]+)"/g,
   /<AreaArray\b[^>]*\bEffect="([^"]+)"/g,
+  /<ExpireEffect\b[^>]*\bvalue="([^"]+)"/g,
 ];
 
-export interface EffectStats { damage: number | null; radius: number | null; period: number | null }
+export interface EffectStats { damage: number | null; damagePercent: number | null; radius: number | null; period: number | null }
 
-function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, seen: Set<string>): void {
-  if (seen.has(id)) return;
+function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, seen: Set<string>): boolean {
+  if (seen.has(id)) return false;
   seen.add(id);
   const defs = defChain(sources, "CEffect", id);
   const num = (tag: string) => { const v = firstNumber(defs, tag); return v ? parseFloat(v) : null; };
   const tag = defs[0]?.tag;
-  if (tag === "CEffectDamage") stats.damage ??= num("Amount");
-  if (tag === "CEffectEnumArea") stats.radius ??= num("Radius");
+  let damages = false;
+  if (tag === "CEffectDamage" && stats.damage === null && stats.damagePercent === null) {
+    stats.damage = num("Amount") || null;
+    const fraction = defs.map(d => d.block.match(/<VitalFractionMax\b[^>]*\bindex="Life"[^>]*\bvalue="([\d.]+)"/)?.[1]).find(Boolean);
+    stats.damagePercent = fraction ? Math.round(parseFloat(fraction) * 1000) / 10 : null;
+    damages = stats.damage !== null || stats.damagePercent !== null;
+  }
   if (tag === "CEffectCreatePersistent") stats.period ??= num("PeriodicPeriodArray");
-  for (const re of EFFECT_REFS) for (const ref of valuesOf(defs, re)) walkEffect(sources, ref, stats, seen);
+  for (const re of EFFECT_REFS) for (const ref of valuesOf(defs, re)) damages = walkEffect(sources, ref, stats, seen) || damages;
+  if (tag === "CEffectEnumArea" && damages) stats.radius ??= num("Radius");
+  return damages;
+}
+
+/** First numeric `attr` of `field` in the catalog entry `id` or its parents. */
+export function catalogNumber(sources: CatalogSource[], id: string, field: string, attr = "value"): number | null {
+  const v = firstNumber(defChain(sources, "C", id), field, attr);
+  return v ? parseFloat(v) : null;
 }
 
 /**
- * Damage, area radius and period below a weapon, ability, effect or missile
- * unit. The first value found depth-first wins; a weapon's own Period beats
- * any effect period.
+ * Damage, the radius of the area that deals it, and period below a weapon,
+ * ability, effect, behavior or missile unit. The first value found
+ * depth-first wins; a weapon or behavior period beats any effect period.
  */
 export function extractEffectStats(sources: CatalogSource[], startId: string): EffectStats & { anchorId: string; source: CatalogSource | null } {
-  const stats: EffectStats = { damage: null, radius: null, period: null };
+  const stats: EffectStats = { damage: null, damagePercent: null, radius: null, period: null };
   const weapon = defChain(sources, "CWeapon", startId);
   const abil = weapon.length ? [] : defChain(sources, "CAbil", startId);
   const effect = weapon.length || abil.length ? [] : catalogDefs(sources, "CEffect", startId);
-  const launchers = weapon.length || abil.length || effect.length ? [] : sources.flatMap(source =>
+  const behavior = weapon.length || abil.length || effect.length ? [] : defChain(sources, "CBehavior", startId);
+  const launchers = weapon.length || abil.length || effect.length || behavior.length ? [] : sources.flatMap(source =>
     [...source.xml.matchAll(/<CEffectLaunchMissile\b[^>]*\bid="([^"]+)"[^>]*>[\s\S]*?<\/CEffectLaunchMissile>/g)]
       .filter(m => m[0].includes(`<AmmoUnit value="${startId}"`))
       .map(m => ({ block: m[0], tag: "CEffectLaunchMissile", source, id: m[1] })));
-  const period = firstNumber(weapon, "Period");
+  const period = firstNumber(weapon, "Period") ?? firstNumber(behavior, "Period");
   if (period) stats.period = parseFloat(period);
   const roots = weapon.length || abil.length
     ? valuesOf([...weapon, ...abil], /<Effect\b[^>]*\bvalue="([^"]+)"/g)
-    : effect.length ? [startId] : launchers.map(l => l.id);
+    : effect.length ? [startId]
+    : behavior.length ? valuesOf(behavior, /<PeriodicEffect\b[^>]*\bvalue="([^"]+)"/g)
+    : launchers.map(l => l.id);
   const seen = new Set<string>();
   for (const root of roots) walkEffect(sources, root, stats, seen);
-  const anchor = [...weapon, ...abil, ...effect][0] ?? launchers[0];
+  const anchor = [...weapon, ...abil, ...effect, ...behavior][0] ?? launchers[0];
   return { ...stats, anchorId: launchers[0]?.id ?? startId, source: anchor?.source ?? null };
 }
