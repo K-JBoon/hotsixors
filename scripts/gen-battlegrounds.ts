@@ -366,16 +366,16 @@ const gamedataLink = (relPath: string, anchor: string): string | null =>
 async function buildEffectCards(configs: EffectCardConfig[], modPaths: string[], consts: Map<string, ConstEntry>): Promise<BattlegroundEffectCard[]> {
   if (!configs.length) return [];
   const sources = await loadSources([
-    ...configs.flatMap(c => c.xmlRelPath ? [c.xmlRelPath] : []),
+    ...configs.flatMap(c => c.xmlRelPath ?? []),
     ...[...new Set([...modPaths, ...configs.flatMap(c => c.modPaths ?? [])])].flatMap(m => EFFECT_CATALOGS.map(f => `heroesmapmods/battlegroundmapmods/${m}/base.stormdata/gamedata/${f}`)),
     ...EFFECT_CATALOGS.map(f => `heroesdata.stormmod/base.stormdata/gamedata/${f}`),
   ]);
   return configs.map(c => {
     const { damage, damagePercent, radius, period: derivedPeriod, anchorId, source } = extractEffectStats(sources, c.startId);
     if (!source) console.warn(`  WARNING: effect start not found: ${c.startId}`);
-    else if (damage === null && damagePercent === null) console.warn(`  WARNING: no damage below ${c.startId}`);
-    const field = (f: { id: string; field: string; attr?: string }) => {
-      const v = catalogNumber(sources, f.id, f.field, f.attr);
+    else if (damage === null && damagePercent === null && !c.noDamage) console.warn(`  WARNING: no damage below ${c.startId}`);
+    const field = (f: { id: string; field: string; attr?: string; tag?: string }) => {
+      const v = catalogNumber(sources, f.id, f.field, f.attr, f.tag);
       if (v === null) console.warn(`  WARNING: ${f.field} not found on ${f.id}`);
       return v;
     };

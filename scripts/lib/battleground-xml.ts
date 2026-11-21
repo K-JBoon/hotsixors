@@ -299,7 +299,7 @@ function defChain(sources: CatalogSource[], tagPrefix: string, id: string): Cata
 }
 
 const firstNumber = (defs: CatalogDef[], tag: string, attr = "value") =>
-  defs.map(d => d.block.match(new RegExp(`<${tag}\\b[^>]*\\b${attr}="([\\d.]+)"`))?.[1]).find(Boolean);
+  defs.map(d => d.block.match(new RegExp(`<${tag}\\b[^>]*\\b${attr}="(-?[\\d.]+)"`))?.[1]).find(Boolean);
 
 const valuesOf = (defs: CatalogDef[], re: RegExp) =>
   [...new Set(defs.flatMap(d => [...d.block.matchAll(re)].map(m => m[1])))];
@@ -338,8 +338,8 @@ function walkEffect(sources: CatalogSource[], id: string, stats: EffectStats, se
 }
 
 /** First numeric `attr` of `field` in the catalog entry `id` or its parents. */
-export function catalogNumber(sources: CatalogSource[], id: string, field: string, attr = "value"): number | null {
-  const v = firstNumber(defChain(sources, "C", id), field, attr);
+export function catalogNumber(sources: CatalogSource[], id: string, field: string, attr = "value", tag = "C"): number | null {
+  const v = firstNumber(defChain(sources, tag, id), field, attr);
   return v ? parseFloat(v) : null;
 }
 

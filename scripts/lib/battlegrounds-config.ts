@@ -46,6 +46,8 @@ interface CatalogFieldConfig {
   field: string;
   /** Attribute that holds the number. Defaults to `value`. */
   attr?: string;
+  /** Catalog tag prefix, such as `CBehavior`, for ids shared across catalogs. */
+  tag?: string;
 }
 
 interface XmlRowConfig extends CatalogFieldConfig {
@@ -56,8 +58,10 @@ export interface EffectCardConfig {
   label: string;
   /** Weapon, ability, effect, behavior or missile unit id. Damage, radius and period come from the effects below it. */
   startId: string;
-  /** XML path relative to GAMEDATA_DIR root; adds a catalog outside the mod's standard files. */
-  xmlRelPath?: string;
+  /** XML paths relative to GAMEDATA_DIR root; add catalogs outside the mod's standard files. */
+  xmlRelPath?: string | string[];
+  /** The attack deals no damage. */
+  noDamage?: boolean;
   /** Extra .stormmod dirs whose standard catalogs the card reads. */
   modPaths?: string[];
   /** Overrides the derived period. */
@@ -368,6 +372,17 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Tribute Warning", galaxyConst: "libMapM_gv_mMRavenSpawnWarningTimerTime_C" },
     ],
     summons: [],
+    structures: [
+      {
+        label: "Curse",
+        startId: "CursedHollowCoreCurse",
+        period: { id: "CursedHollowCoreCurse", field: "Cooldown", attr: "TimeUse" },
+        xmlRows: [
+          { label: "Range", id: "CursedHollowCoreCurseInitialSearchRandom", field: "Radius" },
+          { label: "Armor", id: "CursedHollowCoreCurse", field: "AllArmorBonus" },
+        ],
+      },
+    ],
     mechanics: [
       {
         title: "Tribute timing",
@@ -440,6 +455,20 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             label: "Garden Terror",
             unitXmlRelPath: "heroesmapmods/battlegroundmapmods/gardenofterrordata.stormmod/base.stormdata/gamedata/horrordata.xml",
           },
+        ],
+      },
+    ],
+    structures: [
+      {
+        label: "Queen's Curse",
+        startId: "GardenCoreLignify",
+        xmlRelPath: "heroesmapmods/battlegroundmapmods/gardenofterror.stormmod/base.stormdata/gamedata/lignifydata.xml",
+        noDamage: true,
+        period: { id: "GardenCoreLignify", field: "Cooldown", attr: "TimeUse" },
+        xmlRows: [
+          { label: "Range", id: "GardenCoreLignifyInitialSearchRandom", field: "Radius" },
+          { label: "Radius", id: "LignifyDelaySearch", field: "Radius" },
+          { label: "Plant duration", id: "PlantHorrorPolymorph", field: "Duration", tag: "CBehavior" },
         ],
       },
     ],
@@ -766,6 +795,23 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         code: { galaxyFile: MLCP, fn: "libMLCP_gf_MMSkyTempleBlessTempleFinalBlast" },
       },
     ],
+    structures: [
+      {
+        label: "Sandstorm",
+        startId: "LuxoriaCoreTornadoTimedLife",
+        xmlRelPath: [
+          "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml",
+          "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapobjectdata.xml",
+          "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarunitdata/luxbazaarbossdata.xml",
+        ],
+        period: { id: "TempleCoreTornado", field: "Cooldown", attr: "TimeUse" },
+        xmlRows: [
+          { label: "Tornadoes", id: "LuxoriaCoreTornadoInitialPersistent", field: "PeriodCount" },
+          { label: "Range", id: "TempleCoreTornado", field: "Range" },
+          { label: "Seconds between hits", id: "TempleChampionTornadoDamageCooldown", field: "Duration" },
+        ],
+      },
+    ],
     mechanics: [
       {
         title: "Temple capture",
@@ -856,6 +902,17 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         label: "Spider",
         modPaths: ["tombofthespiderqueen.stormmod"],
         variants: [{ unitId: "SoulEaterMinion", label: "Spider" }],
+      },
+    ],
+    structures: [
+      {
+        label: "Death Wave",
+        startId: "TombCoreDeathWaveSearch",
+        period: { id: "TombCoreDeathWave", field: "Cooldown", attr: "TimeUse" },
+        xmlRows: [
+          { label: "Range", id: "TombCoreDeathWaveInitialSearchRandom", field: "Radius" },
+          { label: "Width", id: "TombCoreDeathWaveSearch", field: "RectangleWidth" },
+        ],
       },
     ],
     mechanics: [
@@ -1045,6 +1102,17 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
+    structures: [
+      {
+        label: "Rocket Fist",
+        startId: "VolskayaVehicleRocketFistImpactSetHero",
+        period: { id: "VolskayaCoreRocketFist", field: "Cooldown", attr: "TimeUse" },
+        xmlRows: [
+          { label: "Fists", id: "VolskayaCoreRocketFistInitialTargetSearch", field: "AreaArray", attr: "MaxCount" },
+          { label: "Range", id: "VolskayaCoreRocketFistInitialTargetSearch", field: "Radius" },
+        ],
+      },
+    ],
     mechanics: [
       {
         title: "Capture Point",
@@ -1125,6 +1193,14 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     effects: [
       { label: "Nuke", startId: "NukeImpactSearchArea" },
     ],
+    structures: [
+      {
+        label: "Launch Warhead",
+        startId: "MapMechanicKingsCoreNukeOuterImpactHeroDamage",
+        period: { id: "WarheadCoreNukeAbility", field: "Cooldown", attr: "TimeUse" },
+        xmlRows: [{ label: "Radius", id: "NukeImpactSearchArea", field: "Radius" }],
+      },
+    ],
     mechanics: [
       {
         title: "Arming and interrupts",
@@ -1172,7 +1248,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         intro: "The Core launches its own Warhead at the closest enemy Hero in its attack range. The blast only damages Heroes.",
         rows: [
           ["Basic Attack", "220 damage every 1s at 8 range"],
-          ["Launch Warhead", "1.5s channel. The Warhead lands 4s later and deals 30% of max Health to every enemy Hero within 7 range. 18s cooldown."],
+          ["Launch Warhead", "1.5s channel. The Warhead lands 4s later."],
         ],
       },
     ],
