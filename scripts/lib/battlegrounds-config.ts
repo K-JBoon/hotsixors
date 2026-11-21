@@ -1302,11 +1302,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     ],
     structures: [
       {
-        label: "General",
+        label: "Core General",
         variants: [
           {
             unitId: "VanndarStormpike",
-            label: "General",
+            label: "Core General",
             unitXmlRelPath: "heroesmapmods/battlegroundmapmods/alteracpass.stormmod/base.stormdata/gamedata/coregeneraldata.xml",
             abilityText: {
               AlteracBossWhirlwind: "Channels for {Behavior:AlteracBossWhirlwindChannel.Duration}s. Deals {Effect:AlteracBossWhirlwindDamage.Amount} damage every {Behavior:AlteracBossWhirlwindChannel.Period}s to enemies within {Effect:AlteracBossWhirlwindSearchArea.Radius} range. Double damage to minions, mercs, summons and Structures. {Abil:AlteracBossWhirlwind.Cooldown@TimeUse}s cooldown.",
