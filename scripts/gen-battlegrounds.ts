@@ -6,7 +6,7 @@ import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type CatalogF
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
 import { loadGamestrings, loadMapGamestringPatches } from "./lib/heroes-data.ts";
-import { loadGamedataXmlFiles, shouldIncludeGamedataPath } from "./lib/gamedata-paths.ts";
+import { type GamedataFile, loadGamedataXmlFiles, shouldIncludeGamedataPath } from "./lib/gamedata-paths.ts";
 import { buildEffectGraph, type EffectGraph } from "./lib/effect-graph/index.ts";
 import { abilityGeometry } from "./lib/ability-geometry.ts";
 import { abilityNotes, abilitySpeeds, setAbilCooldown } from "./lib/ability-notes.ts";
@@ -65,6 +65,14 @@ const CAMP_TITLES: Array<[RegExp, string]> = [
 const BATTLEGROUND_MODS_DIR = path.join(GAMEDATA_DIR, "heroesmapmods/battlegroundmapmods");
 const closureOf = modDirs();
 
+const MAP_MODS_PREFIX = "mods/heroesmapmods/battlegroundmapmods/";
+
+const ownFiles = (mods: string[]) => {
+  const own = new Set(closureOf(mods).map(dir => path.basename(dir).toLowerCase()));
+  return (f: GamedataFile): boolean =>
+    !f.path.startsWith(MAP_MODS_PREFIX) || own.has(f.path.slice(MAP_MODS_PREFIX.length).split("/")[0]!.toLowerCase());
+};
+
 const xmlFilesCache = new Map<string, string[]>();
 const distinct = <T>(xs: T[]): T[] => [...new Set(xs)];
 const present = (xs: Array<number | null>): number[] => distinct(xs.filter((x): x is number => x !== null));
@@ -119,14 +127,38 @@ const UNIT_VALUE = /(<span data-base="[^"]*" data-brackets="[^"]*">[^<]*<\/span>
 const unitLabelsUncolored = (html: string): string =>
   html.replace(COLORED_UNIT_VALUES, (_, open: string, values: string) => values.replace(UNIT_VALUE, `${open}$1</span>$2`));
 
+const SCALED_SPANS = /<span data-base="[^"]*" data-brackets="[^"]*">([^<]*)<\/span>/g;
+const UNSCALED_SPANS = /<span data-base="[^"]*" data-brackets="\[\]">([^<]*)<\/span>/g;
+
+const plainSpans = (html: string) => {
+  const spans: Array<{ at: number; text: string; span: string }> = [];
+  let shift = 0;
+  const plain = html.replace(SCALED_SPANS, (span, text: string, offset: number) => {
+    spans.push({ at: offset - shift, text, span });
+    shift += span.length - text.length;
+    return text;
+  });
+  return { plain, spans };
+};
+
+/** Marks in every text each number that another text scales; the added marks scale by nothing. */
+const alignSpans = (htmls: string[]): string[] => {
+  const views = htmls.map(plainSpans);
+  if (views.every(v => !v.spans.length) || views.some(v => v.plain !== views[0]!.plain)) return htmls;
+  const marks = [...new Map(views.flatMap(v => v.spans).map(s => [s.at, s.text])).entries()].sort(([a], [b]) => b - a);
+  return views.map(v => marks.reduce((out, [at, text]) =>
+    out.slice(0, at) + (v.spans.find(s => s.at === at)?.span ?? `<span data-base="${text}" data-brackets="[]">${text}</span>`) + out.slice(at + text.length), v.plain));
+};
+
 const mergedDesc = (variants: UnitAbility[]): string | null => {
-  const parts = variants.map(v => descParts(v.ab.fullDescHtml));
+  const parts = alignSpans(variants.map(v => v.ab.fullDescHtml ?? "")).map(descParts);
   const text = (ps: string[]) => ps.filter((_, i) => i % 2 === 0).join("\0");
   if (parts.some(ps => text(ps) !== text(parts[0]))) {
     console.warn(`  WARNING: unit descriptions differ for ${variants[0].ab.id}`);
     return variants[0].ab.fullDescHtml;
   }
-  return unitLabelsUncolored(parts[0].map((part, i) => (i % 2 ? perUnit(parts.map((ps, k) => ({ key: spanKey(ps[i]), text: ps[i], units: variants[k].units }))) : part)).join(""));
+  return unitLabelsUncolored(parts[0].map((part, i) => (i % 2 ? perUnit(parts.map((ps, k) => ({ key: spanKey(ps[i]), text: ps[i], units: variants[k].units }))) : part)).join(""))
+    .replace(UNSCALED_SPANS, "$1");
 };
 
 const mergedStats = (variants: UnitAbility[]): BattlegroundAbility["stats"] & {} | undefined => {
@@ -314,7 +346,8 @@ const HERO_BUTTONS = new Set(
 /** Unit counts in first-seen order. */
 const tally = (ids: string[]): Array<[string, number]> =>
   [...ids.reduce((m, id) => m.set(id, (m.get(id) ?? 0) + 1), new Map<string, number>())];
-const HEROES_GAMEDATA_DIR = path.join(GAMEDATA_DIR, "heroesdata.stormmod/base.stormdata/gamedata");
+const HEROESDATA_MOD_DIR = path.join(GAMEDATA_DIR, "heroesdata.stormmod");
+const HEROES_GAMEDATA_DIR = path.join(HEROESDATA_MOD_DIR, "base.stormdata/gamedata");
 const localizedCache = new Map<string, Promise<Map<string, string>>>();
 const localizedStrings = (dir: string): Promise<Map<string, string>> => {
   if (!localizedCache.has(dir)) localizedCache.set(dir, readLocalizedStrings(path.relative(DATA_ROOT, dir)));
@@ -347,7 +380,7 @@ const showsDamage = (text: string | null): boolean =>
 const hasStats = (stats: AbilityStats): boolean =>
   Object.entries(stats).some(([key, value]) => key !== "sources" && value !== null);
 
-async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { name: string; full: string }>, camps: Camp[], ctx: DetailContext): Promise<BattlegroundData> {
+async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { name: string; full: string }>, camps: Camp[], contextFor: (mods: string[]) => DetailContext): Promise<BattlegroundData> {
   console.log(`  Processing: ${cfg.name}`);
 
   const allConsts = new Map<string, ConstEntry>();
@@ -486,6 +519,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     ...sc.variants.flatMap(v => v.modPaths ?? []),
   ]);
   const uniqueModPaths = [...new Set([...cfg.modPaths, ...summonModPaths])];
+  const ctx = contextFor(uniqueModPaths);
   const unitXmls: string[] = [];
   const weaponXmls: string[] = [];
   const effectXmls: string[] = [];
@@ -493,8 +527,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const armorXmls: string[] = [];
   const validatorXmls: string[] = [];
   const abilXmls: string[] = [];
-  for (const modPath of uniqueModPaths) {
-    const dir = path.join(BATTLEGROUND_MODS_DIR, modPath, "base.stormdata/gamedata");
+  for (const modDir of [...closureOf(uniqueModPaths)].reverse().filter(d => d !== HEROESDATA_MOD_DIR)) {
+    const dir = path.join(modDir, "base.stormdata/gamedata");
     const u = await readFileSafe(path.join(dir, "unitdata.xml")); if (u) { unitXmls.push(u); armorXmls.push(u); }
     const w = await readFileSafe(path.join(dir, "weapondata.xml")); if (w) weaponXmls.push(w);
     const e = await readFileSafe(path.join(dir, "effectdata.xml")); if (e) effectXmls.push(e);
@@ -1057,12 +1091,13 @@ async function main() {
   const gsFile = await loadGamestrings<Gamestrings>();
   const mapPatches = await loadMapGamestringPatches();
   const abilityIndex = buildAbilityIndex(gsFile.items, mapPatches);
-  const catalogIndex = buildCatalogIndex(await loadWeaponCatalogFiles());
-  const graph = buildEffectGraph(await loadGamedataXmlFiles());
-  const ctx: DetailContext = {
-    graph,
-    reverseRefs: buildReverseRefs(graph),
-    missileSpeed: id => readMissileSpeed(catalogIndex, id),
+  const graphFiles = await loadGamedataXmlFiles();
+  const weaponFiles = await loadWeaponCatalogFiles();
+  const contextFor = (mods: string[]): DetailContext => {
+    const own = ownFiles(mods);
+    const graph = buildEffectGraph(graphFiles.filter(own));
+    const catalogIndex = buildCatalogIndex(weaponFiles.filter(own));
+    return { graph, reverseRefs: buildReverseRefs(graph), missileSpeed: id => readMissileSpeed(catalogIndex, id) };
   };
 
   await writeText(
@@ -1082,7 +1117,7 @@ async function main() {
   );
 
   for (const cfg of BATTLEGROUNDS) {
-    const mapData = withUnitImages(await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? [], ctx));
+    const mapData = withUnitImages(await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? [], contextFor));
     const size = mapSizes.get(cfg.slug);
     const data = existsSync(path.join(SITE_STATIC_IMAGES, "battlegrounds/plates", `${cfg.slug}.webp`)) && size && objects[cfg.slug] ? { ...mapData, plate: buildPlate(mapData, objects[cfg.slug]!, size) } : mapData;
 

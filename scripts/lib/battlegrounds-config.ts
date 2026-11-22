@@ -809,7 +809,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       unitXmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml",
       notes: [
         "Cast at an enemy Hero in range",
-        "Spawns {Effect:LuxoriaCoreTornadoInitialPersistent.PeriodCount} tornadoes 12 from the Core, 2 every 0.5s",
+        "Spawns {Effect:LuxoriaCoreTornadoInitialPersistent.PeriodCount} tornadoes {Effect:LuxoriaCoreTornadoInitialPersistent.PeriodicOffsetArray@Y} from the Core, 2 every 0.5s",
         "Each tornado starts to circle the Core after 1.5s and lasts {Behavior:LuxoriaCoreTornadoTimedLife.Duration}s",
         "A tornado deals {Effect:TempleChampionTornadoDamage.Amount} damage to each Hero it touches, at most once per {Behavior:TempleChampionTornadoDamageCooldown.Duration}s, and pushes it",
         "Only hits Heroes",
@@ -914,7 +914,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       notes: [
         "Cast while an enemy Hero is in range",
         "Targets 1 random enemy Hero in range",
-        "The wave launches after 1.5s and travels 20 toward where the target stood",
+        "The wave launches after 1.5s and travels {Effect:TombCoreDeathWaveLaunchPersistent.PeriodicOffsetArray@Y} toward where the target stood",
         "Damages each Hero once",
         "Only hits Heroes",
       ],
@@ -1142,7 +1142,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       notes: [
         "Cast while an enemy Hero is in range",
         "Fires a fist at up to {Effect:VolskayaCoreRocketFistInitialTargetSearch.AreaArray@MaxCount} random enemy Heroes in range",
-        "Each fist launches after {Effect:VolskayaCoreRocketFistWarningPersistent.PeriodicPeriodArray}s and travels 16 toward where the target stood",
+        "Each fist launches after {Effect:VolskayaCoreRocketFistWarningPersistent.PeriodicPeriodArray}s and travels {Effect:VolskayaVehicleRocketFistInitialPersistent.PeriodicOffsetArray@Y} toward where the target stood",
         "A Hero Stunned by one fist is not hit by another",
         "Only hits Heroes",
       ],
@@ -1448,7 +1448,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     loop: {
       summary: "A payload spawns in the middle. Escort it to your team's destination. Up to 3 allied Heroes near it make it faster. On delivery it fires 12 shots at enemy Structures.",
     },
-    modPaths: ["hanamura.stormmod", "hanamuradata.stormmod"],
+    modPaths: ["hanamura.stormmod"],
     campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Vision" },
     timers: [
       { label: "First payload", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "Warning at 2:30" },
