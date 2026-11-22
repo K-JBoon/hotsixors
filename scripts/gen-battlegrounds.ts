@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
-import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, AbilityStats, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
+import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundWeapon, AbilityStats, ScaledNumber, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type MechanicCodeBlockSpec, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
@@ -24,7 +24,7 @@ import { plateCrop } from "./lib/plate-crop.ts";
 import { buildAbilityIndex, descHtml, extractAbilities, faceAbils, fillRefs, markDamage } from "./lib/ability-text.ts";
 import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
-import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, scalingRows, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
+import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
 import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, scriptAmountIncrements, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
@@ -59,6 +59,24 @@ const BATTLEGROUND_MODS_DIR = path.join(GAMEDATA_DIR, "heroesmapmods/battlegroun
 const closureOf = modDirs();
 
 const xmlFilesCache = new Map<string, string[]>();
+const distinct = <T>(xs: T[]): T[] => [...new Set(xs)];
+const present = (xs: Array<number | null>): number[] => distinct(xs.filter((x): x is number => x !== null));
+const joined = (xs: number[], unit = ""): string | null => xs.length ? xs.map(x => `${x}${unit}`).join("/") : null;
+
+const weaponCells = (weapons: BattlegroundWeapon[], basic: ScalingBracket[] = []): Pick<BattlegroundSummonVariant, "damage" | "period" | "range"> => ({
+  damage: present(weapons.map(w => w.damage)).map((value): ScaledNumber => ({ value, brackets: basic })),
+  period: joined(present(weapons.map(w => w.period)), "s"),
+  range: joined(present(weapons.map(w => w.range))),
+});
+
+const distinctAbilities = (summons: BattlegroundSummon[]): BattlegroundAbility[] => {
+  const all = summons.flatMap(s => s.variants.flatMap(v => v.abilities.map(ab => ({ ab, unit: v.label }))));
+  const keys = all.map(({ ab }) => JSON.stringify(ab));
+  const kept = all.filter((_, i) => keys.indexOf(keys[i]!) === i);
+  const shared = (id: string) => kept.filter(({ ab }) => ab.id === id).length > 1;
+  return kept.map(({ ab, unit }) => (shared(ab.id) ? { ...ab, unit } : ab));
+};
+
 const timerTime = (s: number) => s >= 90 ? formatSeconds(s) : `${s}s`;
 const timerDisplay = (min: number, max?: number) =>
   max === undefined ? timerTime(min)
@@ -386,7 +404,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
     if (!directBlock) {
       console.warn(`  WARNING: unit not found: ${vc.unitId}`);
-      return { id: vc.unitId, label: vc.label, hp: null, speed: null, armor: null, scalingRows: [], scaling: {}, abilities: [], weapons: [], xmlPath: null };
+      return { id: vc.unitId, label: vc.label, hp: null, speed: null, armor: null, scaling: {}, abilities: [], ...weaponCells([]), xmlPath: null };
     }
 
     const chain = unitChain(vc.unitId, [...extraXmls, ...unitXmls]);
@@ -501,7 +519,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const behaviorSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...behaviorXmls].map(xml => ({ relPath: "", xml }));
     const armor = extractArmor(blocks, [...extraXmls, ...armorXmls], behaviorSources);
 
-    return { id: vc.unitId, label: vc.label, hp, speed, armor, scalingRows: [...scalingRows(scaling), ...(vc.scalingNote ? [vc.scalingNote] : [])], scaling, abilities, weapons, xmlPath: unitXmlPath };
+    return { id: vc.unitId, label: vc.label, hp, speed, armor, scaling, abilities, ...weaponCells(weapons, scaling.basic), xmlPath: unitXmlPath };
   };
 
   const processSummon = async (sc: SummonConfig): Promise<BattlegroundSummon> => {
@@ -542,11 +560,11 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         for (const [name, n] of counts) {
           const unitId = firstId.get(name)!;
           const sources = defining(unitId);
-          const label = `${side}${counts.length > 1 ? `: ${name}` : ""}${n > 1 ? ` ×${n}` : ""}`;
+          const label = `${side}${counts.length > 1 ? `: ${name}` : ""}`;
           const relPaths = sources.map(f => path.relative(GAMEDATA_DIR, f));
           const linkable = relPaths.find(r => shouldIncludeGamedataPath(`mods/${r}`));
           const variant = await processVariant({ unitId, label, unitXmlRelPath: linkable ?? relPaths[0], abilityText: cfg.campAbilityText }, undefined, sources.map(fileText), catalogXmls);
-          variants.push(linkable ? variant : { ...variant, xmlPath: null });
+          variants.push({ ...variant, ...(n > 1 && { count: n }), ...(!linkable && { xmlPath: null }) });
         }
       }
       const rewardIndex = rewardTypes.indexOf(type);
@@ -608,6 +626,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     effects,
     structures,
     camps: campCards,
+    summonAbilities: distinctAbilities(summons),
+    campAbilities: distinctAbilities(campCards),
     xmlFiles: uniqueXmlFiles,
   };
 }

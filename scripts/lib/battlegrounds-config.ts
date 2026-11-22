@@ -13,8 +13,6 @@ interface TimerConfig {
   codeBlockSpec?: MechanicCodeBlockSpec;
 }
 
-const ZERG_RELEASE_SCALING = { label: "On release", summary: "Scales again by game minutes" };
-
 export interface SummonVariantConfig {
   unitId: string;
   /** Column header shown for this variant. */
@@ -27,8 +25,6 @@ export interface SummonVariantConfig {
   affixes?: AffixConfig[];
   /** Ability descriptions keyed by button face, for abilities without gamestring text. Same placeholders as `AffixConfig.text`. */
   abilityText?: Record<string, string>;
-  /** Extra scaling row for XP the map script grants outside the minute timer. */
-  scalingNote?: { label: string; summary: string };
 }
 
 export interface AffixConfig {
@@ -1572,11 +1568,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         label: "Zerg Wave",
         modPaths: ["braxisholdoutdata.stormmod"],
         variants: [
-          { unitId: "ZergZergling", label: "Zergling", scalingNote: ZERG_RELEASE_SCALING },
-          { unitId: "ZergBaneling", label: "Baneling", scalingNote: ZERG_RELEASE_SCALING },
-          { unitId: "ZergHydralisk", label: "Hydralisk", scalingNote: ZERG_RELEASE_SCALING },
-          { unitId: "ZergGuardian", label: "Guardian", scalingNote: ZERG_RELEASE_SCALING },
-          { unitId: "ZergUltralisk", label: "Ultralisk", scalingNote: ZERG_RELEASE_SCALING },
+          { unitId: "ZergZergling", label: "Zergling" },
+          { unitId: "ZergBaneling", label: "Baneling" },
+          { unitId: "ZergHydralisk", label: "Hydralisk" },
+          { unitId: "ZergGuardian", label: "Guardian" },
+          { unitId: "ZergUltralisk", label: "Ultralisk" },
         ],
       },
     ],

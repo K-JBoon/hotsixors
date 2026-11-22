@@ -330,21 +330,33 @@ export interface BattlegroundAbility {
   /** Escaped HTML. */
   fullDesc: string | null;
   slot: string | null;
-  stats?: AbilityStats & { damage?: { value: number; brackets: ScalingBracket[] } };
+  /** Owning unit, set when units share the id with different values. */
+  unit?: string;
+  stats?: AbilityStats & { damage?: ScaledNumber };
   areas?: AbilityArea[];
   notes?: AbilityNote[];
+}
+
+export interface ScaledNumber {
+  value: number;
+  brackets: ScalingBracket[];
 }
 
 export interface BattlegroundSummonVariant {
   id: string;
   label: string;
+  /** Units of this variant per spawn. */
+  count?: number;
   hp: number | null;
   speed: number | null;
   armor: string | null;
-  scalingRows: ScalingSummaryRow[];
   scaling: UnitScaling;
   abilities: BattlegroundAbility[];
-  weapons: BattlegroundWeapon[];
+  /** Distinct weapon damage values. */
+  damage: ScaledNumber[];
+  /** Distinct weapon periods and ranges, "/"-joined. */
+  period: string | null;
+  range: string | null;
   xmlPath: string | null;
   image?: BattlegroundUnitImage;
 }
@@ -435,6 +447,9 @@ export interface BattlegroundData {
   effects: BattlegroundEffectCard[];
   structures: Array<BattlegroundEffectCard | BattlegroundSummon>;
   camps: BattlegroundSummon[];
+  /** Distinct abilities across `summons` and `camps`. */
+  summonAbilities: BattlegroundAbility[];
+  campAbilities: BattlegroundAbility[];
   xmlFiles: BattlegroundXmlFile[];
   plate?: BattlegroundPlate;
 }

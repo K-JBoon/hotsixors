@@ -126,18 +126,14 @@
       {% if bg.summons %}
       <section class="bg-group" id="units">
         <h2>Units</h2>
-        {% for summon in bg.summons %}
-        {{<battlegrounds.summon_card summon={summon} />}}
-        {% endfor %}
+        {{<battlegrounds.unit_table groups={bg.summons} abilities={bg.summonAbilities} />}}
       </section>
       {% endif %}
 
       {% if bg.camps %}
       <section class="bg-group" id="camps">
         <h2>Mercenary camps</h2>
-        {% for camp in bg.camps %}
-        {{<battlegrounds.summon_card summon={camp} />}}
-        {% endfor %}
+        {{<battlegrounds.unit_table groups={bg.camps} abilities={bg.campAbilities} />}}
       </section>
       {% endif %}
 
@@ -149,7 +145,8 @@
         {% if group == "structures" %}<p class="bg-mechanic-desc">Base Core stats are on the <a href="/structures/#core">Structures</a> page.</p>{% endif %}
         {% for e in cards %}
         {% if e.variants %}
-        {{<battlegrounds.summon_card summon={e} />}}
+        {% set core = e.variants | first %}
+        {{<battlegrounds.unit_table groups={[e]} abilities={core.abilities} />}}
         {% else %}
         <div class="card summon-card">
           <div class="summon-card__header">

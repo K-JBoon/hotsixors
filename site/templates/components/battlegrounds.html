@@ -1,106 +1,70 @@
-{% component battlegrounds.summon_card(summon) %}
-{% set columns = summon.variants | length %}{% if summon.reward %}{% set columns = columns + 1 %}{% endif %}
-<div class="card summon-card{% if columns > 1 %} summon-card--multi{% endif %}{% if summon.image %} summon-card--image{% endif %}"{% if summon.id %} id="{{ summon.id }}"{% endif %}>
-  <div class="summon-card__header">
-    <h3 class="summon-card__name">{{ summon.label }}</h3>
-  </div>
-  {% if summon.image %}<img class="summon-card__image" src="{{ summon.image.src }}" width="{{ summon.image.width }}" height="{{ summon.image.height }}" alt="" loading="lazy" decoding="async">{% endif %}
-  <div class="summon-card__variants">
-    {% for v in summon.variants %}
-    <div class="summon-variant">
-      {% if v.image %}<img class="summon-card__image" src="{{ v.image.src }}" width="{{ v.image.width }}" height="{{ v.image.height }}" alt="" loading="lazy" decoding="async">{% endif %}
-      {% if columns > 1 %}
-      <div class="summon-variant__header">
-        <h4 class="summon-variant__label">{{ v.label }}</h4>
-        {% if v.xmlPath %}
-          <a class="summon-card__xml-link" href="/gamedata/{{ v.xmlPath }}/" data-datamining>XML</a>
-        {% endif %}
-      </div>
-      {% elif v.xmlPath %}
-      <div class="summon-variant__header">
-        <a class="summon-card__xml-link" href="/gamedata/{{ v.xmlPath }}/" data-datamining>XML</a>
-      </div>
-      {% endif %}
-      {% if v.hp or v.speed or v.armor %}
-      <dl class="summon-card__stats">
-        {% if v.hp %}<dt>HP</dt><dd{% if v.scaling.life %} data-base="{{ v.hp }}" data-brackets="{{ v.scaling.life | json_encode() }}"{% endif %}>{{ v.hp }}</dd>{% endif %}
-        {% if v.speed %}<dt>Speed</dt><dd>{{ v.speed }}</dd>{% endif %}
-        {% if v.armor %}<dt>Armor</dt><dd>{{ v.armor }}</dd>{% endif %}
-      </dl>
-      {% endif %}
-      {% if v.scalingRows %}
-      <div class="summon-card__scaling">
-        <h5>Scaling</h5>
-        <dl class="scaling-summary">
-          {% for row in v.scalingRows %}
+{% component battlegrounds.unit_table(groups, abilities) %}
+<div class="table-wrap">
+<table class="table bg-units">
+  <thead><tr><th scope="col"></th><th scope="col">Unit</th><th scope="col" class="num">HP</th><th scope="col" class="num">Damage</th><th scope="col" class="num">Period</th><th scope="col" class="num">Range</th><th scope="col" class="num bg-units__wide">Speed</th><th scope="col" class="bg-units__wide">Abilities</th></tr></thead>
+  {% for g in groups %}
+  {% set rows = g.variants | length %}{% if g.reward %}{% set rows = rows + 1 %}{% endif %}
+  <tbody>
+    {% for v in g.variants %}
+    {% if v.image %}{% set img = v.image %}{% elif g.image %}{% set img = g.image %}{% else %}{% set img = "" %}{% endif %}
+    <tr>
+      {% if loop.first %}<th scope="rowgroup" rowspan="{{ rows }}" class="bg-units__group"{% if g.id %} id="{{ g.id }}"{% endif %}>{{ g.label }}</th>{% endif %}
+      <td>
+        <div class="bg-units__unit">
+          {% if img %}<img src="{{ img.src }}" width="{{ img.width }}" height="{{ img.height }}" alt="" loading="lazy" decoding="async">{% else %}<span class="bg-units__noimg"></span>{% endif %}
           <div>
-            <dt>{{ row.label }}</dt>
-            <dd>{{ row.summary }}</dd>
+            {{ v.label }}{% if v.count %} <span class="bg-unit-note">×{{ v.count }}</span>{% endif %}
+            {% if v.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ v.xmlPath }}/" data-datamining>XML</a>{% endif %}
+            {% if v.armor %}<span class="bg-unit-note bg-unit-note--line">Armor {{ v.armor }}</span>{% endif %}
           </div>
-          {% endfor %}
-        </dl>
-      </div>
-      {% endif %}
-      {% if v.abilities %}
-      <div class="summon-card__abilities">
-        <h5>Abilities</h5>
-        <ul class="summon-abilities">
-          {% for ab in v.abilities %}
-          <li>
-            <div class="summon-ability__head">
-              {% if ab.slot %}<span class="summon-ability__slot">{{ ab.slot }}</span>{% endif %}
-              <span class="summon-ability__name">{{ ab.name | default(value=ab.id) }}</span>
-              <code class="summon-ability__id" data-datamining>{{ ab.id }}</code>
-            </div>
-            {% if ab.stats %}{{<heroes.ability_meta st={ab.stats} />}}{% endif %}
-            {% if ab.fullDesc %}<p class="summon-ability__desc">{{ ab.fullDesc | safe }}</p>{% endif %}
-            {% if ab.stats %}{{<heroes.ability_chips st={ab.stats} />}}{% endif %}
-            {% if ab.areas or ab.notes %}{{<heroes.ability_notes areas={ab.areas | default(value=[])} notes={ab.notes | default(value=[])} class="" />}}{% endif %}
-          </li>
-          {% endfor %}
-        </ul>
-      </div>
-      {% endif %}
-      {% if v.weapons %}
-      <div class="summon-card__weapons">
-        <h5>Weapons</h5>
-        <div class="table-wrap">
-        <table class="table bg-timers-table">
-          <thead><tr><th scope="col" data-datamining>ID</th><th scope="col">Damage</th><th scope="col">Period</th><th scope="col">Range</th></tr></thead>
-          <tbody>
-            {% for w in v.weapons %}
-            <tr>
-              <td data-datamining><code>{{ w.id }}</code></td>
-              <td{% if w.damage and v.scaling.basic %} data-base="{{ w.damage }}" data-brackets="{{ v.scaling.basic | json_encode() }}"{% endif %}>{% if w.damage %}{{ w.damage }}{% else %}—{% endif %}</td>
-              <td>{% if w.period %}{{ w.period }}s{% else %}—{% endif %}</td>
-              <td>{% if w.range %}{{ w.range }}{% else %}—{% endif %}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
         </div>
-      </div>
-      {% endif %}
-    </div>
+      </td>
+      <td class="num"{% if v.hp and v.scaling.life %} data-base="{{ v.hp }}" data-brackets="{{ v.scaling.life | json_encode() }}"{% endif %}>{% if v.hp is number %}{{ v.hp }}{% else %}—{% endif %}</td>
+      <td class="num">{% for d in v.damage %}<span{% if d.brackets %} data-base="{{ d.value }}" data-brackets="{{ d.brackets | json_encode() }}"{% endif %}>{{ d.value }}</span>{% if not loop.last %}/{% endif %}{% else %}—{% endfor %}</td>
+      <td class="num">{% if v.period %}{{ v.period }}{% else %}—{% endif %}</td>
+      <td class="num">{% if v.range %}{{ v.range }}{% else %}—{% endif %}</td>
+      <td class="num bg-units__wide">{% if v.speed is number %}{{ v.speed }}{% else %}—{% endif %}</td>
+      <td class="bg-units__wide">{% for ab in v.abilities %}{{ ab.name | default(value=ab.id) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+    </tr>
     {% endfor %}
-    {% if summon.reward %}
-    {% set r = summon.reward %}
-    <div class="summon-variant">
-      <div class="summon-variant__header">
-        <h4 class="summon-variant__label">Reward: {{ r.label }}</h4>
+    {% if g.reward %}
+    {% set r = g.reward %}
+    <tr>
+      <td>
+        Reward: {{ r.label }}
         {% if r.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ r.xmlPath }}" data-datamining>XML</a>{% endif %}
         {% if r.codePath %}<a class="summon-card__xml-link" href="/gamedata/{{ r.codePath }}" data-datamining>Code</a>{% endif %}
-      </div>
-      <dl class="summon-card__stats">
-        {% if r.damage %}<dt>Damage</dt><dd>{{ r.damage }}</dd>{% elif r.damagePercent %}<dt>Damage</dt><dd>{{ r.damagePercent }}% of max Health</dd>{% endif %}
-        {% if r.radius %}<dt>Radius</dt><dd>{{ r.radius }}</dd>{% endif %}
-        {% if r.period %}<dt>Period</dt><dd>{{ r.period }}s</dd>{% endif %}
-        {% for row in r.rows %}
-        <dt>{{ row.label }}</dt><dd>{{ row.value }}{% if row.note %} <span class="bg-timer-note">{{ row.note }}</span>{% endif %}</dd>
-        {% endfor %}
-      </dl>
-    </div>
+      </td>
+      <td colspan="6" class="bg-unit-note bg-unit-facts">
+        {%- if r.damage %}<span>Damage {{ r.damage }}</span>{% elif r.damagePercent %}<span>Damage {{ r.damagePercent }}% of max Health</span>{% endif -%}
+        {%- if r.radius %}<span>Radius {{ r.radius }}</span>{% endif -%}
+        {%- if r.period %}<span>Period {{ r.period }}s</span>{% endif -%}
+        {%- for row in r.rows %}<span>{{ row.label }} {{ row.value }}{% if row.note %} ({{ row.note }}){% endif %}</span>{% endfor -%}
+      </td>
+    </tr>
     {% endif %}
-  </div>
+  </tbody>
+  {% endfor %}
+</table>
 </div>
-{% endcomponent battlegrounds.summon_card %}
+{% if abilities %}
+<div class="card summon-card">
+  <ul class="summon-abilities">
+    {% for ab in abilities %}
+    <li>
+      <div class="summon-ability__head">
+        {% if ab.slot %}<span class="summon-ability__slot">{{ ab.slot }}</span>{% endif %}
+        <span class="summon-ability__name">{{ ab.name | default(value=ab.id) }}</span>
+        {% if ab.unit %}<span class="bg-unit-note">{{ ab.unit }}</span>{% endif %}
+        <code class="summon-ability__id" data-datamining>{{ ab.id }}</code>
+      </div>
+      {% if ab.stats %}{{<heroes.ability_meta st={ab.stats} />}}{% endif %}
+      {% if ab.fullDesc %}<p class="summon-ability__desc">{{ ab.fullDesc | safe }}</p>{% endif %}
+      {% if ab.stats %}{{<heroes.ability_chips st={ab.stats} />}}{% endif %}
+      {% if ab.areas or ab.notes %}{{<heroes.ability_notes areas={ab.areas | default(value=[])} notes={ab.notes | default(value=[])} class="" />}}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endcomponent battlegrounds.unit_table %}

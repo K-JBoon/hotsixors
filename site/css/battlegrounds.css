@@ -136,18 +136,6 @@ a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold)
 }
 .summon-card__stats dt { font-weight: 600; color: var(--text-muted); }
 .summon-card__stats dd { margin: 0; }
-.summon-card__scaling, .summon-card__abilities, .summon-card__weapons { margin-top: var(--space-sm); }
-.summon-card__scaling h4, .summon-card__abilities h4, .summon-card__weapons h4 {
-  margin: 0 0 var(--space-xs);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-}
-.summon-card__scaling ul, .summon-card__abilities ul, .summon-card__weapons ul {
-  margin: 0;
-  padding-left: var(--space-lg);
-  font-size: var(--text-sm);
-}
-.summon-card__scaling .scaling-summary { font-size: var(--text-sm); }
 .summon-card .summon-abilities {
   list-style: none;
   padding-left: 0;
@@ -185,63 +173,28 @@ a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold)
   color: var(--text-muted);
   line-height: 1.4;
 }
-.summon-card__variants {
-  display: grid;
-  --variant-min: 14rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--variant-min)), 1fr));
-  gap: var(--space-lg);
-}
-.datamining-enabled .summon-card__variants { --variant-min: 32rem; }
-
-.summon-card__image { height: 7rem; width: auto; }
-.summon-variant > .summon-card__image { display: block; margin-bottom: var(--space-xs); }
-.summon-card--image {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: var(--space-md);
-}
-.summon-card--image > .summon-card__image { grid-column: 2; grid-row: 1 / span 2; }
-
-.summon-card--multi .summon-card__variants { overflow: hidden; }
-.summon-card--multi .summon-variant { position: relative; }
-.summon-card--multi .summon-variant::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 calc(var(--space-lg) / -2);
-  border-left: 1px solid var(--border-dim);
-}
-
-.summon-variant__header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-xs);
-}
-
-.summon-variant__label {
-  margin: 0;
-  font-size: var(--text-xs);
+.bg-units { margin-bottom: var(--space-md); }
+.bg-units td, .bg-units th { vertical-align: middle; }
+.bg-units tbody + tbody { border-top: 2px solid var(--border-dim); }
+.bg-units .bg-units__group {
+  vertical-align: top;
+  border-bottom: 0;
+  width: 4.5rem;
   font-family: var(--font-display);
-  font-weight: 600;
+  font-size: var(--text-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--accent-gold);
+}
+.bg-units__unit { display: flex; align-items: center; gap: var(--space-sm); }
+.bg-units__unit img, .bg-units__noimg { width: 36px; height: 36px; object-fit: contain; flex: none; }
+.bg-unit-note { color: var(--text-muted); font-weight: 400; }
+.bg-unit-note--line { display: block; font-size: var(--text-xs); }
+.bg-unit-facts > span + span::before { content: ", "; }
+@media (max-width: 900px) {
+  .bg-units .bg-units__wide { display: none; }
 }
 
-@media (max-width: 600px) {
-  .summon-card__image { height: 6rem; }
-  .summon-card--image > .summon-card__image { grid-row: 1; }
-  .summon-card--image > .summon-card__variants { grid-column: 1 / -1; }
-  .summon-card__variants { grid-template-columns: 1fr; }
-  .summon-card--multi .summon-variant {
-    border-top: 1px solid var(--border-dim);
-    padding-top: var(--space-md);
-  }
-  .summon-card--multi .summon-variant:first-child {
-    border-top: 0;
-    padding-top: 0;
-  }
-}
 .bg-code-block__pre {
   background: var(--bg-card);
   border: 1px solid var(--border-dim);
