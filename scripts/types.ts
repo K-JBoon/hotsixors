@@ -462,6 +462,7 @@ export interface BattlegroundData {
   mechanics: BattlegroundMechanic[];
   timers: BattlegroundTimer[];
   codeBlocks: BattlegroundCodeBlock[];
+  unitCodeBlocks: BattlegroundCodeBlock[];
   summons: BattlegroundSummon[];
   effects: BattlegroundEffectCard[];
   structures: BattlegroundSummon[];

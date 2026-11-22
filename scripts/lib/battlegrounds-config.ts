@@ -44,6 +44,7 @@ export interface AffixConfig {
   name?: string;
   /** Row text. `{Effect:Id.Tag}` or `{Effect:Id.Tag@Attr}` reads a catalog value (Effect, Behavior, Validator). */
   text: string;
+  codeBlockSpec?: MechanicCodeBlockSpec;
 }
 
 export interface CoreConfig {
@@ -214,14 +215,14 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             abilityNotes: {
               AngelicExplosions: [
                 "Marks up to 3 spots 6 to 8.5 range away, Heroes first",
-                "Each spot explodes after 2s: 200 damage in 2 range and a 2s stun",
-                "Waits at least 6s after Angelic Cleave",
+                "Each spot explodes after {Effect:AngelicExplosionsCreatePersistent.ExpireDelay}s: {Effect:AngelicExplosionsLanerDamage.Amount} damage in {Effect:AngelicExplosionsSearchArea.Radius} range and a {Behavior:AngelicExplosionsStun.Duration}s stun",
+                "Waits at least {Effect:AngelicExplosionsAdjustCooldownModifyUnit.Cost@CooldownTimeUse}s after Angelic Cleave",
                 "11× damage to minions and mercs, 3× to Structures, +50% to summons",
               ],
               AngelicCleave: [
-                "Cast when a Hero is within 4 range, or 3 or more enemies are",
-                "Hits 1.5s after the cast, with a knockback and a 0.5s stun",
-                "Waits at least 10s after Angelic Explosions",
+                "Cast when a Hero is within {Validator:LanerBossCleaveProximityHeroCheck.Radius} range, or 3 or more enemies are",
+                "Hits 1.5s after the cast, with a knockback and a {Behavior:AngelicCleaveStun.Duration}s stun",
+                "Waits at least {Effect:AngelicCleaveAdjustCooldownModifyUnit.Cost@CooldownTimeUse}s after Angelic Explosions",
                 "11× damage to minions and mercs, 3× to Structures, +50% to summons",
               ],
             },
@@ -231,17 +232,17 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             label: "Objective",
             abilityNotes: {
               AngelicExplosions: [
-                "Cast when an enemy is within 8 range",
+                "Cast when an enemy is within {Validator:JungleBossExplosionProximityCheck.Radius} range",
                 "Marks up to 5 spots 6 to 8.5 range away: Heroes first, then summons, then minions and mercs. Skips units closer than 6 range. Leftover spots land at random points 6 to 8.5 range away.",
-                "Each spot explodes after 2s: 400 damage in 2 range and a 2s stun",
+                "Each spot explodes after {Effect:AngelicExplosionsCreatePersistent.ExpireDelay}s: {Effect:AngelicExplosionsJungleDamage.Amount} damage in {Effect:AngelicExplosionsSearchArea.Radius} range and a {Behavior:AngelicExplosionsStun.Duration}s stun",
                 "A second volley follows 4s later",
-                "Waits at least 6s after Angelic Cleave",
+                "Waits at least {Effect:AngelicExplosionsAdjustCooldownModifyUnit.Cost@CooldownTimeUse}s after Angelic Cleave",
                 "11× damage to minions and mercs, 3× to Structures, +50% to summons",
               ],
               AngelicCleave: [
-                "Cast when an enemy is within 4 range",
-                "Hits 1.5s after the cast, with a knockback and a 0.5s stun",
-                "Waits at least 10s after Angelic Explosions",
+                "Cast when an enemy is within {Validator:JungleBossCleaveProximityCheck.Radius} range",
+                "Hits 1.5s after the cast, with a knockback and a {Behavior:AngelicCleaveStun.Duration}s stun",
+                "Waits at least {Effect:AngelicCleaveAdjustCooldownModifyUnit.Cost@CooldownTimeUse}s after Angelic Explosions",
                 "11× damage to minions and mercs, 3× to Structures, +50% to summons",
               ],
             },
@@ -593,8 +594,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             unitId: "UnderworldSummonedBoss",
             label: "Lane",
             abilityNotes: {
-              GraveGolemBindingRoots: ["Cast at enemy Heroes 4 to 8 range away", "Roots enemies in 2 range for 3s after 1.5s", "50 damage on hit, then 40 per second", "Double damage to minions, mercs and summons"],
-              GraveGolemMegaStun: ["Cast when an enemy Hero is within 4.5 range", "Hits 2s after the cast and stuns for 2s", "Double damage to minions, mercs, summons and Structures"],
+              GraveGolemBindingRoots: ["Cast at enemy Heroes 4 to 8 range away", "Roots enemies in {Effect:UnderworldBossRootsSearch.Radius} range for {Behavior:UnderworldBossRootsTargetBehavior.Duration}s after {Persistent:UnderworldBossRootsCreatePersistent}s", "{Effect:UnderworldSummonedBossRootsImpactDamage.Amount} damage on hit, then {Effect:UnderworldSummonedBossRootsPeriodicDamage.Amount} per second", "Double damage to minions, mercs and summons"],
+              GraveGolemMegaStun: ["Cast when an enemy Hero is within 4.5 range", "Hits 2s after the cast and stuns for {Behavior:UnderworldBossStun.Duration}s", "Double damage to minions, mercs, summons and Structures"],
             },
           },
           {
@@ -602,8 +603,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             label: "Mines",
             unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/unitdata.xml",
             abilityNotes: {
-              GraveGolemBindingRoots: ["Cast at a point within 8 range", "Roots enemies in 2 range for 3s after 1.5s", "160 damage on hit, then 80 per second", "Double damage to minions, mercs and summons"],
-              GraveGolemMegaStun: ["Hits 2s after the cast and stuns for 2s", "Double damage to minions, mercs and summons"],
+              GraveGolemBindingRoots: ["Cast at a point within {Abil:UnderworldBossRoots.Range} range", "Roots enemies in {Effect:UnderworldBossRootsSearch.Radius} range for {Behavior:UnderworldBossRootsTargetBehavior.Duration}s after {Persistent:UnderworldBossRootsCreatePersistent}s", "{Effect:UnderworldBossRootsImpactDamage.Amount} damage on hit, then {Effect:UnderworldBossRootsPeriodicDamage.Amount} per second", "Double damage to minions, mercs and summons"],
+              GraveGolemMegaStun: ["Hits 2s after the cast and stuns for {Behavior:UnderworldBossStun.Duration}s", "Double damage to minions, mercs and summons"],
             },
           },
         ],
@@ -677,8 +678,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           unitId: "MercPunisherLaner",
           label: "Punisher",
           abilityNotes: {
-            MercPunisherLanerLeap: ["Leaps to the nearest Hero or Town Gate in range", "Kills lane minions and summons where it lands", "First use 5s after spawn"],
-            MercPunisherLanerFixate: ["Used after Punish on the nearest Hero within 10 range", "160 damage every 0.5s in 2 range, and reveals the target", "350 damage per hit to Town Gates", "Then stands still for 1.25s"],
+            MercPunisherLanerLeap: ["Leaps to the nearest Hero or Town Gate in range", "Kills lane minions and summons where it lands", "First use {Abil:MercPunisherLanerLeap.TimeStart}s after spawn"],
+            MercPunisherLanerFixate: ["Used after Punish on the nearest Hero within {Effect:MercPunisherLanerFixateScanSearchArea.Radius} range", "{Effect:MercPunisherLanerFixateWeaponDamage.Amount} damage every {Weapon:MercPunisherLanerFixateWeapon.Period}s in {Weapon:MercPunisherLanerFixateWeapon.Range} range, and reveals the target", "{Effect:MercPunisherLanerFixateGateDamage.Amount} damage per hit to Town Gates", "Then stands still for {Behavior:MercPunisherLanerFixateExhausted.Duration}s"],
           },
           affixes: [
             {
@@ -783,7 +784,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             unitId: "TempleGuardianBoss",
             label: "Melee",
             unitXmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml",
-            abilityNotes: { TempleGuardianMightySwing: ["Used when a Hero is within 7 range", "Hits a 90° cone of 5 range"] },
+            abilityNotes: { TempleGuardianMightySwing: ["Used when a Hero is within {Effect:TempleGuardianMightySwingCastScanSearch.Radius} range", "Hits a {Effect:TempleGuardianMightySwingSearch.AreaArray@Arc}° cone of {Effect:TempleGuardianMightySwingSearch.Radius} range"] },
           },
           { unitId: "TempleDefenderRanged", label: "Ranged", unitXmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml" },
         ],
@@ -899,7 +900,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           unitId: "SoulEater",
           label: "Webweaver",
           abilityText: { SoulEaterSpawnMinions: "Spawns {Effect:SoulEaterSpawnMinionsPersistent.PeriodCount} Spiders." },
-          abilityNotes: { SoulEaterDeathWave: ["Targets Structures first, then Heroes", "The wave travels 20 range", "665 damage to minions and mercs"] },
+          abilityNotes: { SoulEaterDeathWave: ["Targets Structures first, then Heroes", "The wave travels {Effect:SoulEaterDeathWaveLaunchPersistent.PeriodicOffsetArray@Y} range", "+{Effect:SoulEaterDeathWaveDamage.AttributeFactor%}% damage to minions and mercs"] },
         }],
       },
       {
@@ -1108,11 +1109,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             scriptBehaviors: ["VehicleGenericIsMainVehicle"],
             abilityText: {
               VolskayaVehicleCharge: "Charge a target and deal {Effect:VolskayaVehicleChargeDamage.Amount} damage in an area. Non-Heroes take {Effect:VolskayaVehicleChargeDamage.AttributeFactor%}% increased damage.",
-              VolskayaVehicleRocketFist: "Launch a Rocket Fist that deals {Effect:VolskayaVehicleRocketFistDamage.Amount} damage to the first Hero or Structure in its path. The rocket pushes away and Stuns Heroes for 0.5 to 1.94 seconds, longer when closer, and disables Structures for 4 seconds. Instantly kills Minions in its path.",
+              VolskayaVehicleRocketFist: "Launch a Rocket Fist that deals {Effect:VolskayaVehicleRocketFistDamage.Amount} damage to the first Hero or Structure in its path. The rocket pushes away and Stuns Heroes for {Behavior:VolskayaVehicleRocketFistRoot.DurationOverride@Duration} to 1.94 seconds, longer when closer, and disables Structures for {Behavior:VolskayaVehicleRocketFistStructureDebuff.Duration} seconds. Instantly kills Minions in its path.",
               VolskayaVehicleTShield: "Gain {Behavior:VolskayaVehicleTShieldArmor.AllArmorBonus} Armor and Shield nearby allied Heroes for {Behavior:VolskayaVehicleTShield.DamageResponse@ModifyLimit}. Lasts {Behavior:VolskayaVehicleTShield.Duration} seconds.",
             },
             abilityNotes: {
-              VolskayaVehicleCharge: ["Damage hits within 2 range on arrival"],
+              VolskayaVehicleCharge: ["Damage hits within {Effect:VolskayaVehicleChargeSearchArea.Radius} range on arrival"],
               VolskayaVehicleTShield: ["+{Behavior:VolskayaVehicleTShieldArmorNeuralLinked.AllArmorBonus} Armor with Neural Link"],
             },
           },
@@ -1129,7 +1130,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             },
             abilityNotes: {
               VolskayaVehicleInitiateParticleCannon: ["Range grows from 4 to 19 over 3s"],
-              VolskayaVehicleTacticalStrikes: ["Fires every 0.125s at the nearest enemy near the target point", "4s of fire at full Energy", "Other gunner abilities are disabled while it fires"],
+              VolskayaVehicleTacticalStrikes: ["Fires every {Effect:VolskayaVehicleTacticalStrikesPersistent.PeriodicPeriodArray}s at the nearest enemy near the target point", "4s of fire at full Energy", "Other gunner abilities are disabled while it fires"],
               VolskayaVehicleSkyLaser: ["The line is 12 long"],
             },
           },
@@ -1315,6 +1316,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
                 behaviorId: "WarchiefAlive",
                 name: "Town Armor",
                 text: "+{Behavior:WarchiefAlive.ArmorModification@AllArmorBonus} Armor for each lane that still has a living town.",
+                codeBlockSpec: {
+                  galaxyFile: MMAP,
+                  matchPattern: "UnitBehaviorRemove(libGame_gv_teams[lv_victimTeam].lv_core, \"WarchiefAlive\", 1);",
+                  contextLines: 4,
+                },
               },
             ],
           },
@@ -1373,7 +1379,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     modPaths: ["dragonshire.stormmod"],
     timers: [
       { label: "Shrines", sum: ["libMapM_gv_mMGardensDragonDragonTowerStartTime_C", "libMapM_gv_mMGardensDragonWarningTime_C"], note: "Warning at 1:00" },
-      { label: "Dragon Knight", galaxyConst: "libMapM_gv_mMGardensDragonDragonKnightStartingTime_C", note: "+1s per full 30s of game time. 75s at 10:00, 76s at 10:30" },
+      {
+        label: "Dragon Knight",
+        galaxyConst: "libMapM_gv_mMGardensDragonDragonKnightStartingTime_C",
+        note: "+1s per full 30s of game time. 75s at 10:00, 76s at 10:30",
+        codeBlockSpec: {
+          galaxyFile: MAPM,
+          matchPattern: "IntToFixed((FixedToInt(libMapM_gv_mMGardensDragonDragonKnightStartingTime_C)+2*FixedToInt(TimerGetElapsed(libGame_gv_gameTimer))/60))",
+          contextLines: 8,
+        },
+      },
       { label: "Next Shrines", sum: ["libMapM_gv_mMGardensDragonDragonTowerRespawnTime_C", "libMapM_gv_mMGardensDragonWarningTime_C"], note: "After the Dragon Knight dies or expires. Warning 30s before" },
     ],
     summons: [
@@ -1386,11 +1401,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/unitdata.xml",
             abilityNotes: {
               DragonKnightFireBreath: ["60° cone"],
-              DragonKnightBullRush: ["Charges 0.625s after the cast and knocks the Hero far back", "Can't target minions, summons or Structures"],
+              DragonKnightBullRush: ["Charges {Persistent:DragonKnightBullRushCastPersistent}s after the cast and knocks the Hero far back", "Can't target minions, summons or Structures"],
               DragonKnightRubbleMaker: [
                 "Double damage from Basic Attack and Flame Breath to minions, mercs and Structures",
                 "Takes 60% less damage from defensive Structures",
-                "Death knockback hits enemies within 8 range",
+                "Death knockback hits enemies within {Effect:VehicleDragonKnightDeathKnockbackSearch.Radius} range",
               ],
             },
           },
@@ -1421,16 +1436,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           galaxyFile: MAPM,
           matchPattern: "lv_chaosTowersOwned == libMapM_gv_mMGardensDragonDragonTowerObeliskCount_C",
           contextLines: 10,
-        },
-      },
-      {
-        title: "Dragon Knight",
-        intro: "One Hero controls the Dragon Knight.",
-        rows: [],
-        codeBlockSpec: {
-          galaxyFile: MAPM,
-          matchPattern: "IntToFixed((FixedToInt(libMapM_gv_mMGardensDragonDragonKnightStartingTime_C)+2*FixedToInt(TimerGetElapsed(libGame_gv_gameTimer))/60))",
-          contextLines: 8,
         },
       },
     ],

@@ -197,6 +197,13 @@
       {% endif %}
       {% endfor %}
 
+      {% for cb in bg.unitCodeBlocks | default(value=[]) %}
+      <div class="bg-section bg-section--mechanic">
+        <h3>{{ cb.label }}</h3>
+        <pre class="bg-code-block__pre"><code class="language-galaxy">{{ cb.code | replace(from="&", to="&amp;") | replace(from="<", to="&lt;") | replace(from=">", to="&gt;") | safe }}</code></pre>
+      </div>
+      {% endfor %}
+
       {% if bg.timers %}
       <div class="bg-section">
         <h3>Timer Source</h3>

@@ -569,7 +569,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const baseAbil = await readFileSafe(path.join(HEROES_GAMEDATA_DIR, "abildata.xml"));
   if (baseAbil) abilXmls.push(baseAbil);
   const constMap = buildConstMap(behaviorXmls);
-  const catalogs: Record<string, string[]> = { Effect: effectXmls, Behavior: behaviorXmls, Validator: validatorXmls, Abil: abilXmls, Unit: unitXmls };
+  const catalogs: Record<string, string[]> = { Effect: effectXmls, Behavior: behaviorXmls, Validator: validatorXmls, Abil: abilXmls, Unit: unitXmls, Weapon: weaponXmls };
 
   const placeholderValue = (cat: string, id: string, tag?: string, at?: string, xmls?: string[]): string | null =>
     cat === "Galaxy" ? allConsts.get(id)?.value.toString() ?? null
@@ -790,7 +790,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   };
 
   const summons: BattlegroundSummon[] = [];
-  for (const sc of cfg.summons) summons.push(await processSummon(sc));
+  for (const sc of cfg.summons) summons.push({ ...await processSummon(sc), id: `unit-${slugify(sc.label)}` });
 
   async function buildCampCards(mapCamps: Camp[]): Promise<BattlegroundSummon[]> {
     if (!mapCamps.length) return [];
@@ -868,6 +868,12 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const summonTable = abilityCards(summons, fixedIds);
   const campTable = abilityCards(await buildCampCards(camps), new Set([...fixedIds, ...summonTable.cards.map(c => c.nameId)]));
 
+  const unitCodeBlocks: BattlegroundCodeBlock[] = [];
+  for (const a of (cfg.structures ?? []).flatMap(c => c.variants.flatMap(v => v.affixes ?? []))) {
+    const block = await specCodeBlock(a.name ?? a.behaviorId, a.codeBlockSpec);
+    if (block) unitCodeBlocks.push(block);
+  }
+
   const mechanics: BattlegroundMechanic[] = [];
   for (const ms of cfg.mechanics) {
     const codeBlock = await specCodeBlock(ms.title, ms.codeBlockSpec);
@@ -903,6 +909,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     mechanics,
     timers,
     codeBlocks,
+    unitCodeBlocks,
     summons: summonTable.summons,
     effects,
     structures,
@@ -993,8 +1000,9 @@ function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: 
     };
   };
   const mechanicHref = (kind: string) => {
-    const m = data.mechanics.find(m => (OBJECTIVE_LINKS[kind] ?? new RegExp(kind, "i")).test(m.title));
-    return m ? `#${m.id}` : undefined;
+    const match = OBJECTIVE_LINKS[kind] ?? new RegExp(kind, "i");
+    const target = data.mechanics.find(m => match.test(m.title)) ?? data.summons.find(s => s.id && match.test(s.label));
+    return target ? `#${target.id}` : undefined;
   };
   const objectiveHref = (kind: string) =>
     kind === "core"
