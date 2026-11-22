@@ -158,8 +158,17 @@ a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold)
 .bg-unit-note { color: var(--text-muted); font-weight: 400; }
 .bg-unit-note--line { display: block; font-size: var(--text-xs); }
 .bg-unit-facts > span + span::before { content: ", "; }
+.bg-units .bg-units__label, .bg-units .bg-units__narrow { display: none; }
 @media (max-width: 900px) {
   .bg-units .bg-units__wide { display: none; }
+  .bg-units .bg-units__narrow { display: block; }
+}
+@media (max-width: 600px) {
+  .bg-units .bg-units__side { display: none; }
+  .bg-units .bg-units__label { display: table-row; }
+  .bg-units td, .bg-units th { padding-inline: var(--space-3xs); }
+  .bg-units__unit { gap: var(--space-2xs); }
+  .bg-units__unit img, .bg-units__noimg { width: 24px; height: 24px; }
 }
 
 .bg-code-block__pre {

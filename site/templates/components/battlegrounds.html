@@ -1,14 +1,15 @@
 {% component battlegrounds.unit_table(groups, abilities, sc) %}
 <div class="table-wrap">
 <table class="table bg-units">
-  <thead><tr><th scope="col"></th><th scope="col">Unit</th><th scope="col" class="num">HP</th><th scope="col" class="num">Damage</th><th scope="col" class="num">Period</th><th scope="col" class="num">Range</th><th scope="col" class="num bg-units__wide">Speed</th><th scope="col" class="bg-units__wide">Abilities</th></tr></thead>
+  <thead><tr><th scope="col" class="bg-units__side"></th><th scope="col">Unit</th><th scope="col" class="num">HP</th><th scope="col" class="num">Damage</th><th scope="col" class="num">Period</th><th scope="col" class="num">Range</th><th scope="col" class="num bg-units__wide">Speed</th><th scope="col" class="bg-units__wide">Abilities</th></tr></thead>
   {% for g in groups %}
   {% set rows = g.variants | length %}{% if g.reward %}{% set rows = rows + 1 %}{% endif %}
-  <tbody>
+  <tbody{% if g.id %} id="{{ g.id }}"{% endif %}>
+    <tr class="bg-units__label"><th scope="rowgroup" colspan="8" class="bg-units__group">{{ g.label }}</th></tr>
     {% for v in g.variants %}
     {% if v.image %}{% set img = v.image %}{% elif g.image %}{% set img = g.image %}{% else %}{% set img = "" %}{% endif %}
     <tr>
-      {% if loop.first %}<th scope="rowgroup" rowspan="{{ rows }}" class="bg-units__group"{% if g.id %} id="{{ g.id }}"{% endif %}>{{ g.label }}</th>{% endif %}
+      {% if loop.first %}<th scope="rowgroup" rowspan="{{ rows }}" class="bg-units__group bg-units__side">{{ g.label }}</th>{% endif %}
       <td>
         <div class="bg-units__unit">
           {% if img %}<img src="{{ img.src }}" width="{{ img.width }}" height="{{ img.height }}" alt="" loading="lazy" decoding="async">{% else %}<span class="bg-units__noimg"></span>{% endif %}
@@ -16,6 +17,7 @@
             {{ v.label }}{% if v.count %} <span class="bg-unit-note">×{{ v.count }}</span>{% endif %}
             {% if v.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ v.xmlPath }}/" data-datamining>XML</a>{% endif %}
             {% if v.armor %}<span class="bg-unit-note bg-unit-note--line">Armor {{ v.armor }}</span>{% endif %}
+            {% if v.abilities %}<span class="bg-unit-note bg-unit-note--line bg-units__narrow">{% for ab in v.abilities %}<a href="#ability-{{ ab.nameId }}">{{ ab.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
           </div>
         </div>
       </td>
