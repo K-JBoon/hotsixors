@@ -1207,7 +1207,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Pickup channel", galaxyConst: "libMSC2_gv_mMSC2NukeArmingDuration_C" },
       { label: "Nuke cooldown", galaxyConst: "libMSC2_gv_mMSC2NukeInterruptDelay_C", note: "After CC interrupts a launch", codeBlockSpec: { galaxyFile: MSC2, matchPattern: "NukeCCedCooldownModifyUnit", contextLines: 10 } },
       { label: "Next Warheads", sum: ["libMSC2_gv_mMSC2RepeatEventDelay_C", "libMSC2_gv_mMSC2EventWarningDelayGasCanister_C", "libMSC2_gv_mMSC2NukeExpireDuration_C"], note: "After the last Warhead of a wave is picked up. Warning 30s before" },
-      { label: "Nuke damage step", galaxyConst: "libMSC2_gv_mMSC2NukeDamageScalingDelay_C", note: "+70 damage per step. Set at pickup" },
+      { label: "Nuke damage step", galaxyConst: "libMSC2_gv_mMSC2NukeDamageScalingDelay_C", note: "+70 damage to Structures and minions per step. Set at pickup" },
     ],
     summons: [],
     effects: [
@@ -1226,11 +1226,10 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Damage",
-        intro: "Nukes deal flat damage to every enemy they hit, Heroes included. Armor does not reduce it.",
+        intro: "Nukes deal flat damage to Structures and minions. Armor does not reduce it.",
         rows: [
           ["Scaling", "+70 per minute since gates open, set at pickup, no cap"],
           ["Forts, Keeps, Core", "×1.25, plus a burn of 120 per tick, +4.8 per scaling step"],
-          ["Ground burn", "250 per tick to non-Heroes, 2.5% max Health per tick to Heroes"],
         ],
         codeBlockSpec: {
           galaxyFile: MSC2,
