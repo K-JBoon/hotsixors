@@ -45,7 +45,7 @@
           <tr>
             <th scope="row"><span class="minions-table__unit">{{ row.label }}</span></th>
             <td>{{ row.value }}</td>
-            <td>{% if row.note %}{{ row.note }}{% else %}&mdash;{% endif %}</td>
+            <td>{% if row.note %}{{ row.note }}{% endif %}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -102,8 +102,8 @@
               <span>{{ unit.role }}</span>
             </th>
             <td>{{ unit.context }}</td>
-            <td>{% if unit.hp %}{{ unit.hp }}{% else %}&mdash;{% endif %}</td>
-            <td>{% if unit.armor %}{{ unit.armor }}{% else %}&mdash;{% endif %}</td>
+            <td>{% if unit.hp %}{{ unit.hp }}{% endif %}</td>
+            <td>{% if unit.armor %}{{ unit.armor }}{% endif %}</td>
             <td>
               {% if unit.scalingRows %}
               <dl class="scaling-summary">
@@ -116,12 +116,10 @@
               </dl>
               {% elif unit.scaling %}
               {{ unit.scaling }}
-              {% else %}
-              &mdash;
               {% endif %}
             </td>
             <td>
-              {% if unit.killXp %}{{ unit.killXp }}{% else %}&mdash;{% endif %}
+              {% if unit.killXp %}{{ unit.killXp }}{% endif %}
               {% if unit.xpScalingSummary %}
               <span class="minions-xp-summary">{{ unit.xpScalingSummary }}</span>
               {% elif unit.xpScaling %}
@@ -142,8 +140,6 @@
                 </li>
                 {% endfor %}
               </ul>
-              {% else %}
-              &mdash;
               {% endif %}
             </td>
           </tr>
