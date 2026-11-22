@@ -95,12 +95,14 @@
 
         <div class="bg-top__rail">
           {% if bg.plate %}
-          <figure class="bg-plate">
+          <figure class="bg-plate" data-plate style="--plate-w: {{ bg.plate.width }}; --plate-h: {{ bg.plate.height }}">
+            <button class="hero-wiki-link bg-plate__open" type="button" data-plate-open>Enlarge</button>
             <img src="{{ bg.plate.src }}" width="{{ bg.plate.width }}" height="{{ bg.plate.height }}" loading="lazy" alt="{{ bg.name }} map">
             {% for m in bg.plate.markers %}
             {% if m.href %}<a class="badge bg-plate__marker{% if m.spawn %} bg-plate__spawn{% endif %}" href="{{ m.href }}" style="left: {{ m.left }}%; top: {{ m.top }}%">{{ m.label }}</a>{% else %}<span class="badge bg-plate__marker{% if m.spawn %} bg-plate__spawn{% endif %}" style="left: {{ m.left }}%; top: {{ m.top }}%">{{ m.label }}</span>{% endif %}
             {% endfor %}
           </figure>
+          <dialog class="panel bg-plate-dialog" data-plate-dialog aria-label="{{ bg.name }} map"><button class="hero-wiki-link bg-plate__close" type="button" data-plate-close>Close</button></dialog>
           {% endif %}
 
           {% if bg.timers %}
@@ -219,4 +221,5 @@
 {% block scripts %}
 {% set bundles = load_data(path="data/bundles.json") %}
 <script defer src="{{ get_url(path=bundles['game-time-slider.js']) }}"></script>
+<script defer src="{{ get_url(path=bundles['plate-dialog.js']) }}"></script>
 {% endblock scripts %}
