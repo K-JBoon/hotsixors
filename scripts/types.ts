@@ -416,18 +416,8 @@ export interface BattlegroundMechanic {
   codeBlock?: BattlegroundCodeBlock;
 }
 
-export interface BattlegroundStep {
-  label: string;
-  title: string;
-  image: string;
-  text: string;
-}
-
 export interface BattlegroundLoop {
-  objective: string;
-  howToWin: string;
-  reward: string;
-  nextRound: string;
+  summary: string;
 }
 
 export interface BattlegroundObjective {
@@ -443,7 +433,6 @@ export interface BattlegroundData {
   description: string;
   objectives: BattlegroundObjective[];
   loop: BattlegroundLoop;
-  steps: BattlegroundStep[];
   mechanics: BattlegroundMechanic[];
   timers: BattlegroundTimer[];
   codeBlocks: BattlegroundCodeBlock[];

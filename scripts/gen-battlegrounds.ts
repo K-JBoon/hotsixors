@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
-import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, AbilityStats, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
+import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, AbilityStats, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
@@ -45,17 +45,6 @@ const LOADING_SCREENS: Record<string, string> = {
   "warhead-junction": "storm_ui_homescreenbackground_warhead.png",
   "braxis-holdout": "storm_ui_homescreenbackground_braxisholdout.png",
 };
-
-/** Pairs the official objective cards with the loop text, in card order. */
-function loopSteps(objectives: BattlegroundObjective[], loop: BattlegroundData["loop"]): BattlegroundStep[] {
-  const texts: Array<[string, string]> = [
-    ["Objective", loop.objective],
-    ["How to win it", loop.howToWin],
-    ["Reward", loop.reward],
-  ];
-  if (objectives.length !== texts.length) throw new Error(`expected ${texts.length} objective cards, got ${objectives.length}`);
-  return objectives.map((o, i) => ({ label: texts[i][0], title: o.title, image: o.image, text: texts[i][1] }));
-}
 
 const isSummon = (c: EffectCardConfig | SummonConfig): c is SummonConfig => "variants" in c;
 
@@ -207,6 +196,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       continue;
     }
     const timer: BattlegroundTimer = { label: tc.label, seconds: val, display: formatSeconds(val) };
+    if (tc.max !== undefined) Object.assign(timer, { min: val, max: tc.max, displayMin: formatSeconds(val), displayMax: formatSeconds(tc.max) });
     if (tc.galaxyConst) timer.galaxyConst = tc.galaxyConst;
     if (tc.note) timer.note = tc.note;
     timers.push(timer);
@@ -610,7 +600,6 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     description: cfg.description,
     objectives,
     loop: cfg.loop,
-    steps: loopSteps(objectives, cfg.loop),
     mechanics,
     timers,
     codeBlocks,
@@ -704,7 +693,7 @@ function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: 
   };
   const objectiveHref = (kind: string) =>
     kind === "core"
-      ? (data.structures.length ? "#structures" : mechanicHref(kind))
+      ? (data.structures.length ? "#core" : mechanicHref(kind))
       : mechanicHref(kind) ?? (data.mechanics[0] && `#${data.mechanics[0].id}`);
   const camps = objects.camps.map(c => {
     const id = `camp-${c.defender.toLowerCase()}`;

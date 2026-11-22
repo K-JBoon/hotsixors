@@ -4,6 +4,8 @@ interface TimerConfig {
   galaxyConst?: string;
   /** Hardcoded seconds value used when the galaxy value is not a const. */
   seconds?: number;
+  /** Upper bound in seconds; `seconds` is the lower bound. */
+  max?: number;
   /** Optional annotation shown alongside the timer value. */
   note?: string;
 }
@@ -100,10 +102,7 @@ interface MechanicSpec {
 }
 
 interface LoopConfig {
-  objective: string;
-  howToWin: string;
-  reward: string;
-  nextRound: string;
+  summary: string;
 }
 
 export interface ObjectiveConfig {
@@ -169,15 +168,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Devastate Forts", description: "Rally to your immortal as he wreaks havoc on the enemy's forts!", image: "battlefield-of-eternity-3.jpg" },
     ],
     loop: {
-      objective: "Two Immortals duel in the middle. Help yours and damage the enemy one.",
-      howToWin: "Kill the enemy Immortal before yours dies.",
-      reward: "Your Immortal pushes the enemy lane with the most Structure Health left. Its leftover Health becomes a Shield.",
-      nextRound: "105s after the pushing Immortal dies.",
+      summary: "Help your Immortal kill the enemy Immortal in the middle. The winning Immortal pushes the enemy lane with the most Structure Health left. Its leftover Health becomes a Shield.",
     },
     modPaths: ["battlefieldofeternity.stormmod", "heavenhell.stormmod"],
     timers: [
       { label: "First Immortal Spawn", galaxyConst: "libMLBD_gv_mMBossDuelInitialDelay_C" },
-      { label: "Immortal Respawn", galaxyConst: "libMLBD_gv_mMBossDuelEventCooldown_C" },
+      { label: "Immortal Respawn", galaxyConst: "libMLBD_gv_mMBossDuelEventCooldown_C", note: "after the pushing Immortal dies" },
       { label: "Spawn Warning", galaxyConst: "libMLBD_gv_mMBossDuelWarningDelayLong_C" },
     ],
     summons: [
@@ -266,15 +262,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Bombard your Enemies", description: "After receiving enough Doubloons from your Team, Blackheart will bombard your Enemy's forts!", image: "blackhearts-bay-3.jpg" },
     ],
     loop: {
-      objective: "Chests, skeleton camps, merc camps and enemy Heroes drop doubloons.",
-      howToWin: "Pay Blackheart at his ship: 8 doubloons, +2 for each bombardment your team got. Turn-ins add up.",
-      reward: "Blackheart fires 12 cannonballs at enemy Structures.",
-      nextRound: "Chests come back 3:00 after the last chest of a round breaks.",
+      summary: "Collect doubloons from chests, skeleton camps, merc camps and enemy Heroes. Pay Blackheart at his ship: 8 doubloons, +2 for each bombardment your team already got. Turn-ins add up. Blackheart then fires 12 cannonballs at enemy Structures.",
     },
     modPaths: ["blackheartsbay.stormmod"],
     timers: [
       { label: "First Chest Spawn", galaxyConst: "libBBAY_gv_mMBBCannonballsTreasureChestFirstTimerDur_C" },
-      { label: "Chest Respawn", galaxyConst: "libBBAY_gv_mMBBCannonballsTreasureChestTimerMid_C2" },
+      { label: "Chest Respawn", galaxyConst: "libBBAY_gv_mMBBCannonballsTreasureChestTimerMid_C2", note: "after the last chest of a round breaks" },
     ],
     summons: [],
     structures: [
@@ -366,10 +359,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Cursed Forts and Minions", description: "Cursed Forts will not attack, and cursed Minions are reduced to 1 Health.", image: "cursed-hollow-3.jpg" },
     ],
     loop: {
-      objective: "The Raven Lord spawns one Tribute at a time. Pick them up for your team.",
-      howToWin: "Be the first team to reach 3 Tributes. Each team keeps its count until it curses.",
-      reward: "Curse for 70s: enemy Towers, Forts and Keeps stop shooting, enemy lane minions drop to 1 Health.",
-      nextRound: "2:00-2:40 after the Curse ends.",
+      summary: "Collect Tributes. The first team to 3 curses the other team: their Towers, Forts and Keeps stop shooting and their lane minions drop to 1 Health.",
     },
     modPaths: ["cursedhollow.stormmod"],
     timers: [
@@ -444,15 +434,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Garden Terrors", description: "Garden Terrors disable enemy towers and forts, so fight alongside them!", image: "garden-of-terror-3.jpg" },
     ],
     loop: {
-      objective: "One Seed spawns at a time, guarded by Shamblers. Clear them, then channel the Seed.",
-      howToWin: "Be the first team to reach 3 Seeds. Each team keeps its count until it summons.",
-      reward: "Three Garden Terrors, one per lane. They push all lanes at once.",
-      nextRound: "90-120s after the last Terror dies.",
+      summary: "Clear the Shamblers that guard a Seed, then channel the Seed. The first team to 3 Seeds gets three Garden Terrors, one in each lane.",
     },
     modPaths: ["gardenofterror.stormmod", "gardenofterrordata.stormmod"],
     timers: [
       { label: "Laning Phase", galaxyConst: "libGRDN_gv_laningTimeAtGameStart_C", note: "warning starts here, Seeds spawn 30s later" },
       { label: "Objective Warning Lead", galaxyConst: "libGRDN_gv_seedSpawnTime_C", note: "time from warning to Seed spawn" },
+      { label: "Next Seed", seconds: 90, max: 120, note: "after the last Terror dies" },
     ],
     summons: [
       {
@@ -557,16 +545,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Unleash the Golems", description: "After the Army has been defeated, the Golems will arise for both teams! The more Skulls your team collects, the stronger your Golem!", image: "haunted-mines-3.jpg" },
     ],
     loop: {
-      objective: "The mines open on a timer. Both teams go down to kill undead for Cursed Skulls.",
-      howToWin: "Collect more skulls than the enemy. Skull counts reset each time the mines open.",
-      reward: "Each team gets a Grave Golem that pushes a lane. More skulls make it stronger.",
-      nextRound: "After both lane Golems die.",
+      summary: "The mines open on a timer. Kill undead in the mines for Cursed Skulls. Each team then gets a Grave Golem that pushes a lane. More skulls make it stronger.",
     },
     modPaths: ["hauntedmines.stormmod"],
     campNames: { SiegeCamp1: "Sapper" },
     timers: [
       { label: "First Mine Warning", galaxyConst: "libMHtM_gv_mMUnderworldStartTime_C" },
-      { label: "Mine Cooldown", galaxyConst: "libMHtM_gv_mMUnderworldEventCooldown_C", note: "runs 12s shorter, then prep starts" },
+      { label: "Mine Cooldown", galaxyConst: "libMHtM_gv_mMUnderworldEventCooldown_C", note: "starts when both lane Golems die; runs 12s shorter, then prep starts" },
       { label: "Prep Phase", galaxyConst: "libMHtM_gv_mMUnderworldPrepDuration_C" },
       { label: "Golem Summon Delay", galaxyConst: "libMHtM_gv_mMUnderworldSummonedBossDuration_C" },
     ],
@@ -640,10 +625,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Beware the Punisher", description: "Punishers have one of three devastating powers. Be careful, they focus on attacking Heroes above all else.", image: "infernal-shrines-3.jpg" },
     ],
     loop: {
-      objective: "One of three Shrines activates. A Hero channels it to start the fight.",
-      howToWin: "Kill 40 Guardians before the enemy team.",
-      reward: "The winner gets a Punisher (Arcane, Frozen or Mortar) in the lane closest to the Shrine, and 2 Regen Globes.",
-      nextRound: "The Shrine timer restarts when the Punisher dies.",
+      summary: "Channel the active Shrine to start it, then kill Guardians. The first team to kill 40 gets an Arcane, Frozen or Mortar Punisher in the lane closest to the Shrine, and 2 Regen Globes.",
     },
     modPaths: ["infernalshrines.stormmod", "infernalshrinesdata.stormmod"],
     timers: [
@@ -766,15 +748,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Defend the Temples", description: "Guardians will try to wrest control of their Temples from your team. Hold them off to keep the Temple's power for yourselves!", image: "sky-temple-3.jpg" },
     ],
     loop: {
-      objective: "1 or 2 Temples activate. Stand on one to capture it.",
-      howToWin: "The Temple only shoots while your team holds it uncontested.",
-      reward: "Each Temple fires up to 45 shots at enemy Structures. Guardians spawn to take it back.",
-      nextRound: "2:00 after all active Temples are done, with a 30s warning.",
+      summary: "1 or 2 Temples activate. Stand on a Temple to capture it. It fires up to 45 shots at enemy Structures while your team holds it uncontested. Guardians spawn to take it back.",
     },
     modPaths: ["skytemple.stormmod", "skytempledata.stormmod"],
     timers: [
       { label: "First Temple", galaxyConst: "libMLCP_gv_mMSkyTempleFirstTempleStartTime_C" },
-      { label: "Temple Phase Cooldown", galaxyConst: "libMLCP_gv_mMSkyTempleTempleCooldown_C" },
+      { label: "Temple Phase Cooldown", galaxyConst: "libMLCP_gv_mMSkyTempleTempleCooldown_C", note: "after all active Temples are done, with a 30s warning" },
       { label: "Temple Warning", galaxyConst: "libMLCP_gv_mMSkyTempleTempleBlessWarningTimeLong_C" },
     ],
     summons: [
@@ -887,10 +866,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Summon Webweavers", description: "Whichever team turns in enough Gems first will unleash the Webweavers to destroy their enemy's defenses.", image: "tomb-of-the-spider-queen-3.jpg" },
     ],
     loop: {
-      objective: "Enemy ranged minions drop 1 Gem, enemy Heroes drop 3.",
-      howToWin: "Turn in Gems at the Altars until your team hits its target. It starts at 50.",
-      reward: "Three Webweavers spawn 15s later, one per lane.",
-      nextRound: "Altars open 15s after the last Webweaver dies.",
+      summary: "Enemy ranged minions drop 1 Gem and enemy Heroes drop 3. Turn in Gems at the Altars. When your team reaches its target, three Webweavers spawn 15s later, one in each lane. The first target is 50 Gems.",
     },
     modPaths: ["tombofthespiderqueen.stormmod"],
     timers: [
@@ -981,10 +957,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Claim Bell Towers", description: "Destroy your enemy's Towers to bring them under your team's control. The more Towers you have, the more damage an altar will do.", image: "towers-of-doom-3.jpg" },
     ],
     loop: {
-      objective: "Heroes can't attack the enemy Core. Only Altars, Sappers and the Headless Horseman damage it.",
-      howToWin: "Capture Altars when they rise.",
-      reward: "Each Altar capture deals 1 Core damage, +1 per Bell Tower your team holds.",
-      nextRound: "Next Altars after the respawn timer below.",
+      summary: "Heroes cannot attack the enemy Core. Capture Altars when they rise. Each capture deals 1 damage to the enemy Core, +1 for each Bell Tower your team holds. Sappers and the Headless Horseman also damage the Core.",
     },
     modPaths: ["towersofdoom.stormmod"],
     campNames: { SiegeCamp1: "Sapper" },
@@ -1086,10 +1059,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Destroy Everything", description: "The Protector's abilities deal incredible damage to structures and Heroes alike. Use it to lay waste to your enemy.", image: "volskaya-foundry-3.jpg" },
     ],
     loop: {
-      objective: "A Capture Point activates in one of 3 spots.",
-      howToWin: "Hold the point until capture hits 100%. Two Heroes then get in the Protector: one drives, one shoots.",
-      reward: "The Triglav Protector, for 50s + 3s per minute of game time.",
-      nextRound: "3:00 after the Protector dies.",
+      summary: "Capture the active Capture Point to 100%. Two Heroes then get in the Triglav Protector: one drives, one shoots. It lasts 50s, +3s per minute of game time.",
     },
     modPaths: ["volskayamechanics.stormmod", "volskayadata.stormmod"],
     campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Heal" },
@@ -1109,7 +1079,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     timers: [
       { label: "First Capture Point Cooldown", galaxyConst: "libVLSK_gv_mechanicInitialSpawnTimerDuration_C" },
-      { label: "Capture Point Cooldown", galaxyConst: "libVLSK_gv_cooldownTimerDuration_C" },
+      { label: "Capture Point Cooldown", galaxyConst: "libVLSK_gv_cooldownTimerDuration_C", note: "starts when the Protector dies; the warning follows" },
       { label: "Capture Warning", galaxyConst: "libVLSK_gv_warningTimerDuration" },
       { label: "Protector Timed Life (base)", seconds: 50, note: "+3s per minute of game time" },
     ],
@@ -1214,14 +1184,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Call Down the Thunder", description: "Launch Nukes to devastate the enemy team's fortifications.", image: "warhead-junction-3.jpg" },
     ],
     loop: {
-      objective: "Warheads spawn across the map in waves.",
-      howToWin: "Pick up a Warhead (5s channel), then fire the Nuke at enemy Structures.",
-      reward: "Each Nuke deals 1750 + 70 per minute to non-Heroes, and 30% max Health to Heroes.",
-      nextRound: "3:05 after the last Warhead of a wave is picked up, with a 30s warning.",
+      summary: "Warheads spawn across the map in waves. Pick one up with a 5s channel, then fire the Nuke at enemy Structures. Each Nuke deals 1750 damage, +70 per minute, to non-Heroes and 30% of max Health to Heroes.",
     },
     modPaths: ["warheadjunction.stormmod", "warheadjunctiondata.stormmod"],
     timers: [
       { label: "First Warheads", galaxyConst: "libMSC2_gv_mMSC2FirstEventDelay_C" },
+      { label: "Next Warheads", seconds: 185, note: "after the last Warhead of a wave is picked up, with a 30s warning" },
       { label: "Pickup Channel", galaxyConst: "libMSC2_gv_mMSC2NukeArmingDuration_C" },
       { label: "Warhead Warning", galaxyConst: "libMSC2_gv_mMSC2EventWarningDelayGasCanister_C" },
       { label: "Interrupted Nuke Cooldown", galaxyConst: "libMSC2_gv_mMSC2NukeInterruptDelay_C" },
@@ -1302,10 +1270,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Generals", description: "Each team’s Core has been replaced by a General who fights against attacking enemies. Destroying a Keep reduces the General’s Armor.", image: "alterac-pass-3.jpg" },
     ],
     loop: {
-      objective: "Capture the enemy Prison Camp with a 3s channel.",
-      howToWin: "Hold the camp until your breakout timer runs out. The first team to finish frees its Cavalry.",
-      reward: "One Cavalry per lane, 15s later. They push toward the enemy General, which loses Armor for every lane you clear.",
-      nextRound: "Random 110-150s, minus 2s per minute of game time (max 60s less).",
+      summary: "Capture the enemy Prison Camp with a 3s channel and hold it until your breakout timer runs out. The first team to finish frees one Cavalry per lane, 15s later. They push toward the enemy General, which loses Armor for each lane your team clears.",
     },
     modPaths: ["alteracpass.stormmod"],
     timers: [
@@ -1421,16 +1386,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Devastate Enemy Forts", description: "Use the Dragon's immense power to level enemy Forts!", image: "dragon-shire-3.jpg" },
     ],
     loop: {
-      objective: "Hold the Sun Shrine (top) and Moon Shrine (bottom).",
-      howToWin: "Channel the Dragon Altar for 3s while your team holds both.",
-      reward: "The Dragon Knight, for 55s + 1s per full 30s of game time.",
-      nextRound: "Shrines return 90s after the Dragon Knight ends.",
+      summary: "Hold the Sun Shrine (top) and Moon Shrine (bottom). While your team holds both, one Hero channels the Dragon Altar for 3s and becomes the Dragon Knight. It lasts 55s, +1s per full 30s of game time.",
     },
     modPaths: ["dragonshire.stormmod"],
     timers: [
       { label: "Shrine Activation Warning", galaxyConst: "libMapM_gv_mMGardensDragonWarningTime_C" },
       { label: "Shrines Activate", galaxyConst: "libMapM_gv_mMGardensDragonDragonTowerStartTime_C" },
-      { label: "Shrine Respawn", galaxyConst: "libMapM_gv_mMGardensDragonDragonTowerRespawnTime_C" },
+      { label: "Shrine Respawn", galaxyConst: "libMapM_gv_mMGardensDragonDragonTowerRespawnTime_C", note: "after the Dragon Knight ends" },
       { label: "Dragon Knight Duration", galaxyConst: "libMapM_gv_mMGardensDragonDragonKnightStartingTime_C" },
     ],
     summons: [
@@ -1496,10 +1458,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Bombard your Enemy", description: "Once a team escorts the payload to its destination, it will fire upon the enemy’s forts!", image: "hanamura-temple-3.jpg" },
     ],
     loop: {
-      objective: "One payload spawns in the middle. Both teams fight over it.",
-      howToWin: "Escort it to your end. Up to 3 allied Heroes near it make it faster.",
-      reward: "The payload fires 12 shots at enemy Structures.",
-      nextRound: "3:00 after a delivery, with a 30s warning.",
+      summary: "A payload spawns in the middle. Escort it to your end. Up to 3 allied Heroes near it make it faster. On delivery it fires 12 shots at enemy Structures.",
     },
     modPaths: ["hanamura.stormmod", "hanamuradata.stormmod"],
     campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Vision" },
@@ -1612,10 +1571,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Zerg Rush", description: "Hold out against the enemy\u2019s Zerg while helping yours. The Zerg will attack Heroes, so engage cautiously.", image: "braxis-holdout-3.jpg" },
     ],
     loop: {
-      objective: "Two beacons activate. Hold both to charge your Holding Cell.",
-      howToWin: "Charge your cell to 100% first. Then both cells open.",
-      reward: "Each team gets a Zerg wave sized by its charge.",
-      nextRound: "2:10 after the last Zerg wave dies.",
+      summary: "Two beacons activate. Hold both to charge your Holding Cell. When one cell reaches 100%, both cells open and each team gets a Zerg wave sized by its charge.",
     },
     modPaths: ["braxisholdout.stormmod", "braxisholdoutdata.stormmod"],
     campAbilityText: {
