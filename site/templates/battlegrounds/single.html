@@ -56,12 +56,6 @@
     </aside>
 
     <div class="bg-body">
-      <div class="hero-level bg-time" data-time-control>
-        <label class="hero-level__label" for="bg-time-slider">Minute</label>
-        <output class="hero-level__value" data-time-display>0</output>
-        <input id="bg-time-slider" class="hero-level__slider" type="range" min="0" max="30" value="0" step="1" data-time-slider>
-      </div>
-
       <div class="bg-top">
         <div class="bg-top__main">
           <section class="bg-group" id="objective">
@@ -123,52 +117,67 @@
         </div>
       </div>
 
-      {% if bg.summons %}
-      <section class="bg-group" id="units">
-        <h2>Units</h2>
-        {{<battlegrounds.unit_table groups={bg.summons} abilities={bg.summonAbilities} />}}
-      </section>
-      {% endif %}
-
-      {% if bg.camps %}
-      <section class="bg-group" id="camps">
-        <h2>Mercenary camps</h2>
-        {{<battlegrounds.unit_table groups={bg.camps} abilities={bg.campAbilities} />}}
-      </section>
-      {% endif %}
-
-      {% for group in ["effects", "structures"] %}
-      {% set cards = bg | get(key=group, default=[]) %}
-      {% if cards %}
-      <section class="bg-group" id="{% if group == "structures" %}core{% else %}effects{% endif %}">
-        <h2>{% if group == "structures" %}Core{% else %}Effects{% endif %}</h2>
-        {% if group == "structures" %}<p class="bg-mechanic-desc">Base Core stats are on the <a href="/structures/#core">Structures</a> page.</p>{% endif %}
-        {% for e in cards %}
-        {% if e.variants %}
-        {% set core = e.variants | first %}
-        {{<battlegrounds.unit_table groups={[e]} abilities={core.abilities} />}}
-        {% else %}
-        <div class="card summon-card">
-          <div class="summon-card__header">
-            <h3 class="summon-card__name">{{ e.label }}</h3>
-            <code class="summon-ability__id" data-datamining>{{ e.id }}</code>
-            {% if e.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.xmlPath }}" data-datamining>XML</a>{% endif %}
-            {% if e.codePath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.codePath }}" data-datamining>Code</a>{% endif %}
+      <div class="bg-scaled">
+        {% if bg.summons or bg.camps %}
+        {% set scaled = bg.summons | default(value=[]) | json_encode ~ bg.camps | default(value=[]) | json_encode ~ bg.effects | default(value=[]) | json_encode ~ bg.structures | default(value=[]) | json_encode %}
+        <div class="bg-section-head">
+          {% if bg.summons %}<h2 id="units">Units</h2>{% else %}<h2 id="camps">Mercenary camps</h2>{% endif %}
+          {% if "perMinute" in scaled %}
+          <div class="hero-level bg-time" data-time-control>
+            <label class="hero-level__label" for="bg-time-slider">Minute</label>
+            <output class="hero-level__value" data-time-display>0</output>
+            <input id="bg-time-slider" class="hero-level__slider" type="range" min="0" max="30" value="0" step="1" data-time-slider>
           </div>
-          <dl class="summon-card__stats">
-            {% if e.damage %}<dt>Damage</dt><dd>{{ e.damage }}</dd>{% elif e.damagePercent %}<dt>Damage</dt><dd>{{ e.damagePercent }}% of max Health</dd>{% endif %}
-            {% if e.radius %}<dt>Radius</dt><dd>{{ e.radius }}</dd>{% endif %}
-            {% if e.period %}<dt>Period</dt><dd>{{ e.period }}s</dd>{% endif %}
-            {% for row in e.rows %}
-            <dt>{{ row.label }}</dt><dd>{{ row.value }}{% if row.note %} <span class="bg-timer-note">{{ row.note }}</span>{% endif %}</dd>
-            {% endfor %}
-          </dl>
+          {% endif %}
         </div>
         {% endif %}
+
+        {% if bg.summons %}
+        {{<battlegrounds.unit_table groups={bg.summons} abilities={bg.summonAbilities} />}}
+        {% if bg.camps %}
+        <section class="bg-group" id="camps">
+          <h2>Mercenary camps</h2>
+          {{<battlegrounds.unit_table groups={bg.camps} abilities={bg.campAbilities} />}}
+        </section>
+        {% endif %}
+        {% elif bg.camps %}
+        {{<battlegrounds.unit_table groups={bg.camps} abilities={bg.campAbilities} />}}
+        {% endif %}
+
+        {% for group in ["effects", "structures"] %}
+        {% set cards = bg | get(key=group, default=[]) %}
+        {% if cards %}
+        <section class="bg-group" id="{% if group == "structures" %}core{% else %}effects{% endif %}">
+          <h2>{% if group == "structures" %}Core{% else %}Effects{% endif %}</h2>
+          {% if group == "structures" %}<p class="bg-mechanic-desc">Base Core stats are on the <a href="/structures/#core">Structures</a> page.</p>{% endif %}
+          {% for e in cards %}
+          {% if e.variants %}
+          {% set core = e.variants | first %}
+          {{<battlegrounds.unit_table groups={[e]} abilities={core.abilities} />}}
+          {% else %}
+          <div class="card summon-card">
+            <div class="summon-card__header">
+              <h3 class="summon-card__name">{{ e.label }}</h3>
+              <code class="summon-ability__id" data-datamining>{{ e.id }}</code>
+              {% if e.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.xmlPath }}" data-datamining>XML</a>{% endif %}
+              {% if e.codePath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.codePath }}" data-datamining>Code</a>{% endif %}
+            </div>
+            <dl class="summon-card__stats">
+              {% if e.damage %}<dt>Damage</dt><dd>{{ e.damage }}</dd>{% elif e.damagePercent %}<dt>Damage</dt><dd>{{ e.damagePercent }}% of max Health</dd>{% endif %}
+              {% if e.radius %}<dt>Radius</dt><dd>{{ e.radius }}</dd>{% endif %}
+              {% if e.period %}<dt>Period</dt><dd>{{ e.period }}s</dd>{% endif %}
+              {% for row in e.rows %}
+              <dt>{{ row.label }}</dt><dd>{{ row.value }}{% if row.note %} <span class="bg-timer-note">{{ row.note }}</span>{% endif %}</dd>
+              {% endfor %}
+            </dl>
+          </div>
+          {% endif %}
+          {% endfor %}
+        </section>
+        {% endif %}
         {% endfor %}
-      </section>
-      {% endif %}
-      {% endfor %}
+
+      </div>
 
       <section class="bg-group" id="dataminer-reference" data-datamining>
         <h2>Dataminer reference</h2>

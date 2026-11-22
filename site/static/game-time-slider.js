@@ -11,7 +11,7 @@ if (slider) {
     brackets: JSON.parse(el.dataset.brackets),
   })).filter((e) => Number.isFinite(e.base));
 
-  const format = (value) => String(Number(value.toFixed(2)));
+  const format = (value) => String(Math.round(value));
 
   const apply = (minute) => {
     if (display) display.textContent = String(minute);
