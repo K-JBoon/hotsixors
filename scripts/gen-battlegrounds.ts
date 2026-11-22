@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
 import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, AbilityStats, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
-import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
+import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type MechanicCodeBlockSpec, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
 import { loadGamestrings, loadMapGamestringPatches } from "./lib/heroes-data.ts";
@@ -59,6 +59,25 @@ const BATTLEGROUND_MODS_DIR = path.join(GAMEDATA_DIR, "heroesmapmods/battlegroun
 const closureOf = modDirs();
 
 const xmlFilesCache = new Map<string, string[]>();
+const timerTime = (s: number) => s >= 90 ? formatSeconds(s) : `${s}s`;
+const timerDisplay = (min: number, max?: number) =>
+  max === undefined ? timerTime(min)
+  : min >= 90 ? `${formatSeconds(min)}-${formatSeconds(max)}`
+  : `${min}-${max}s`;
+
+async function specCodeBlock(label: string, spec?: MechanicCodeBlockSpec): Promise<BattlegroundCodeBlock | undefined> {
+  if (!spec) return undefined;
+  const { galaxyFile, matchPattern, contextLines = 8 } = spec;
+  const src = await readFileSafe(path.join(GAMEDATA_DIR, galaxyFile));
+  if (!src) {
+    console.warn(`  WARNING: code block source file not found: ${galaxyFile}`);
+    return undefined;
+  }
+  const code = extractPatternContext(src, matchPattern, contextLines);
+  if (!code) console.warn(`  WARNING: pattern not found in ${galaxyFile}: ${matchPattern}`);
+  return code ? { label, lang: "galaxy", code } : undefined;
+}
+
 function gamedataXmls(modDir: string): string[] {
   if (!xmlFilesCache.has(modDir)) {
     const root = path.join(modDir, "base.stormdata/gamedata");
@@ -181,31 +200,24 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
   const timers: BattlegroundTimer[] = [];
   for (const tc of cfg.timers) {
-    let val: number | undefined;
-    if (tc.seconds !== undefined) {
-      val = tc.seconds;
-    } else if (tc.galaxyConst) {
-      const entry = allConsts.get(tc.galaxyConst);
-      if (entry === undefined) {
-        console.warn(`  WARNING: constant not found: ${tc.galaxyConst}`);
-        continue;
-      }
-      val = entry.value;
-    } else {
-      console.warn(`  WARNING: timer "${tc.label}" has neither galaxyConst nor seconds`);
+    const val = tc.seconds ?? (tc.galaxyConst ? allConsts.get(tc.galaxyConst)?.value : undefined);
+    if (val === undefined) {
+      console.warn(`  WARNING: timer "${tc.label}" has no value`);
       continue;
     }
-    const timer: BattlegroundTimer = { label: tc.label, seconds: val, display: formatSeconds(val) };
-    if (tc.max !== undefined) Object.assign(timer, { min: val, max: tc.max, displayMin: formatSeconds(val), displayMax: formatSeconds(tc.max) });
-    if (tc.galaxyConst) timer.galaxyConst = tc.galaxyConst;
-    if (tc.note) timer.note = tc.note;
-    timers.push(timer);
+    const consts = [tc.galaxyConst, ...(tc.consts ?? [])].filter((c): c is string => {
+      if (c && !allConsts.has(c)) console.warn(`  WARNING: constant not found: ${c}`);
+      return !!c && allConsts.has(c);
+    });
+    timers.push({
+      label: tc.label,
+      display: timerDisplay(val, tc.max),
+      ...(tc.note ? { note: tc.note } : {}),
+      ...(consts.length ? { consts } : {}),
+    });
   }
 
-  // Build code blocks for the timer constants and their usage.
-  const configuredConsts = cfg.timers
-    .filter(t => t.galaxyConst)
-    .map(t => t.galaxyConst!);
+  const configuredConsts = [...new Set(timers.flatMap(t => t.consts ?? []))];
 
   const codeBlocks: BattlegroundCodeBlock[] = [];
 
@@ -243,6 +255,10 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         }
       }
     }
+  }
+  for (const tc of cfg.timers) {
+    const block = await specCodeBlock(tc.label, tc.codeBlockSpec);
+    if (block) codeBlocks.push(block);
   }
 
   // Pre-load XML sources from the configured mod paths plus the base heroesdata
@@ -555,22 +571,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
   const mechanics: BattlegroundMechanic[] = [];
   for (const ms of cfg.mechanics) {
-    let codeBlock: BattlegroundCodeBlock | undefined;
-    if (ms.codeBlockSpec) {
-      const { galaxyFile, matchPattern, contextLines = 8 } = ms.codeBlockSpec;
-      const absPath = path.join(GAMEDATA_DIR, galaxyFile);
-      const src = await readFileSafe(absPath);
-      if (src) {
-        const code = extractPatternContext(src, matchPattern, contextLines);
-        if (code) {
-          codeBlock = { label: ms.title, lang: "galaxy", code };
-        } else {
-          console.warn(`  WARNING: pattern not found in ${galaxyFile}: ${matchPattern}`);
-        }
-      } else {
-        console.warn(`  WARNING: mechanic source file not found: ${galaxyFile}`);
-      }
-    }
+    const codeBlock = await specCodeBlock(ms.title, ms.codeBlockSpec);
     mechanics.push({
       title: ms.title,
       id: `mechanic-${slugify(ms.title)}`,

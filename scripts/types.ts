@@ -312,14 +312,9 @@ export interface FileTreeNode {
 
 export interface BattlegroundTimer {
   label: string;
-  seconds: number;
-  display: string; // e.g. "2:30"
-  min?: number;
-  max?: number;
-  displayMin?: string;
-  displayMax?: string;
-  galaxyConst?: string; // source constant name
-  note?: string;        // clarifying annotation
+  display: string; // e.g. "2:30", "50-90s"
+  note?: string;
+  consts?: string[]; // source galaxy constants
 }
 
 export interface BattlegroundWeapon {

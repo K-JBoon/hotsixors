@@ -106,31 +106,12 @@
           {% if bg.timers %}
           <div class="panel bg-timers" id="timers">
             <h2>Timers</h2>
-            <table class="table bg-timers-table">
-              <thead>
-                <tr>
-                  <th scope="col">Event</th>
-                  <th scope="col">Duration</th>
-                  <th scope="col">Seconds</th>
-                  <th scope="col" data-datamining>Source</th>
-                </tr>
-              </thead>
+            <table class="table">
               <tbody>
                 {% for t in bg.timers %}
                 <tr>
-                  <td>
-                    {{ t.label }}
-                    {%- if t.note %} <span class="bg-timer-note">{{ t.note }}</span>{% endif -%}
-                  </td>
-                  <td class="bg-timers-table__display">
-                    {%- if t.displayMin %}{{ t.displayMin }}–{{ t.displayMax }}{% else %}{{ t.display }}{% endif -%}
-                  </td>
-                  <td class="bg-timers-table__seconds">
-                    {%- if t.min %}{{ t.min }}–{{ t.max }}s{% else %}{{ t.seconds }}s{% endif -%}
-                  </td>
-                  <td class="bg-timers-table__source" data-datamining>
-                    {%- if t.galaxyConst %}<code>{{ t.galaxyConst }}</code>{% else %}—{% endif -%}
-                  </td>
+                  <th scope="row">{{ t.label }}{% if t.note %}<span class="bg-timer-note">{{ t.note }}</span>{% endif %}</th>
+                  <td class="bg-timer-time">{{ t.display }}</td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -202,9 +183,14 @@
       {% endif %}
       {% endfor %}
 
-      {% if bg.codeBlocks %}
+      {% if bg.timers %}
       <div class="bg-section">
         <h3>Timer Source</h3>
+        <ul class="bg-xml-list">
+          {% for t in bg.timers %}{% if t.consts %}
+          <li>{{ t.label }}: {% for c in t.consts %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</li>
+          {% endif %}{% endfor %}
+        </ul>
         {% for cb in bg.codeBlocks %}
         <div class="bg-code-block">
           <h4 class="bg-code-block__label">{{ cb.label }}</h4>

@@ -85,6 +85,9 @@ a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold)
 .bg-timers { padding: var(--space-sm) var(--space-md); }
 .bg-timers > h2 { margin-bottom: var(--space-xs); font-size: var(--text-md); }
 .bg-timers .table { width: 100%; }
+.bg-timers th { font-weight: 600; }
+.bg-timers .bg-timer-note { display: block; margin-top: 2px; color: var(--text-muted); font-size: var(--text-sm); font-weight: 400; }
+.bg-timers .bg-timer-time { text-align: right; vertical-align: top; white-space: nowrap; font-family: monospace; font-weight: 700; }
 .bg-group > h2 { margin-top: 0; margin-bottom: var(--space-md); border-bottom: 1px solid var(--border-dim); padding-bottom: var(--space-xs); }
 
 .bg-section { margin-top: var(--space-lg); }
@@ -98,8 +101,6 @@ a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold)
 .bg-facts-wrap .table { width: auto; }
 .bg-facts th { color: var(--text-muted); font-weight: 500; white-space: nowrap; padding-right: var(--space-xl); }
 
-.bg-timers-table__display { font-family: monospace; font-size: var(--text-md); font-weight: 600; }
-.bg-timers-table__seconds { color: var(--text-muted); font-size: var(--text-sm); }
 
 .summon-card {
   padding: var(--space-md) var(--space-lg);

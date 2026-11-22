@@ -6,8 +6,11 @@ interface TimerConfig {
   seconds?: number;
   /** Upper bound in seconds; `seconds` is the lower bound. */
   max?: number;
-  /** Optional annotation shown alongside the timer value. */
+  /** Optional annotation shown below the label. */
   note?: string;
+  /** Other constants the value or note derives from. */
+  consts?: string[];
+  codeBlockSpec?: MechanicCodeBlockSpec;
 }
 
 const ZERG_RELEASE_SCALING = { label: "On release", summary: "Scales again by game minutes" };
@@ -84,7 +87,7 @@ export interface EffectCardConfig {
   code?: { galaxyFile: string; fn: string };
 }
 
-interface MechanicCodeBlockSpec {
+export interface MechanicCodeBlockSpec {
   /** Path relative to GAMEDATA_DIR root. */
   galaxyFile: string;
   /** Substring to search for. Matching lines plus context are extracted. */
@@ -172,9 +175,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["battlefieldofeternity.stormmod", "heavenhell.stormmod"],
     timers: [
-      { label: "First Immortal Spawn", galaxyConst: "libMLBD_gv_mMBossDuelInitialDelay_C" },
-      { label: "Immortal Respawn", galaxyConst: "libMLBD_gv_mMBossDuelEventCooldown_C", note: "after the pushing Immortal dies" },
-      { label: "Spawn Warning", galaxyConst: "libMLBD_gv_mMBossDuelWarningDelayLong_C" },
+      { label: "Immortals", galaxyConst: "libMLBD_gv_mMBossDuelInitialDelay_C", consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "Warning at 2:30" },
+      { label: "Next Immortals", galaxyConst: "libMLBD_gv_mMBossDuelEventCooldown_C", consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "After the pushing Immortal dies. Warning 30s before" },
     ],
     summons: [
       {
@@ -266,8 +268,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["blackheartsbay.stormmod"],
     timers: [
-      { label: "First Chest Spawn", galaxyConst: "libBBAY_gv_mMBBCannonballsTreasureChestFirstTimerDur_C" },
-      { label: "Chest Respawn", galaxyConst: "libBBAY_gv_mMBBCannonballsTreasureChestTimerMid_C2", note: "after the last chest of a round breaks" },
+      { label: "First chest", galaxyConst: "libBBAY_gv_mMBBCannonballsTreasureChestFirstTimerDur_C" },
+      { label: "Next chests", galaxyConst: "libBBAY_gv_mMBBCannonballsTreasureChestTimerMid_C2", note: "After the last chest of a round breaks. Paused while Blackheart fires" },
     ],
     summons: [],
     structures: [
@@ -331,7 +333,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           ["Round 1", "1 chest"],
           ["Rounds 2-4", "2 chests"],
           ["Round 5+", "3 chests"],
-          ["Next round", "3:00 after the last chest breaks. Paused while Blackheart fires."],
         ],
         codeBlockSpec: {
           galaxyFile: BBAY,
@@ -363,11 +364,21 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["cursedhollow.stormmod"],
     timers: [
-      { label: "First Tribute Spawn", seconds: 180, note: "warning appears 30s earlier" },
-      { label: "Tribute Respawn", galaxyConst: "libMapM_gv_mMRavenTributeSpawnTime_C", note: "±20s" },
-      { label: "Post-Curse Tribute", seconds: 120, note: "2:00-2:40 after curse ends" },
-      { label: "Curse Duration", galaxyConst: "libMapM_gv_mMRavenCurseDuration_C" },
-      { label: "Tribute Warning", galaxyConst: "libMapM_gv_mMRavenSpawnWarningTimerTime_C" },
+      { label: "First Tribute", seconds: 180, consts: ["libMapM_gv_mMRavenSpawnWarningTimerTime_C"], note: "Spot shown at 2:30" },
+      {
+        label: "Next Tribute",
+        galaxyConst: "libMapM_gv_mMRavenTributeSpawnTime_C",
+        seconds: 50,
+        max: 90,
+        note: "After a pickup. Spot shown 15s after",
+        codeBlockSpec: {
+          galaxyFile: MAPM,
+          matchPattern: "mMRavenTributeSpawnTimeVariance * -1",
+          contextLines: 8,
+        },
+      },
+      { label: "Curse", galaxyConst: "libMapM_gv_mMRavenCurseDuration_C" },
+      { label: "Tribute after Curse", seconds: 120, max: 160, note: "Spot shown 30s after the Curse" },
     ],
     summons: [],
     structures: [
@@ -382,19 +393,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
     ],
     mechanics: [
-      {
-        title: "Tribute timing",
-        rows: [
-          ["After a pickup", "50-90s"],
-          ["After a Curse", "2:00-2:40"],
-          ["Spot revealed", "15s after a pickup, 30s after a Curse"],
-        ],
-        codeBlockSpec: {
-          galaxyFile: MAPM,
-          matchPattern: "mMRavenTributeSpawnTimeVariance * -1",
-          contextLines: 8,
-        },
-      },
       {
         title: "Tribute spawn location",
         intro: "A Tribute never spawns on the same spot twice in a row. 3 in a row never all spawn in the same row, and no two in a set of 3 share a column.",
@@ -412,7 +410,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "The Curse",
         intro: "Enemy Towers, Forts and Keeps stop shooting and their lane minions drop to 1 Health. Only the cursing team resets its Tributes, so a team at 2 only needs 1 more next round.",
         rows: [
-          ["Duration", "70s"],
           ["Per Tribute", "1 Regen Globe for the team that took it"],
         ],
         codeBlockSpec: {
@@ -438,9 +435,19 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["gardenofterror.stormmod", "gardenofterrordata.stormmod"],
     timers: [
-      { label: "Laning Phase", galaxyConst: "libGRDN_gv_laningTimeAtGameStart_C", note: "warning starts here, Seeds spawn 30s later" },
-      { label: "Objective Warning Lead", galaxyConst: "libGRDN_gv_seedSpawnTime_C", note: "time from warning to Seed spawn" },
-      { label: "Next Seed", seconds: 90, max: 120, note: "after the last Terror dies" },
+      { label: "First Seed", seconds: 150, consts: ["libGRDN_gv_laningTimeAtGameStart_C", "libGRDN_gv_seedSpawnTime_C"], note: "Warning at 2:00" },
+      {
+        label: "Next Seed",
+        seconds: 50,
+        max: 80,
+        note: "After a pickup",
+        codeBlockSpec: {
+          galaxyFile: GRDN,
+          matchPattern: "fixed libGRDN_gf_RandomCursedPacingSeedSpawnDelay",
+          contextLines: 10,
+        },
+      },
+      { label: "Seed after Terrors", seconds: 90, max: 120, note: "After the last Terror dies" },
     ],
     summons: [
       {
@@ -473,25 +480,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Collecting Seeds",
         intro: "Shamblers guard each Seed. Kill them or pull them away, then channel the Seed. Taking it kills the Shamblers that are left.",
         rows: [
-          ["First objective", "2:30, after a 30s warning"],
           ["Channel", "6s"],
           ["On pickup", "1 Regen Globe"],
         ],
         codeBlockSpec: {
           galaxyFile: GRDN,
           matchPattern: "libGRDN_gv_seedsCollected[lv_team] >= libGRDN_gv_seedsNeeded_C",
-          contextLines: 10,
-        },
-      },
-      {
-        title: "Seed respawn delay",
-        rows: [
-          ["After a pickup", "50-80s"],
-          ["After the last Terror dies", "90-120s"],
-        ],
-        codeBlockSpec: {
-          galaxyFile: GRDN,
-          matchPattern: "fixed libGRDN_gf_RandomCursedPacingSeedSpawnDelay",
           contextLines: 10,
         },
       },
@@ -550,10 +544,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     modPaths: ["hauntedmines.stormmod"],
     campNames: { SiegeCamp1: "Sapper" },
     timers: [
-      { label: "First Mine Warning", galaxyConst: "libMHtM_gv_mMUnderworldStartTime_C" },
-      { label: "Mine Cooldown", galaxyConst: "libMHtM_gv_mMUnderworldEventCooldown_C", note: "starts when both lane Golems die; runs 12s shorter, then prep starts" },
-      { label: "Prep Phase", galaxyConst: "libMHtM_gv_mMUnderworldPrepDuration_C" },
-      { label: "Golem Summon Delay", galaxyConst: "libMHtM_gv_mMUnderworldSummonedBossDuration_C" },
+      { label: "Mines open", seconds: 180, consts: ["libMHtM_gv_mMUnderworldStartTime_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], note: "Warning at 2:30" },
+      { label: "Lane Golems", galaxyConst: "libMHtM_gv_mMUnderworldSummonedBossDuration_C", note: "After the mines event ends" },
+      { label: "Next mines", seconds: 120, consts: ["libMHtM_gv_mMUnderworldEventCooldown_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], note: "After both lane Golems die. Warning 30s before" },
     ],
     summons: [
       {
@@ -629,9 +622,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["infernalshrines.stormmod", "infernalshrinesdata.stormmod"],
     timers: [
-      { label: "First Shrine Activation", seconds: 180, note: "after a 30s warning" },
-      { label: "Next Shrine Delay", galaxyConst: "libMSHE_gv_mMDiabloShrinesShrineTimerDuration_C", note: "restarts when the Punisher dies" },
-      { label: "Shrine Warning", galaxyConst: "libMSHE_gv_mMDiabloShrineWarningTimerLong_C" },
+      { label: "First Shrine", seconds: 180, consts: ["libMSHE_gv_mMDiabloShrineWarningTimerLong_C"], note: "Warning at 2:30" },
+      { label: "Next Shrine", galaxyConst: "libMSHE_gv_mMDiabloShrinesShrineTimerDuration_C", note: "After the Punisher dies" },
     ],
     summons: [
       {
@@ -752,9 +744,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["skytemple.stormmod", "skytempledata.stormmod"],
     timers: [
-      { label: "First Temple", galaxyConst: "libMLCP_gv_mMSkyTempleFirstTempleStartTime_C" },
-      { label: "Temple Phase Cooldown", galaxyConst: "libMLCP_gv_mMSkyTempleTempleCooldown_C", note: "after all active Temples are done, with a 30s warning" },
-      { label: "Temple Warning", galaxyConst: "libMLCP_gv_mMSkyTempleTempleBlessWarningTimeLong_C" },
+      { label: "First Temples", galaxyConst: "libMLCP_gv_mMSkyTempleFirstTempleStartTime_C", consts: ["libMLCP_gv_mMSkyTempleTempleBlessWarningTimeLong_C"], note: "Warning at 2:30" },
+      { label: "Next Temples", galaxyConst: "libMLCP_gv_mMSkyTempleTempleCooldown_C", consts: ["libMLCP_gv_mMSkyTempleTempleBlessWarningTimeLong_C"], note: "After all active Temples are done. Warning 30s before" },
     ],
     summons: [
       {
@@ -870,9 +861,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["tombofthespiderqueen.stormmod"],
     timers: [
-      { label: "First Altar Activation", galaxyConst: "libMSOC_gv_mMTombSpiderQueenTreasureChestEventDelay_C" },
-      { label: "Altar Reactivation", galaxyConst: "libMSOC_gv_mMTombSpiderQueenPostAuraWaitTime_C", note: "after all Webweavers die" },
-      { label: "Webweaver Summon Delay", galaxyConst: "libMSOC_gv_mMTombSpiderQueenSoulEaterSummonTime" },
+      { label: "Altars", galaxyConst: "libMSOC_gv_mMTombSpiderQueenTreasureChestEventDelay_C" },
+      { label: "Webweavers", galaxyConst: "libMSOC_gv_mMTombSpiderQueenSoulEaterSummonTime", note: "After the turn-in" },
+      { label: "Altars reopen", galaxyConst: "libMSOC_gv_mMTombSpiderQueenPostAuraWaitTime_C", note: "After the last Webweaver dies" },
     ],
     summons: [
       {
@@ -916,8 +907,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Webweaver wave",
         rows: [
-          ["Spawn", "3, one per lane, 15s after the turn-in"],
-          ["Altars", "Closed while Webweavers live. Open 15s after the last one dies."],
+          ["Spawn", "3, one per lane"],
+          ["Altars", "Closed while Webweavers live"],
         ],
         codeBlockSpec: {
           galaxyFile: MSOC,
@@ -962,10 +953,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     modPaths: ["towersofdoom.stormmod"],
     campNames: { SiegeCamp1: "Sapper" },
     timers: [
-      { label: "First Altars", galaxyConst: "libMTOD_gv_mMToDScoringEventDelay_C" },
-      { label: "Altar Respawn", galaxyConst: "libMTOD_gv_mMToDAltarRespawnDelay_C" },
-      { label: "Altar Warning", galaxyConst: "libMTOD_gv_mMToDScoringAltarWarningTime_C" },
-      { label: "Phase 2 Activates", galaxyConst: "libMTOD_gv_mMToDPhaseTwoDelay_C" },
+      { label: "First Altars", galaxyConst: "libMTOD_gv_mMToDScoringEventDelay_C", consts: ["libMTOD_gv_mMToDScoringAltarWarningTime_C"], note: "Warning at 2:30" },
+      { label: "Next Altars", galaxyConst: "libMTOD_gv_mMToDAltarRespawnDelay_C", consts: ["libMTOD_gv_mMToDScoringAltarWarningTime_C"], note: "Warning 30s before" },
+      { label: "Waygates open", galaxyConst: "libMTOD_gv_mMToDPhaseTwoDelay_C", note: "Delayed until the current Altar round ends" },
     ],
     summons: [],
     effects: [
@@ -1007,7 +997,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         intro: "Destroy an enemy Fort and its town switches sides and rebuilds as yours.",
         rows: [
           ["Bell Towers", "Forts until the Waygates open, then Keeps"],
-          ["Waygates", "Usually 12:00. They wait for the current Altar round to end."],
         ],
         codeBlockSpec: {
           galaxyFile: MTOD,
@@ -1078,10 +1067,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
     },
     timers: [
-      { label: "First Capture Point Cooldown", galaxyConst: "libVLSK_gv_mechanicInitialSpawnTimerDuration_C" },
-      { label: "Capture Point Cooldown", galaxyConst: "libVLSK_gv_cooldownTimerDuration_C", note: "starts when the Protector dies; the warning follows" },
-      { label: "Capture Warning", galaxyConst: "libVLSK_gv_warningTimerDuration" },
-      { label: "Protector Timed Life (base)", seconds: 50, note: "+3s per minute of game time" },
+      { label: "First Capture Point", seconds: 180, consts: ["libVLSK_gv_mechanicInitialSpawnTimerDuration_C", "libVLSK_gv_warningTimerDuration"], note: "Warning at 2:30" },
+      { label: "Protector", seconds: 50, note: "+3s per minute of game time. 80s at 10:00" },
+      { label: "Next Capture Point", seconds: 180, consts: ["libVLSK_gv_cooldownTimerDuration_C", "libVLSK_gv_warningTimerDuration"], note: "After the Protector dies. Warning 30s before" },
     ],
     summons: [
       {
@@ -1149,7 +1137,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Triglav Protector: pilot",
         intro: "The pilot moves the Protector and uses Charge, Rocket Fist and Shield Emitter. The timer starts when it spawns and keeps running while it is empty.",
         rows: [
-          ["Duration", "50s + 3s per minute of game time, e.g. 80s at 10:00"],
           ["Basic Attack", "130 damage every 1.25s in 2 range. Double damage to Structures."],
           ["Charge", "0.5s cast, charges a target within 10 range and deals 160 damage within 2 range on arrival. Non-Heroes take 960. 8s cooldown."],
           ["Rocket Fist", "Fist in a line up to 16 range. 150 damage to the first Hero or Structure hit. Heroes are stunned and pushed for 0.5s to 1.94s (longer when closer). Structures are disabled for 4s. Minions in its path die. 14s cooldown."],
@@ -1188,12 +1175,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["warheadjunction.stormmod", "warheadjunctiondata.stormmod"],
     timers: [
-      { label: "First Warheads", galaxyConst: "libMSC2_gv_mMSC2FirstEventDelay_C" },
-      { label: "Next Warheads", seconds: 185, note: "after the last Warhead of a wave is picked up, with a 30s warning" },
-      { label: "Pickup Channel", galaxyConst: "libMSC2_gv_mMSC2NukeArmingDuration_C" },
-      { label: "Warhead Warning", galaxyConst: "libMSC2_gv_mMSC2EventWarningDelayGasCanister_C" },
-      { label: "Interrupted Nuke Cooldown", galaxyConst: "libMSC2_gv_mMSC2NukeInterruptDelay_C" },
-      { label: "Damage Scaling Interval", galaxyConst: "libMSC2_gv_mMSC2NukeDamageScalingDelay_C" },
+      { label: "First Warheads", galaxyConst: "libMSC2_gv_mMSC2FirstEventDelay_C", consts: ["libMSC2_gv_mMSC2EventWarningDelayGasCanister_C"], note: "Warning at 2:30" },
+      { label: "Pickup channel", galaxyConst: "libMSC2_gv_mMSC2NukeArmingDuration_C" },
+      { label: "Nuke cooldown", galaxyConst: "libMSC2_gv_mMSC2NukeInterruptDelay_C", note: "After CC interrupts a launch" },
+      { label: "Next Warheads", seconds: 185, consts: ["libMSC2_gv_mMSC2RepeatEventDelay_C", "libMSC2_gv_mMSC2EventWarningDelayGasCanister_C", "libMSC2_gv_mMSC2NukeExpireDuration_C"], note: "After the last Warhead of a wave is picked up. Warning 30s before" },
+      { label: "Nuke damage step", galaxyConst: "libMSC2_gv_mMSC2NukeDamageScalingDelay_C" },
     ],
     summons: [],
     effects: [
@@ -1211,9 +1197,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Arming and interrupts",
         rows: [
-          ["Pickup", "5s channel"],
           ["After pickup", "Nuke locked for 5s"],
-          ["CC during launch", "5s cooldown"],
         ],
         codeBlockSpec: {
           galaxyFile: MSC2,
@@ -1241,7 +1225,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         rows: [
           ["Most waves", "2 Warheads in 2 different lanes. The empty lane never repeats twice in a row."],
           ["Waves 1 and 4", "2 Warheads in one lane, plus middle Warheads in other lanes. Usually 3 total."],
-          ["Next wave", "3:05 after the last Warhead is picked up, with a 30s warning"],
         ],
         codeBlockSpec: {
           galaxyFile: MSC2,
@@ -1274,13 +1257,18 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["alteracpass.stormmod"],
     timers: [
-      { label: "Capture Time (Round 1)", galaxyConst: "libMMAP_gv_captureFlagVictoryTimeGoalStart_C" },
-      { label: "Capture Time Increment", galaxyConst: "libMMAP_gv_captureFlagVictoryTimeGoalTimeIncrement_C" },
-      { label: "Capture Time (Max)", galaxyConst: "libMMAP_gv_captureFlagVictoryTimeGoalMax_C" },
-      { label: "Hero Channel", galaxyConst: "libMMAP_gv_heroTimeToCap_C" },
-      { label: "Guard Retake Channel", galaxyConst: "libMMAP_gv_minionTimeToCap_C" },
-      { label: "Defender Respawn", galaxyConst: "libMMAP_gv_defenderRespawnTime_C" },
-      { label: "Prison Camp Respawn", galaxyConst: "libMMAP_gv_eventRespawnDurationMin_C", note: "110-150s, -2s per minute of game time" },
+      { label: "Hero channel", galaxyConst: "libMMAP_gv_heroTimeToCap_C" },
+      {
+        label: "Breakout",
+        galaxyConst: "libMMAP_gv_captureFlagVictoryTimeGoalStart_C",
+        max: 55,
+        consts: ["libMMAP_gv_captureFlagVictoryTimeGoalTimeIncrement_C", "libMMAP_gv_captureFlagVictoryTimeGoalMax_C"],
+        note: "25s in round 1, +10s per round",
+      },
+      { label: "Guards retake", galaxyConst: "libMMAP_gv_minionTimeToCap_C", note: "Channel" },
+      { label: "Guard respawn", galaxyConst: "libMMAP_gv_defenderRespawnTime_C" },
+      { label: "Cavalry", seconds: 15, note: "After the breakout" },
+      { label: "Prison Camp respawn", galaxyConst: "libMMAP_gv_eventRespawnDurationMin_C", max: 150, note: "-2s per minute of game time" },
     ],
     summons: [
       {
@@ -1326,11 +1314,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Prison Camp capture",
         intro: "Channel the enemy camp to start your breakout, then keep the enemy off it until the timer runs out. They stop it by channeling the camp back.",
-        rows: [
-          ["Hero channel", "3s"],
-          ["Breakout timer", "25s, +10 per round, max 55"],
-          ["Guards retake", "10s channel"],
-        ],
+        rows: [],
         codeBlockSpec: {
           galaxyFile: MMAP,
           matchPattern: "lv_victoryProgress -= libMMAP_gv_captureFlagCheckPeriod_C",
@@ -1341,7 +1325,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Guards",
         rows: [
           ["Per camp", "1 in round 1, +1 per round, max 4"],
-          ["Respawn", "5s"],
         ],
         codeBlockSpec: {
           galaxyFile: MMAP,
@@ -1353,7 +1336,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Cavalry",
         rows: [
           ["Count", "3, one per lane"],
-          ["Delay", "15s after the breakout"],
           ["Aura", "Allied Heroes within 6.75: +10% damage, +30% Movement Speed"],
           ["Minions", "Nearby allied minions move faster"],
         ],
@@ -1390,10 +1372,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["dragonshire.stormmod"],
     timers: [
-      { label: "Shrine Activation Warning", galaxyConst: "libMapM_gv_mMGardensDragonWarningTime_C" },
-      { label: "Shrines Activate", galaxyConst: "libMapM_gv_mMGardensDragonDragonTowerStartTime_C" },
-      { label: "Shrine Respawn", galaxyConst: "libMapM_gv_mMGardensDragonDragonTowerRespawnTime_C", note: "after the Dragon Knight ends" },
-      { label: "Dragon Knight Duration", galaxyConst: "libMapM_gv_mMGardensDragonDragonKnightStartingTime_C" },
+      { label: "Shrines", seconds: 90, consts: ["libMapM_gv_mMGardensDragonDragonTowerStartTime_C", "libMapM_gv_mMGardensDragonWarningTime_C"], note: "Warning at 1:00" },
+      { label: "Dragon Knight", galaxyConst: "libMapM_gv_mMGardensDragonDragonKnightStartingTime_C", note: "+1s per full 30s of game time. 75s at 10:00, 76s at 10:30" },
+      { label: "Next Shrines", seconds: 120, consts: ["libMapM_gv_mMGardensDragonDragonTowerRespawnTime_C", "libMapM_gv_mMGardensDragonWarningTime_C"], note: "After the Dragon Knight ends. Warning 30s before" },
     ],
     summons: [
       {
@@ -1434,7 +1415,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Dragon Knight",
         intro: "One Hero controls the Dragon Knight. It is permanently Unstoppable. Its Basic Attack and Flame Breath deal double damage to minions, mercs and Structures, and it takes 60% less damage from defensive Structures.",
         rows: [
-          ["Duration", "55s + 1s per full 30s of game time, e.g. 75s at 10:00 and 76s at 10:30"],
           ["Flame Breath", "60° cone out to 10 range for 85 damage. The ground then burns for 10 damage every 0.25s for 4s (160 total). 6s cooldown."],
           ["Savage Charge", "Targets an enemy Hero within 7 range. After 0.625s it charges, deals 450 damage and knocks the Hero far back. Can't target minions, summons or Structures. 10s cooldown."],
           ["Death", "Knocks back enemies within 8 range"],
@@ -1463,7 +1443,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     modPaths: ["hanamura.stormmod", "hanamuradata.stormmod"],
     campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Vision" },
     timers: [
-      { label: "Payload Cooldown", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "from gates open or the last delivery; includes the 30s warning" },
+      { label: "First payload", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "Warning at 2:30" },
+      { label: "Next payload", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "After a delivery. Warning 30s before" },
     ],
     summons: [
       {
@@ -1578,14 +1559,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       TerranArchangelBulletstorm: "Unleash a hail of bullets in a line in front of the caster, dealing {Effect:TerranArchangelDefenderBulletstormImpactDamage.Amount} damage over {Persistent:TerranArchangelDefenderBulletstormCreateDamagePersistent}s.",
     },
     timers: [
-      { label: "First Beacons", seconds: 90, note: "a 1:00 timer plus the 30-second warning" },
-      { label: "Beacon Cycle", galaxyConst: "libSCHO_gv_mMHO_AttackEventDuration_C", note: "starts when the previous Zerg wave dies; the warning follows" },
-      { label: "Beacon Warning", galaxyConst: "libSCHO_gv_mMHO_AttackEventWarningDuration_C" },
-      { label: "Beacon Capture", galaxyConst: "libSCHO_gv_mMHO_CapturePointCaptureTime_C", note: "doubled against a beacon the enemy holds" },
-      { label: "Drop Pod Cooldown", galaxyConst: "libSCHO_gv_zergDropPodCooldownTime_C", note: "per team" },
-      { label: "Regeneration Globes", galaxyConst: "libSCHO_gv_mMHO_RegenGlobeCoolupTime_C" },
-      { label: "First Boss Spawn", seconds: 300 },
-      { label: "Boss Respawn", seconds: 250 },
+      { label: "First beacons", seconds: 90, consts: ["libSCHO_gv_mMHO_FirstAttackEventDuration_C", "libSCHO_gv_mMHO_AttackEventWarningDuration_C"], note: "Warning at 1:00" },
+      { label: "Beacon capture", galaxyConst: "libSCHO_gv_mMHO_CapturePointCaptureTime_C", note: "6s against an enemy beacon, back through neutral" },
+      { label: "Drop Pod", galaxyConst: "libSCHO_gv_zergDropPodCooldownTime_C", note: "Cooldown per team" },
+      { label: "Next beacons", seconds: 130, consts: ["libSCHO_gv_mMHO_AttackEventDuration_C", "libSCHO_gv_mMHO_AttackEventWarningDuration_C"], note: "After the Zerg waves die. Warning 30s before" },
+      { label: "Archangel", seconds: 300 },
+      { label: "Next Archangel", seconds: 250, note: "After capture" },
+      { label: "Regen Globes", galaxyConst: "libSCHO_gv_mMHO_RegenGlobeCoolupTime_C" },
     ],
     summons: [
       {
@@ -1615,10 +1595,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Beacons",
         intro: "Your cell only charges while your team holds both beacons. If each team holds one, neither cell charges.",
-        rows: [
-          ["Neutral beacon", "3s"],
-          ["Enemy beacon", "6s (back through neutral)"],
-        ],
+        rows: [],
         codeBlockSpec: {
           galaxyFile: SCHO,
           matchPattern: "int libSCHO_gf_MMHOGetHiveControlBeaconOwners ()",
@@ -1644,7 +1621,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           ["Per charge", "Baneling per 10%, Hydralisk per 24%, Guardian per 30%, Ultralisk per 45% (max 2 extra)"],
           ["Full cell", "6 Zerglings, 10 Banelings, 4 Hydralisks, 3 Guardians, 3 Ultralisks"],
           ["40% cell", "6 Zerglings, 4 Banelings, 1 Hydralisk, 1 Guardian, 1 Ultralisk"],
-          ["Drop Pod", "3 Zerglings + 1 Hydralisk near a Guardian or Ultralisk's target, every 13s, no cap"],
+          ["Drop Pod", "3 Zerglings + 1 Hydralisk near a Guardian or Ultralisk's target, no cap"],
         ],
         codeBlockSpec: {
           galaxyFile: SCHO,
@@ -1674,8 +1651,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Archangel",
         intro: "The captured Archangel pushes a lane. Its gun can't target Heroes, but its Mortar and Bulletstorm hit them. Its Health and ability damage depend on the game time when it spawns.",
         rows: [
-          ["Spawn", "5:00"],
-          ["Respawn", "250s after capture"],
           ["Lane", "Enemy lane with a living Fort first, then most Structure Health. Keep towns if both Forts are gone. Ties pick at random."],
           ["Basic Attack", "25 damage every 0.0625s at 4 range. Double damage to minions and mercs. Can't target Heroes."],
           ["Mortar", "Every 3s at one enemy between 3.5 and 9 range, never Structures. About 1s later, 250 damage in 1.5 range. Double damage to minions and mercs."],
