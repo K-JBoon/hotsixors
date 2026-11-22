@@ -187,7 +187,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Devastate Forts", description: "Rally to your immortal as he wreaks havoc on the enemy's forts!", image: "battlefield-of-eternity-3.jpg" },
     ],
     loop: {
-      summary: "Help your Immortal kill the enemy Immortal in the middle. The winning Immortal pushes the enemy lane with the most Structure Health left. Its leftover Health becomes a Shield.",
+      summary: "Help your Immortal kill the enemy Immortal in the center of the map. The winning Immortal pushes the enemy lane with the most Structure Health left. Its leftover Health becomes a Shield.",
     },
     modPaths: ["battlefieldofeternity.stormmod", "heavenhell.stormmod"],
     timers: [
@@ -437,7 +437,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Garden Terrors", description: "Garden Terrors disable enemy towers and forts, so fight alongside them!", image: "garden-of-terror-3.jpg" },
     ],
     loop: {
-      summary: "Clear the Shamblers that guard a Seed, then channel the Seed. The first team to 3 Seeds gets three Garden Terrors, one in each lane.",
+      summary: "Each Seed spawns with 4 Shamblers. Channel the Seed to collect it. The first team to 3 Seeds gets three Garden Terrors, one in each lane.",
     },
     modPaths: ["gardenofterror.stormmod", "gardenofterrordata.stormmod"],
     timers: [
@@ -732,7 +732,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Defend the Temples", description: "Guardians will try to wrest control of their Temples from your team. Hold them off to keep the Temple's power for yourselves!", image: "sky-temple-3.jpg" },
     ],
     loop: {
-      summary: "1 or 2 Temples activate. Stand on a Temple to capture it. It fires up to 45 shots at enemy Structures while your team holds it uncontested. Guardians spawn to take it back.",
+      summary: "1 or 2 Temples activate. Stand on a Temple to capture it. It fires up to 45 shots at enemy Structures while your team holds it uncontested. Temple Defenders spawn to take it back.",
     },
     modPaths: ["skytemple.stormmod", "skytempledata.stormmod"],
     timers: [
@@ -1234,7 +1234,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
               {
                 behaviorId: "WarchiefAlive",
                 name: "Town Armor",
-                text: "+{Behavior:WarchiefAlive.ArmorModification@AllArmorBonus} Armor for each lane that still has a living town. All {Behavior:WarchiefAlive.MaxStackCount} lanes count at the start.",
+                text: "+{Behavior:WarchiefAlive.ArmorModification@AllArmorBonus} Armor for each lane that still has a living town.",
               },
             ],
           },
