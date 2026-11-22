@@ -415,9 +415,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         label: "Next Tribute",
         galaxyConst: "libMapM_gv_mMRavenTributeSpawnTime_C",
-        seconds: 50,
-        max: 90,
-        note: "After a pickup. Spot shown 15s after",
+        seconds: 52,
+        max: 92,
+        note: "After a pickup. Spot shown 15s after. Tribute appears 30s before",
         codeBlockSpec: {
           galaxyFile: MAPM,
           matchPattern: "mMRavenTributeSpawnTimeVariance * -1",
@@ -425,7 +425,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       { label: "Curse", galaxyConst: "libMapM_gv_mMRavenCurseDuration_C" },
-      { label: "Tribute after Curse", seconds: 120, max: 160, note: "Spot shown 30s after the Curse" },
+      { label: "Tribute after Curse", seconds: 122, max: 162, note: "After the Curse ends. Spot shown 30s after. Tribute appears 30s before" },
     ],
     summons: [],
     core: {
