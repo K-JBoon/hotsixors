@@ -116,7 +116,7 @@ export function renderGameStringMarkup(text: string): string {
   let html = "";
   let index = 0;
   let openSpans = 0;
-  const tagPattern = /<[^>]+>/g;
+  const tagPattern = /<+\/?[a-z][^<>]*>/gi;
   let match: RegExpExecArray | null;
 
   while ((match = tagPattern.exec(text)) !== null) {

@@ -21,7 +21,7 @@ import { webpSize } from "./lib/webp.ts";
 import { frontmatter } from "./lib/frontmatter.ts";
 import { runScript } from "./lib/script.ts";
 import { plateCrop } from "./lib/plate-crop.ts";
-import { buildAbilityIndex, descHtml, extractAbilities, faceAbils, fillRefs, markDamage } from "./lib/ability-text.ts";
+import { buildAbilityIndex, descHtml, extractAbilities, faceAbils, fillRefs, gameText, markDamage } from "./lib/ability-text.ts";
 import { stripMarkup } from "./lib/gamestrings.ts";
 import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
@@ -194,7 +194,7 @@ const mergeXmlStats = (layers: XmlStats[]): XmlStats =>
 const NO_STATS: AbilityStats = { ...NO_XML_STATS, range: null, radius: null, width: null, dashSpeed: null, missileSpeed: null };
 
 const showsDamage = (text: string | null): boolean =>
-  text !== null && /\d[\d.,]*%?\s+(?:\w+\s+)?damage/i.test(text.replace(/\uE000([^\uE001\uE002]*)[^\uE001]*\uE001/g, "$1"));
+  text !== null && /\d[\d.,]*%?\s+(?:\w+\s+)?damage/i.test(stripMarkup(text).replace(/\uE000([^\uE001\uE002]*)[^\uE001]*\uE001/g, "$1"));
 
 const hasStats = (stats: AbilityStats): boolean =>
   Object.entries(stats).some(([key, value]) => key !== "sources" && value !== null);
@@ -428,7 +428,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const face = inherited("CAbil", "CmdButtonArray", "DefaultButtonFace") ?? inherited("CBehavior", "Face") ?? id;
     const button = (field: string) => strings.map(s => s.get(`Button/${field}/${face}`)).find(Boolean);
     const entry = abilityIndex.get(face);
-    return { abil: id, text: { id: face, name: (entry?.name ?? button("Name"))?.trim() ?? null, fullDesc: stripMarkup(entry?.full ?? button("Tooltip") ?? "") || null, slot: null } };
+    return { abil: id, text: { id: face, name: (entry?.name ?? button("Name"))?.trim() ?? null, fullDesc: gameText(entry?.full ?? button("Tooltip")), slot: null } };
   };
 
   const processVariant = async (

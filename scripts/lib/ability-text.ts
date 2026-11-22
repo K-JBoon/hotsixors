@@ -3,7 +3,7 @@
 import type { Gamestrings, ScalingBracket, UnitAbilityText } from "../types.ts";
 import type { MapGamestringPatch } from "./heroes-data.ts";
 import { applyJsonPatch } from "./json-patch.ts";
-import { escapeHtml, stripMarkup } from "./gamestrings.ts";
+import { escapeHtml, renderGameStringMarkup, stripMarkup } from "./gamestrings.ts";
 import { esc } from "./catalog-xml.ts";
 
 type AbilityText = { name: Record<string, string>; fullText: Record<string, string> };
@@ -52,6 +52,9 @@ export function buildAbilityIndex(gs: Gamestrings, mapPatches: MapGamestringPatc
   return out;
 }
 
+/** Game text with markup, or null when it shows nothing. */
+export const gameText = (text: string | undefined): string | null => text && stripMarkup(text) ? text : null;
+
 const SLOT_ORDER = ["Ability1", "Ability2", "Ability3", "Heroic", "Heroic1", "Heroic2", "Trait", "Mount"];
 const SLOT_LABEL: Record<string, string> = {
   Ability1: "Q",
@@ -90,7 +93,7 @@ export function extractAbilities(
     out.push({
       id: face,
       name: entry.name,
-      fullDesc: stripMarkup(entry.full) || null,
+      fullDesc: gameText(entry.full),
       slot: SLOT_LABEL[slot] ?? null,
     });
   }
@@ -107,15 +110,35 @@ export function faceAbils(blocks: string[]): Map<string, string> {
 }
 
 const D_REF = /<d\s+ref="([^"]+)"[^>]*\/>/g;
-const DAMAGE = /^\uE000([^\uE001\uE002]*)(?:\uE002([^\uE001]*))?\uE001$/;
+const DAMAGE = /\uE000([^\uE001\uE002]*)(?:\uE002([^\uE001]*))?\uE001/g;
+const MARKUP = /(<+\/?[a-z][^<>]*>|~~[0-9.]+~~)/i;
 
 /** Wraps a damage number so `descHtml` can scale it. `effect` names its source effect. */
 export const markDamage = (value: string, effect?: string): string => `\uE000${value}${effect ? `\uE002${effect}` : ""}\uE001`;
+
+type PlainEdit = { start: number; end: number; value: string };
+
+/** `stripMarkup` view of game text, and a splice that edits plain ranges in place; null when a range crosses markup. */
+function plainView(text: string): { plain: string; edit: (edits: PlainEdit[]) => string | null } {
+  const parts = text.split(MARKUP);
+  const plains = parts.map((p, i) => i % 2 ? stripMarkup(p) : p);
+  const starts = plains.reduce<number[]>((acc, p, i) => [...acc, acc[i] + p.length], [0]);
+  const owner = (e: PlainEdit) => parts.findIndex((_, i) => i % 2 === 0 && starts[i] <= e.start && e.end <= starts[i + 1]);
+  const edit = (edits: PlainEdit[]) => {
+    const owners = edits.map(owner);
+    return owners.includes(-1) ? null : parts.map((p, i) => edits
+      .filter((_, k) => owners[k] === i)
+      .sort((a, b) => b.start - a.start)
+      .reduce((s, e) => s.slice(0, e.start - starts[i]) + e.value + s.slice(e.end - starts[i]), p)).join("");
+  };
+  return { plain: plains.join(""), edit };
+}
 
 /**
  * HDP renders a `<d ref>` to an undefined catalog entry as 0. Replaces each
  * such 0 in `text` with `value(ref)`, locating it through the raw tooltip,
  * and wraps the values of refs that `scales` accepts in `markDamage`.
+ * Keeps the game markup of `text` unless a value crosses it.
  */
 export function fillRefs(raw: string, text: string, value: (ref: string) => string | null, scales: (ref: string) => boolean = () => false): string {
   const refs = [...raw.matchAll(D_REF)].map(m => m[1]);
@@ -123,26 +146,28 @@ export function fillRefs(raw: string, text: string, value: (ref: string) => stri
   const marks = refs.map(scales);
   if (values.every(v => v === null) && !marks.some(Boolean)) return text;
   const literals = raw.split(/<d\s+ref="[^"]+"[^>]*\/>/).map(stripMarkup);
-  const m = text.match(new RegExp(`^${literals.map(esc).join("(.*?)")}$`, "s"));
-  if (!m) {
-    console.warn(`  WARNING: tooltip does not match text: ${text}`);
+  const { plain, edit } = plainView(text);
+  const m = plain.match(new RegExp(`^${literals.map(esc).join("(.*?)")}$`, "sd"));
+  if (!m?.indices) {
+    console.warn(`  WARNING: tooltip does not match text: ${plain}`);
     return text;
   }
   const filled = (i: number) => {
     const v = m[i] === "0" ? values[i - 1] ?? m[i] : m[i];
     return marks[i - 1] && /^\d+(\.\d+)?$/.test(v) && parseFloat(v) > 0 ? markDamage(v) : v;
   };
-  return literals.reduce((out, lit, i) => out + (i ? filled(i) : "") + lit, "");
+  const edits = refs
+    .map((_, k) => ({ start: m.indices![k + 1][0], end: m.indices![k + 1][1], value: filled(k + 1) }))
+    .filter((e, k) => e.value !== m[k + 1]);
+  return edit(edits) ?? literals.reduce((out, lit, i) => out + (i ? filled(i) : "") + lit, "");
 }
 
-/** Escaped HTML for ability text. Marked damage numbers become slider targets when `brackets` returns any. */
+/** Game text as HTML. Marked damage numbers become slider targets when `brackets` returns any. */
 export function descHtml(text: string, brackets: (base: number, effect?: string) => ScalingBracket[]): string {
-  return text.split(/(\uE000[^\uE001]*\uE001)/).map(part => {
-    const [, value, effect] = part.match(DAMAGE) ?? [];
-    if (value === undefined) return escapeHtml(part);
+  return renderGameStringMarkup(text).replace(DAMAGE, (_, value: string, effect?: string) => {
     const b = brackets(parseFloat(value), effect);
     return b.length
       ? `<span data-base="${escapeHtml(value)}" data-brackets="${escapeHtml(JSON.stringify(b))}">${escapeHtml(value)}</span>`
       : escapeHtml(value);
-  }).join("");
+  });
 }
