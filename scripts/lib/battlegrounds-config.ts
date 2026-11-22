@@ -987,6 +987,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       nextRound: "Next Altars after the respawn timer below.",
     },
     modPaths: ["towersofdoom.stormmod"],
+    campNames: { SiegeCamp1: "Sapper" },
     timers: [
       { label: "First Altars", galaxyConst: "libMTOD_gv_mMToDScoringEventDelay_C" },
       { label: "Altar Respawn", galaxyConst: "libMTOD_gv_mMToDAltarRespawnDelay_C" },
@@ -1120,11 +1121,21 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             unitId: "VolskayaVehicle",
             label: "Pilot",
             unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/maps/protectors.xml",
+            abilityText: {
+              VolskayaVehicleCharge: "Charge a target and deal {Effect:VolskayaVehicleChargeDamage.Amount} damage in an area. Non-Heroes take {Effect:VolskayaVehicleChargeDamage.AttributeFactor%}% increased damage.",
+              VolskayaVehicleRocketFist: "Launch a Rocket Fist that deals {Effect:VolskayaVehicleRocketFistDamage.Amount} damage to the first Hero or Structure in its path. The rocket pushes away and Stuns Heroes for 1.5 seconds and disables Structures for 4 seconds. Instantly kills Minions in its path.",
+            },
           },
           {
             unitId: "VolskayaVehicleGunner",
             label: "Gunner",
             unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/maps/protectors.xml",
+            abilityText: {
+              VolskayaVehicleActivateParticleCannon: "Fire the Particle Cannon, dealing {Effect:VolskayaVehicleParticleCannonDamage.Amount} damage in an area.",
+              VolskayaVehicleInitiateParticleCannon: "Start extending the range of the Particle Cannon. Reactivate to fire, dealing {Effect:VolskayaVehicleParticleCannonDamage.Amount} damage in the target area.",
+              VolskayaVehicleSkyLaser: "Draw a line on the ground, dealing {Effect:VolskayaVehicleSkyLaserInitialDamage.Amount} damage. After 1 second, it explodes for {Effect:VolskayaVehicleSkyLaserSecondaryDamage.Amount} damage.",
+              VolskayaVehicleTacticalStrikes: "Toggle to fire missiles at the cursor's location. Each missile deals {Effect:VolskayaVehicleTacticalStrikesDamage.Amount} damage but drains 1 Energy. Reactivate to stop firing. Deals {Effect:VolskayaVehicleTacticalStrikesDamage.AttributeFactor%}% less damage to Structures.",
+            },
           },
         ],
       },

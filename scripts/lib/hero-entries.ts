@@ -113,7 +113,7 @@ function anchorXmlPathToAbsPath(xmlPath: string): string {
   return path.join(GAMEDATA_DIR, xmlPath.replace(/^mods\//, "").replace(/-xml$/, ".xml"));
 }
 
-const LOCKOUT_COOLDOWN = 1;
+export const LOCKOUT_COOLDOWN = 1;
 
 export function createEntryResolver(
   gs: Gamestrings,

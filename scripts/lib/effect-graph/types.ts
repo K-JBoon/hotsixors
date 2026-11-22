@@ -13,6 +13,10 @@ export interface GraphNode {
   parentAttr: string | null;
   refs: Record<string, string[]>;
   elements: Element[];
+  /** Tags of other records merged under this id, e.g. a CAbil that shares its id with a CBehaviorBuff. */
+  mergedTags?: string[];
+  /** Refs of the CAbil record alone, when other records share its id. */
+  abilRefs?: Record<string, string[]>;
 }
 
 export interface EffectGraph {

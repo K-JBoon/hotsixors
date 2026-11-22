@@ -1,18 +1,28 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
-import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
+import type { BattlegroundStep, BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, AbilityStats, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
 import { loadGamestrings, loadMapGamestringPatches } from "./lib/heroes-data.ts";
-import { shouldIncludeGamedataPath } from "./lib/gamedata-paths.ts";
+import { loadGamedataXmlFiles, shouldIncludeGamedataPath } from "./lib/gamedata-paths.ts";
+import { buildEffectGraph, type EffectGraph } from "./lib/effect-graph/index.ts";
+import { abilityGeometry } from "./lib/ability-geometry.ts";
+import { abilityNotes, abilitySpeeds, setAbilCooldown } from "./lib/ability-notes.ts";
+import { abilityTicks, tickNote } from "./lib/ability-ticks.ts";
+import { assignAreas, assignNotes, assignTicks } from "./lib/area-owners.ts";
+import { buildReverseRefs, parentChain } from "./lib/effect-graph/walk.ts";
+import { parseAbilityStats } from "./lib/abilityxml.ts";
+import { block as catalogBlock } from "./lib/catalog-xml.ts";
+import { buildCatalogIndex, loadWeaponCatalogFiles, readMissileSpeed } from "./lib/weapon-timing.ts";
 import { readFileSafe, writeJson, writeText } from "./lib/fs.ts";
 import { webpSize } from "./lib/webp.ts";
 import { frontmatter } from "./lib/frontmatter.ts";
 import { runScript } from "./lib/script.ts";
+import { plateCrop } from "./lib/plate-crop.ts";
 import { buildAbilityIndex, descHtml, extractAbilities, faceAbils, fillRefs, markDamage } from "./lib/ability-text.ts";
-import { copyImageIfExists } from "./lib/hero-entries.ts";
+import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
 import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, scalingRows, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
 import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, scriptAmountIncrements, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
@@ -93,8 +103,33 @@ const localizedStrings = (dir: string): Promise<Map<string, string>> => {
   return localizedCache.get(dir)!;
 };
 
+interface DetailContext {
+  graph: EffectGraph;
+  reverseRefs: ReturnType<typeof buildReverseRefs>;
+  missileSpeed: (launchId: string) => number | null;
+}
 
-async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { name: string; full: string }>, camps: Camp[]): Promise<BattlegroundData> {
+type XmlStats = ReturnType<typeof parseAbilityStats>;
+
+const NO_XML_STATS: XmlStats = { manaCost: null, cooldown: null, castIntroTime: null, castFinishTime: null, chargeCountMax: null, chargeTimeUse: null, sources: {} };
+
+/** Per field, the first non-null value; override blocks in map mods carry only the fields they change. */
+const mergeXmlStats = (layers: XmlStats[]): XmlStats =>
+  layers.reduceRight<XmlStats>((acc, layer) => ({
+    ...acc,
+    ...Object.fromEntries(Object.entries(layer).filter(([key, value]) => key !== "sources" && value !== null)),
+    sources: { ...acc.sources, ...layer.sources },
+  }), NO_XML_STATS);
+
+const NO_STATS: AbilityStats = { ...NO_XML_STATS, range: null, radius: null, width: null, dashSpeed: null, missileSpeed: null };
+
+const showsDamage = (text: string | null): boolean =>
+  text !== null && /\d[\d.,]*%?\s+(?:\w+\s+)?damage/i.test(text.replace(/\uE000([^\uE001\uE002]*)[^\uE001]*\uE001/g, "$1"));
+
+const hasStats = (stats: AbilityStats): boolean =>
+  Object.entries(stats).some(([key, value]) => key !== "sources" && value !== null);
+
+async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { name: string; full: string }>, camps: Camp[], ctx: DetailContext): Promise<BattlegroundData> {
   console.log(`  Processing: ${cfg.name}`);
 
   const allConsts = new Map<string, ConstEntry>();
@@ -392,10 +427,65 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       ] : []),
       ...effect ? scriptBrackets(effect) : [],
     ];
+    const abilFiles = [...modClosure.flatMap(gamedataXmls), ...[...extraUnitPaths].map(rel => path.join(GAMEDATA_DIR, rel))];
+    const abilOf = (face: string) => abils.get(face) ?? face;
+    const abilityDetails = (face: string) => {
+      const abil = abilOf(face);
+      const xmlStats = mergeXmlStats(parentChain(ctx.graph, abil).flatMap(id => abilFiles
+        .filter(f => catalogBlock(fileText(f), "CAbil", id))
+        .map(f => parseAbilityStats(fileText(f), id, face, `mods/${path.relative(GAMEDATA_DIR, f)}`))));
+      const lockout = xmlStats.chargeTimeUse === null && (xmlStats.cooldown ?? 0) <= LOCKOUT_COOLDOWN;
+      const setCd = lockout ? setAbilCooldown(ctx.graph, abil) : null;
+      const { areas, ...geometry } = abilityGeometry(ctx.graph, abil);
+      const stats: AbilityStats = {
+        ...xmlStats,
+        ...geometry,
+        ...abilitySpeeds(ctx.graph, abil, ctx.missileSpeed),
+        ...(setCd !== null && setCd > (xmlStats.cooldown ?? 0) && { cooldown: setCd }),
+      };
+      return { abil, areas, stats: hasStats(stats) ? stats : null };
+    };
+    const extracted = extractAbilities(blocks, abilityIndex, visible);
+    const details = new Map(extracted.map(ab => [ab.id, abilityDetails(ab.id)]));
+    const faceOf = new Map([...details].map(([face, d]) => [d.abil, face]));
+    const areasOf = new Map([...details.values()].map(d => [d.abil, d.areas]));
+    const damageOf = new Map([...details.values()].map(d => {
+      const value = abilityDamage(abilSources, d.abil, caster, constMap);
+      return [d.abil, value === null ? null : { value, effect: abilityDamageEffect(abilSources, d.abil, caster, constMap) }];
+    }));
+    const sharedDamage = (abil: string) =>
+      [...damageOf].some(([other, d]) => other !== abil && d?.effect && d.effect === damageOf.get(abil)?.effect);
+    const unit = {
+      slug: cfg.slug,
+      name: vc.label,
+      abilities: extracted.map(ab => ({ nameId: abilOf(ab.id), name: ab.name ?? ab.id, icon: "", stats: details.get(ab.id)!.stats })),
+      talents: [],
+    };
+    const found = <T>(list: (abil: string) => T[]) =>
+      new Map(unit.abilities.map(e => [e.nameId, list(e.nameId)] as const).filter(([, l]) => l.length > 0));
+    const nameOf = (abil: string) => abilityIndex.get(faceOf.get(abil) ?? abil)?.name;
+    const areas = assignAreas(ctx.graph, ctx.reverseRefs, unit, found(abil => areasOf.get(abil) ?? []));
+    const ticks = assignTicks(ctx.graph, ctx.reverseRefs, unit, found(abil => abilityTicks(ctx.graph, abil)));
+    const notes = assignNotes(ctx.graph, ctx.reverseRefs, unit, found(abil => abilityNotes(ctx.graph, abil, nameOf)));
     const abilities: BattlegroundAbility[] = [
-      ...extractAbilities(blocks, abilityIndex, visible).map(ab => {
+      ...extracted.map(ab => {
         const text = vc.abilityText?.[ab.id];
-        return text ? { ...ab, fullDesc: fillCatalogText(text, ab.id, marksEffect) } : withRefs(ab);
+        const abil = abilOf(ab.id);
+        const stats = details.get(ab.id)!.stats;
+        const filled = text ? { ...ab, fullDesc: fillCatalogText(text, ab.id, marksEffect) } : withRefs(ab);
+        const damage = damageOf.get(abil);
+        const chip = damage && damage.value > 0 && !showsDamage(filled.fullDesc) && !sharedDamage(abil)
+          ? { value: damage.value, brackets: brackets(damage.value, damage.effect ?? undefined) }
+          : null;
+        const abAreas = areas.get(abil) ?? [];
+        const abNotes = [...(ticks.get(abil) ?? []).map(tickNote), ...(notes.get(abil) ?? [])]
+          .filter((note, i, all) => all.findIndex(n => n.label === note.label) === i);
+        return {
+          ...filled,
+          ...((stats || chip) && { stats: { ...(stats ?? NO_STATS), ...(chip && { damage: chip }) } }),
+          ...(abAreas.length > 0 && { areas: abAreas }),
+          ...(abNotes.length > 0 && { notes: abNotes }),
+        };
       }),
       ...affixes,
     ].map(ab => ab.fullDesc ? { ...ab, fullDesc: descHtml(ab.fullDesc, brackets) } : ab);
@@ -598,10 +688,16 @@ interface BattlegroundObjects {
 }
 
 function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: { mapWidth: number; mapHeight: number }): BattlegroundPlate {
-  const at = (x: number, y: number) => ({
-    left: +(x / size.mapWidth * 100).toFixed(2),
-    top: +((1 - y / size.mapHeight) * 100).toFixed(2),
-  });
+  const crop = plateCrop(data.slug, size.mapWidth, size.mapHeight);
+  const cropW = crop.right - crop.left;
+  const cropH = crop.top - crop.bottom;
+  const at = (x: number, y: number) => {
+    if (x < crop.left || x > crop.right || y < crop.bottom || y > crop.top) console.warn(`  WARNING: ${data.slug} marker at ${x},${y} outside plate crop`);
+    return {
+      left: +((x - crop.left) / cropW * 100).toFixed(2),
+      top: +((crop.top - y) / cropH * 100).toFixed(2),
+    };
+  };
   const mechanicHref = (kind: string) => {
     const m = data.mechanics.find(m => (OBJECTIVE_LINKS[kind] ?? new RegExp(kind, "i")).test(m.title));
     return m ? `#${m.id}` : undefined;
@@ -626,8 +722,8 @@ function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: 
   });
   return {
     src: `/images/battlegrounds/plates/${data.slug}.webp`,
-    width: size.mapWidth * PLATE_SCALE,
-    height: size.mapHeight * PLATE_SCALE,
+    width: cropW * PLATE_SCALE,
+    height: cropH * PLATE_SCALE,
     markers: [...spawns, ...objectives, ...camps],
   };
 }
@@ -659,6 +755,13 @@ async function main() {
   const gsFile = await loadGamestrings<Gamestrings>();
   const mapPatches = await loadMapGamestringPatches();
   const abilityIndex = buildAbilityIndex(gsFile.items, mapPatches);
+  const catalogIndex = buildCatalogIndex(await loadWeaponCatalogFiles());
+  const graph = buildEffectGraph(await loadGamedataXmlFiles());
+  const ctx: DetailContext = {
+    graph,
+    reverseRefs: buildReverseRefs(graph),
+    missileSpeed: id => readMissileSpeed(catalogIndex, id),
+  };
 
   await writeText(
     path.join(SITE_CONTENT_BATTLEGROUNDS, "_index.md"),
@@ -677,7 +780,7 @@ async function main() {
   );
 
   for (const cfg of BATTLEGROUNDS) {
-    const mapData = withUnitImages(await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? []));
+    const mapData = withUnitImages(await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? [], ctx));
     const size = mapSizes.get(cfg.slug);
     const data = existsSync(path.join(SITE_STATIC_IMAGES, "battlegrounds/plates", `${cfg.slug}.webp`)) && size && objects[cfg.slug] ? { ...mapData, plate: buildPlate(mapData, objects[cfg.slug]!, size) } : mapData;
 

@@ -118,6 +118,12 @@ function isCElementTag(tag: string, attrs: Record<string, string>): boolean {
   return /^C[A-Z]/.test(tag) && attrs["id"] !== undefined;
 }
 
+function mergeRefs(a: Record<string, string[]>, b: Record<string, string[]>): Record<string, string[]> {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = [...new Set([...(out[k] ?? []), ...v])];
+  return out;
+}
+
 function mergeNode(nodes: Map<string, GraphNode>, fresh: GraphNode): void {
   const existing = nodes.get(fresh.id);
   if (!existing) {
@@ -131,6 +137,9 @@ function mergeNode(nodes: Map<string, GraphNode>, fresh: GraphNode): void {
   }
   if (!isGameplayCatalogTag(fresh.tag) && isGameplayCatalogTag(existing.tag)) return;
   // Same id declared across files; merge refs and elements.
+  const tags = new Set([...(existing.mergedTags ?? []), existing.tag, fresh.tag]);
+  if (!existing.abilRefs && existing.tag.startsWith("CAbil")) existing.abilRefs = structuredClone(existing.refs);
+  if (fresh.tag.startsWith("CAbil")) existing.abilRefs = mergeRefs(existing.abilRefs ?? {}, fresh.refs);
   for (const [k, v] of Object.entries(fresh.refs)) {
     existing.refs[k] = [...new Set([...(existing.refs[k] ?? []), ...v])];
   }
@@ -141,6 +150,8 @@ function mergeNode(nodes: Map<string, GraphNode>, fresh: GraphNode): void {
   } else if (!existing.parentAttr && fresh.parentAttr) {
     existing.parentAttr = fresh.parentAttr;
   }
+  tags.delete(existing.tag);
+  if (tags.size > 0) existing.mergedTags = [...tags];
   if (fresh.elements.length) existing.elements.push(...fresh.elements);
 }
 

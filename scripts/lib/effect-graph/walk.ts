@@ -248,3 +248,18 @@ export function behaviorRefsBehaviorWithoutExcludedDescendants(
   if (excludedBehaviorDescendants.some((id) => chain.includes(id))) return false;
   return behaviorId === sourceBehaviorId || chain.includes(sourceBehaviorId);
 }
+
+/** True for a CAbil, also one whose id a higher-ranked record took over in the merge. */
+export function isAbilNode(node: GraphNode | undefined): boolean {
+  return Boolean(node && (node.tag.startsWith("CAbil") || node.mergedTags?.some((t) => t.startsWith("CAbil"))));
+}
+
+/** A ref field from the nearest record in the parent chain that sets it. */
+export function inheritedRefs(graph: EffectGraph, id: string, field: string): string[] {
+  for (const ancestor of parentChain(graph, id)) {
+    const node = graph.nodes.get(ancestor);
+    const refs = (node?.abilRefs ?? node?.refs)?.[field];
+    if (refs?.length) return refs;
+  }
+  return [];
+}

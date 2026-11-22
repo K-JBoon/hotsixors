@@ -276,8 +276,9 @@
 
 {% component heroes.ability_chips(st, class="") %}
 {% set multi_charge = st.chargeCountMax and st.chargeCountMax > 1 %}
-{% if st.range or st.radius or st.width or st.dashSpeed or st.missileSpeed or st.castIntroTime or multi_charge %}
+{% if st.damage or st.range or st.radius or st.width or st.dashSpeed or st.missileSpeed or st.castIntroTime or multi_charge %}
 <dl class="stat-chips {{ class }}">
+  {% if st.damage %}<div class="ability-stat">{{<heroes.ability_stat_label kind="damage" label="Damage" />}}<dd class="ability-stat__value"><span{% if st.damage.brackets %} data-base="{{ st.damage.value }}" data-brackets="{{ st.damage.brackets | json_encode() }}"{% endif %}>{{ st.damage.value }}</span></dd></div>{% endif %}
   {% if st.range %}<div class="ability-stat">{{<heroes.ability_stat_label kind="range" label="Range" />}}<dd class="ability-stat__value">{{ st.range }}</dd></div>{% endif %}
   {% if st.radius %}<div class="ability-stat">{{<heroes.ability_stat_label kind="radius" label="Radius" />}}<dd class="ability-stat__value">{{ st.radius }}</dd></div>{% endif %}
   {% if st.width %}<div class="ability-stat">{{<heroes.ability_stat_label kind="width" label="Width" />}}<dd class="ability-stat__value">{{ st.width }}</dd></div>{% endif %}

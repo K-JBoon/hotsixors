@@ -52,7 +52,10 @@
               <span class="summon-ability__name">{{ ab.name | default(value=ab.id) }}</span>
               <code class="summon-ability__id" data-datamining>{{ ab.id }}</code>
             </div>
+            {% if ab.stats %}{{<heroes.ability_meta st={ab.stats} />}}{% endif %}
             {% if ab.fullDesc %}<p class="summon-ability__desc">{{ ab.fullDesc | safe }}</p>{% endif %}
+            {% if ab.stats %}{{<heroes.ability_chips st={ab.stats} />}}{% endif %}
+            {% if ab.areas or ab.notes %}{{<heroes.ability_notes areas={ab.areas | default(value=[])} notes={ab.notes | default(value=[])} class="" />}}{% endif %}
           </li>
           {% endfor %}
         </ul>

@@ -3,7 +3,7 @@
 import type { AbilityNote, AbilityTick } from "../types.ts";
 import type { EffectGraph, GraphNode } from "./effect-graph/types.ts";
 import { findFirst } from "./effect-graph/traverse.ts";
-import { effectsApplyingBehavior, parentChain } from "./effect-graph/walk.ts";
+import { effectsApplyingBehavior, parentChain, isAbilNode } from "./effect-graph/walk.ts";
 import { chanceEnabledEffectIds } from "./effect-graph/gating.ts";
 import {
   CHANCE_GATE,
@@ -680,7 +680,7 @@ function ramps(singles: Hits[]): Hits[] {
 }
 
 export function abilityTicks(graph: EffectGraph, abilId: string): GatedTick[] {
-  if (!graph.nodes.get(abilId)?.tag.startsWith("CAbil")) return [];
+  if (!isAbilNode(graph.nodes.get(abilId))) return [];
   const visits = walk(graph, abilId, null);
   const leastGated = visits.filter((v) => !visits.some((w) => w.id === v.id && w.gates.length < v.gates.length));
   const byId = new Map(leastGated.map((v) => [v.id, v] as const).reverse());

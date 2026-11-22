@@ -3,7 +3,7 @@
 import type { AbilityArea } from "../types.ts";
 import type { EffectGraph, Element, GraphNode } from "./effect-graph/types.ts";
 import { findAll, findFirst } from "./effect-graph/traverse.ts";
-import { parentChain } from "./effect-graph/walk.ts";
+import { inheritedRefs, parentChain, isAbilNode } from "./effect-graph/walk.ts";
 import { isDormantEffectWithoutEnabler } from "./effect-graph/gating.ts";
 import { resolvedNumber } from "./effect-graph/xml.ts";
 
@@ -244,8 +244,8 @@ export function walk(graph: EffectGraph, abilId: string, cursorId: string | null
   const seen = new Map<string, number>([[abilId, 0]]);
   const visits: Visit[] = [];
   const abils = walkAbils(graph, abilId);
-  const roots = [...abils.flatMap((id) => graph.nodes.get(id)?.refs.Effect ?? []), ...(cursorId ? [cursorId] : [])];
-  const casts = new Set(graph.nodes.get(abilId)?.refs.Effect ?? []);
+  const roots = [...abils.flatMap((id) => inheritedRefs(graph, id, "Effect")), ...(cursorId ? [cursorId] : [])];
+  const casts = new Set(inheritedRefs(graph, abilId, "Effect"));
   // A state check on the cast's own effect is what the ability targets, e.g. an enemy with Reaper's Mark, not a variant.
   const gatesOf = (v: Visit) => {
     const gates = ownGates(graph, graph.nodes.get(v.id)!);
@@ -462,7 +462,7 @@ function sameShape(a: Size, b: Size) {
 }
 
 export function abilityGeometry(graph: EffectGraph, abilId: string): AbilityGeometry {
-  if (!graph.nodes.get(abilId)?.tag.startsWith("CAbil")) return { range: null, radius: null, width: null, areas: [] };
+  if (!isAbilNode(graph.nodes.get(abilId))) return { range: null, radius: null, width: null, areas: [] };
   const cursorId = inheritedValue(graph, abilId, "CursorEffect");
   const cursor = cursorId ? shapesOf(graph, cursorId)[0] : undefined;
   const visits = walk(graph, abilId, cursorId);

@@ -10,7 +10,7 @@ function parseMana(block: string, consts: Constants): number | null {
 
 function parseCooldown(block: string, costTag: string, consts: Constants): number | null {
   const cost = new RegExp(`<${costTag}\\b[^>]*>([\\s\\S]*?)</${costTag}>`, "i").exec(block);
-  const m = cost && /<Cooldown[^>]+TimeUse="([^"]+)"/i.exec(cost[1]);
+  const m = cost && (/<Cooldown[^>]+TimeUse="([^"]+)"/i.exec(cost[1]) ?? /<Cooldown\b[^>]*>(?:(?!<\/Cooldown>)[\s\S])*?<TimeUse\s+value="([^"]+)"/i.exec(cost[1]));
   return m ? resolveNumber(m[1], consts) : null;
 }
 

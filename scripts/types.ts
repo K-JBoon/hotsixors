@@ -335,6 +335,9 @@ export interface BattlegroundAbility {
   /** Escaped HTML. */
   fullDesc: string | null;
   slot: string | null;
+  stats?: AbilityStats & { damage?: { value: number; brackets: ScalingBracket[] } };
+  areas?: AbilityArea[];
+  notes?: AbilityNote[];
 }
 
 export interface BattlegroundSummonVariant {

@@ -4,7 +4,7 @@ import type { AbilityNote } from "../types.ts";
 import type { EffectGraph, Element, GraphNode } from "./effect-graph/types.ts";
 import { findFirst } from "./effect-graph/traverse.ts";
 import { resolvedNumber } from "./effect-graph/xml.ts";
-import { parentChain } from "./effect-graph/walk.ts";
+import { parentChain, isAbilNode } from "./effect-graph/walk.ts";
 import { inheritedValue, number, ownGates, positive, walk, walkRefs, type Visit } from "./ability-geometry.ts";
 import { COMPARES, absentBehavior, inheritedValueAttr, lockout, onCaster, reached } from "./ability-ticks.ts";
 
@@ -400,7 +400,7 @@ function launchesCaster(graph: EffectGraph, visit: Visit) {
 }
 
 export function abilitySpeeds(graph: EffectGraph, abilId: string, missileSpeed: (launchId: string) => number | null) {
-  if (!graph.nodes.get(abilId)?.tag.startsWith("CAbil")) return { dashSpeed: null, missileSpeed: null };
+  if (!isAbilNode(graph.nodes.get(abilId))) return { dashSpeed: null, missileSpeed: null };
   const visits = walk(graph, abilId, null).filter((v) => v.gates.length === 0);
   const first = (speedOf: (v: Visit) => number | null) => visits.map(speedOf).find((s) => s !== null) ?? null;
   const dashes = (v: Visit) => carriesCaster(graph, v) || launchesCaster(graph, v);
@@ -468,7 +468,7 @@ export function setAbilCooldown(graph: EffectGraph, abilId: string): number | nu
 }
 
 export function abilityNotes(graph: EffectGraph, abilId: string, nameOf: NameOf): GatedNote[] {
-  if (!graph.nodes.get(abilId)?.tag.startsWith("CAbil")) return [];
+  if (!isAbilNode(graph.nodes.get(abilId))) return [];
   const visits = walk(graph, abilId, null);
   const leastGated = visits.filter((v) => !visits.some((w) => w.id === v.id && w.gates.length < v.gates.length));
   const note = (label: string | null, node: GraphNode, gates: string[]) =>
