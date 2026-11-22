@@ -516,12 +516,12 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const baseAbil = await readFileSafe(path.join(HEROES_GAMEDATA_DIR, "abildata.xml"));
   if (baseAbil) abilXmls.push(baseAbil);
   const constMap = buildConstMap(behaviorXmls);
-  const catalogs: Record<string, string[]> = { Effect: effectXmls, Behavior: behaviorXmls, Validator: validatorXmls, Abil: abilXmls };
+  const catalogs: Record<string, string[]> = { Effect: effectXmls, Behavior: behaviorXmls, Validator: validatorXmls, Abil: abilXmls, Unit: unitXmls };
 
-  const placeholderValue = (cat: string, id: string, tag?: string, at?: string): string | null =>
+  const placeholderValue = (cat: string, id: string, tag?: string, at?: string, xmls?: string[]): string | null =>
     cat === "Galaxy" ? allConsts.get(id)?.value.toString() ?? null
       : cat === "Persistent" ? persistentDuration(id)
-      : catalogs[cat] && tag ? catalogValue(catalogs[cat], `C${cat}`, id, tag, at) : null;
+      : tag && (xmls ?? catalogs[cat]) ? catalogValue(xmls ?? catalogs[cat]!, `C${cat}`, id, tag, at) : null;
 
   const persistentDuration = (id: string): string | null => {
     const count = catalogValue(effectXmls, "CEffect", id, "PeriodCount");
@@ -530,9 +530,9 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   };
 
   // Values print as magnitudes; a trailing % prints a factor as a percent.
-  const fillCatalogText = (text: string, where: string, scales: (effect: string) => boolean = () => false): string =>
+  const fillCatalogText = (text: string, where: string, scales: (effect: string) => boolean = () => false, xmls?: string[]): string =>
     text.replace(/\{(\w+):(\w+)(?:\.(\w+)(?:@(\w+))?)?(%?)\}/g, (whole, cat: string, id: string, tag?: string, at?: string, pct?: string) => {
-      const value = placeholderValue(cat, id, tag, at);
+      const value = placeholderValue(cat, id, tag, at, xmls);
       if (value === null) {
         console.warn(`  WARNING: ${where}: no value for ${whole}`);
         return whole;
@@ -793,14 +793,14 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       console.warn(`  WARNING: no Core ability ${c.abilId}`);
       return null;
     }
-    const xmls = closureOf(unit.variants[0]!.modPaths ?? cfg.modPaths).flatMap(gamedataXmls).map(fileText);
-    const field = ({ id, field, attr, tag }: CatalogFieldConfig) => parseFloat(catalogValue(xmls, tag ?? "C", id, field, attr) ?? "NaN");
+    const xmls = [...closureOf(unit.variants[0]!.modPaths ?? cfg.modPaths)].reverse().flatMap(gamedataXmls).map(fileText);
+    const field = (f: CatalogFieldConfig | null) => f && parseFloat(catalogValue(xmls, f.tag ?? "C", f.id, f.field, f.attr) ?? "NaN");
     const stats = Object.fromEntries(Object.entries(c.stats ?? {}).map(([key, f]) => [key, field(f)]));
     return {
       ...ab,
       abilityType: "",
       ...(c.stats && { stats: { ...(ab.stats ?? NO_STATS), ...stats } }),
-      notes: c.notes ? c.notes.map(label => ({ label: fillCatalogText(label, c.abilId), source: c.abilId })) : ab.notes,
+      notes: c.notes ? c.notes.map(label => ({ label: fillCatalogText(label, c.abilId, undefined, xmls), source: c.abilId })) : ab.notes,
     };
   };
   const core = cfg.core && coreUnit ? await coreAbility(cfg.core, coreUnit) : null;
@@ -848,6 +848,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     effects,
     structures,
     core,
+    coreLede: cfg.coreLede ? fillCatalogText(cfg.coreLede, "coreLede") : null,
     camps: campTable.summons,
     summonAbilities: summonTable.cards,
     campAbilities: campTable.cards,

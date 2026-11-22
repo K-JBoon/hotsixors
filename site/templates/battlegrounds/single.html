@@ -172,6 +172,8 @@
           <div class="abilities-grid bg-unit-abilities">
             {{<heroes.ability_card ab={bg.core} sc={bg.abilityXml} show_stats={true} />}}
           </div>
+          {% elif bg.coreLede %}
+          <p class="bg-mechanic-desc">{{ bg.coreLede }}</p>
           {% else %}
           <p class="bg-mechanic-desc">Stats for the Core are on the <a href="/structures/#core">Structures</a> page.</p>
           {% endif %}

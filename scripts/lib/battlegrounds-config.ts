@@ -51,8 +51,8 @@ export interface CoreConfig {
   modPaths?: string[];
   /** XML path relative to GAMEDATA_DIR root; overrides the mod path lookup. */
   unitXmlRelPath?: string;
-  /** Card stats read from catalog fields; override derived values. */
-  stats?: Partial<Record<"cooldown" | "range" | "radius", CatalogFieldConfig>>;
+  /** Card stats read from catalog fields; override derived values. `null` clears one. */
+  stats?: Partial<Record<"cooldown" | "range" | "radius" | "missileSpeed", CatalogFieldConfig | null>>;
   /** Details lines; replace the derived ones. Same placeholders as `AffixConfig.text`. */
   notes?: string[];
 }
@@ -150,6 +150,8 @@ export interface BattlegroundConfig {
   effects?: EffectCardConfig[];
   /** The Core's map ability. */
   core?: CoreConfig;
+  /** Core section lede for a Core that differs from the Structures page. Same placeholders as `AffixConfig.text`, plus `{Unit:Id.Field}`. */
+  coreLede?: string;
   /** Units shown in the Core section. */
   structures?: SummonConfig[];
   /** Capture rewards of camps that send no laner, keyed by camp type. */
@@ -217,7 +219,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       notes: [
         "Cast while an enemy Hero is in range",
-        "{Effect:DiabloCoreFrozenInitialPersistent.PeriodCount} blasts land in a ring around the Core, then {Effect:DiabloCoreFrozenSecondPersistent.PeriodCount} more after {Effect:DiabloCoreFrozenSecondPersistent.InitialDelay}s",
+        "{Effect:DiabloCoreFrozenInitialPersistent.PeriodCount} blasts land in a ring around the Core, then {Effect:DiabloCoreFrozenSecondPersistent.PeriodCount} more 2.375s later",
         "Each blast hits {Effect:DiabloCoreFrozenDelayPersistent.ExpireDelay}s after it appears",
         "Heroes hit take {Effect:DiabloCoreFrozenDamage.VitalFractionMax%}% of their max Health and are Rooted for {Behavior:DiabloCoreFrozenRoot.Duration}s",
       ],
@@ -301,7 +303,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Next chests", galaxyConst: "libBBAY_gv_mMBBCannonballsTreasureChestTimerMid_C2", note: "After the last chest of a round breaks. Paused while Blackheart fires" },
     ],
     summons: [],
-    core: { abilId: "BlackheartsCoreBombardment", stats: { cooldown: { id: "BlackheartsCoreBombard", field: "Period", tag: "CBehavior" } } },
+    core: {
+      abilId: "BlackheartsCoreBombardment",
+      stats: { cooldown: { id: "BlackheartsCoreBombard", field: "Period", tag: "CBehavior" }, missileSpeed: null },
+      notes: [
+        "Every {Behavior:BlackheartsCoreBombard.Period}s, fires at up to {Effect:BlackheartsCoreBombardTargetSearch.MaxCount} random enemy Heroes in range",
+        "Hits where the target stood after 1.75s",
+        "Heroes hit are Slowed by {Behavior:BlackheartsCoreBombardSlow.UnifiedMoveSpeedFactor%}% for {Behavior:BlackheartsCoreBombardSlow.Duration}s",
+        "Only hits Heroes",
+      ],
+    },
     mechanics: [
       {
         title: "Doubloon collection",
@@ -476,7 +487,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
-    core: { abilId: "GardenCoreLignify", stats: { range: { id: "GardenCoreLignifyInitialSearchRandom", field: "Radius" } } },
+    core: {
+      abilId: "GardenCoreLignify",
+      stats: { range: { id: "GardenCoreLignifyInitialSearchRandom", field: "Radius" }, missileSpeed: null },
+      notes: [
+        "Cast while an enemy Hero is in range",
+        "Targets 1 random enemy Hero in range",
+        "Lands where the target stood after 1.5s",
+        "The area pulses {Effect:LignifyDelayPersistent.PeriodCount} times, 1s apart, starting 1s after it lands",
+      ],
+    },
     mechanics: [
       {
         title: "Collecting Seeds",
@@ -659,7 +679,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       notes: [
         "Cast while an enemy Hero is in range",
-        "{Effect:DiabloCoreFrozenInitialPersistent.PeriodCount} blasts land in a ring around the Core, then {Effect:DiabloCoreFrozenSecondPersistent.PeriodCount} more after {Effect:DiabloCoreFrozenSecondPersistent.InitialDelay}s",
+        "{Effect:DiabloCoreFrozenInitialPersistent.PeriodCount} blasts land in a ring around the Core, then {Effect:DiabloCoreFrozenSecondPersistent.PeriodCount} more 2.375s later",
         "Each blast hits {Effect:DiabloCoreFrozenDelayPersistent.ExpireDelay}s after it appears",
         "Heroes hit take {Effect:DiabloCoreFrozenDamage.VitalFractionMax%}% of their max Health and are Rooted for {Behavior:DiabloCoreFrozenRoot.Duration}s",
       ],
@@ -767,7 +787,17 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         code: { galaxyFile: MLCP, fn: "libMLCP_gf_MMSkyTempleBlessTempleFinalBlast" },
       },
     ],
-    core: { abilId: "TempleCoreTornado", unitXmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml" },
+    core: {
+      abilId: "TempleCoreTornado",
+      unitXmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml",
+      notes: [
+        "Cast at an enemy Hero in range",
+        "Spawns {Effect:LuxoriaCoreTornadoInitialPersistent.PeriodCount} tornadoes 12 from the Core, 2 every 0.5s",
+        "Each tornado starts to circle the Core after 1.5s and lasts {Behavior:LuxoriaCoreTornadoTimedLife.Duration}s",
+        "A tornado deals {Effect:TempleChampionTornadoDamage.Amount} damage to each Hero it touches, at most once per {Behavior:TempleChampionTornadoDamageCooldown.Duration}s, and pushes it",
+        "Only hits Heroes",
+      ],
+    },
     mechanics: [
       {
         title: "Temple capture",
@@ -857,7 +887,17 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         variants: [{ unitId: "SoulEaterMinion", label: "Spider" }],
       },
     ],
-    core: { abilId: "TombCoreDeathWave", stats: { range: { id: "TombCoreDeathWaveInitialSearchRandom", field: "Radius" } } },
+    core: {
+      abilId: "TombCoreDeathWave",
+      stats: { range: { id: "TombCoreDeathWaveInitialSearchRandom", field: "Radius" } },
+      notes: [
+        "Cast while an enemy Hero is in range",
+        "Targets 1 random enemy Hero in range",
+        "The wave launches after 1.5s and travels 20 toward where the target stood",
+        "Damages each Hero once",
+        "Only hits Heroes",
+      ],
+    },
     mechanics: [
       {
         title: "Gems and cost",
@@ -919,6 +959,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       summary: "Heroes cannot attack the enemy Core. Capture Altars when they rise. Each capture deals 1 damage to the enemy Core, +1 for each Bell Tower your team holds. Sappers and the Headless Horseman also damage the Core.",
     },
     modPaths: ["towersofdoom.stormmod"],
+    coreLede: "The Core has {Unit:KingsCore.LifeMax} Health and no Shields. It has no normal attack and Heroes can't damage it.",
     campNames: { SiegeCamp1: "Sapper" },
     timers: [
       { label: "First Altars", galaxyConst: "libMTOD_gv_mMToDScoringEventDelay_C", consts: ["libMTOD_gv_mMToDScoringAltarWarningTime_C"], note: "Warning at 2:30" },
@@ -1066,7 +1107,17 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
-    core: { abilId: "VolskayaCoreRocketFist", stats: { range: { id: "VolskayaCoreRocketFistInitialTargetSearch", field: "Radius" } } },
+    core: {
+      abilId: "VolskayaCoreRocketFist",
+      stats: { range: { id: "VolskayaCoreRocketFistInitialTargetSearch", field: "Radius" } },
+      notes: [
+        "Cast while an enemy Hero is in range",
+        "Fires a fist at up to {Effect:VolskayaCoreRocketFistInitialTargetSearch.AreaArray@MaxCount} random enemy Heroes in range",
+        "Each fist launches after {Effect:VolskayaCoreRocketFistWarningPersistent.PeriodicPeriodArray}s and travels 16 toward where the target stood",
+        "A Hero Stunned by one fist is not hit by another",
+        "Only hits Heroes",
+      ],
+    },
     mechanics: [
       {
         title: "Capture Point",
@@ -1140,7 +1191,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     effects: [
       { label: "Nuke", startId: "NukeImpactSearchArea" },
     ],
-    core: { abilId: "WarheadCoreNukeAbility", notes: [] },
+    core: {
+      abilId: "WarheadCoreNukeAbility",
+      stats: { range: { id: "MapMechanicAbilityTarget", field: "Range" }, missileSpeed: null },
+      notes: [
+        "Cast at an enemy Hero in range",
+        "Channels for {Behavior:WarheadCoreCallingDownNuke.Duration}s, then the Warhead lands 4s later",
+        "Heroes hit take {Effect:MapMechanicKingsCoreNukeOuterImpactHeroDamage.VitalFractionMax%}% of their max Health",
+        "Only hits Heroes",
+      ],
+    },
     mechanics: [
       {
         title: "Damage",
@@ -1193,6 +1253,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       summary: "Capture the enemy Prison Camp with a 3s channel and hold it until your breakout timer runs out. The first team to finish frees one Cavalry per lane, 15s later. They push toward the enemy General, which loses Armor for each lane your team clears.",
     },
     modPaths: ["alteracpass.stormmod"],
+    coreLede: "The Core is a General. Its stats are below.",
     timers: [
       { label: "Hero channel", galaxyConst: "libMMAP_gv_heroTimeToCap_C" },
       {
@@ -1324,7 +1385,17 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
-    core: { abilId: "DragonShireCorePetrify", stats: { range: { id: "DragonShireCorePetrifyInitialSearchRandom", field: "Radius" } } },
+    core: {
+      abilId: "DragonShireCorePetrify",
+      stats: { range: { id: "DragonShireCorePetrifyInitialSearchRandom", field: "Radius" } },
+      notes: [
+        "Cast while an enemy Hero is in range",
+        "Targets 1 random enemy Hero in range",
+        "Lands where the target stood after 1.5s",
+        "A second shot lands 0.75s after the first, 4.6 to 5.8 away from it",
+        "Only hits Heroes",
+      ],
+    },
     mechanics: [
       {
         title: "Holding both Shrines",
@@ -1391,7 +1462,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         rows: [{ label: "Shots", galaxyConst: "libMHmu_gv_payloadShotCount_C" }],
       },
     ],
-    core: { abilId: "HanamuraCoreBarrage" },
+    core: {
+      abilId: "HanamuraCoreBarrage",
+      stats: { radius: { id: "HanamuraCoreBarrageSearch", field: "Radius" } },
+      notes: [
+        "Cast while an enemy Hero is in range",
+        "Fires 9 missiles, then 10 more 2.5s later",
+        "Each missile lands 1.5s later at a random point within 10 of the Core",
+        "Only hits Heroes",
+      ],
+    },
     mechanics: [
       {
         title: "Payload escort",
@@ -1500,7 +1580,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
-    core: { abilId: "BraxisCoreMissileStorm" },
+    core: {
+      abilId: "BraxisCoreMissileStorm",
+      notes: [
+        "Cast at an enemy Hero in range",
+        "Fires {Effect:BraxisCoreMissileStormTargetPersistent.PeriodCount} missiles at the target, one every {Effect:BraxisCoreMissileStormTargetPersistent.PeriodicPeriodArray}s",
+        "Each missile lands {Effect:BraxisCoreMissileStormLaunchPersistent.ExpireDelay}s after launch",
+        "Skips Heroes it targeted in the last {Behavior:BraxisCoreMissileStormTargetMarker.Duration}s",
+        "Only hits Heroes",
+      ],
+    },
     mechanics: [
       {
         title: "Beacons",
