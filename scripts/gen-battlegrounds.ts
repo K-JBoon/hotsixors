@@ -704,7 +704,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         const chip = damage && damage.value > 0 && !showsDamage(filled.fullDesc) && !sharedDamage(abil)
           ? { value: damage.value, brackets: brackets(damage.value, damage.effect ?? undefined) }
           : null;
-        const abNotes = [...(ticks.get(abil) ?? []).map(tickNote), ...(notes.get(abil) ?? [])]
+        const extra = (vc.abilityNotes?.[ab.id] ?? []).map(label => ({ label: fillCatalogText(label, ab.id), source: ab.id }));
+        const abNotes = [...(ticks.get(abil) ?? []).map(tickNote), ...(notes.get(abil) ?? []), ...extra]
           .filter((note, i, all) => all.findIndex(n => n.label === note.label) === i);
         return card(filled, ab.id, declXml(abilFiles, "CAbil", abil) ?? declXml(abilFiles, "CButton", ab.id), {
           ...((stats || chip) && { stats: { ...(stats ?? NO_STATS), ...(chip && { damage: chip }) } }),

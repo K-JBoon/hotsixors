@@ -30,6 +30,8 @@ export interface SummonVariantConfig {
   affixes?: AffixConfig[];
   /** Ability descriptions keyed by button face, for abilities without gamestring text. Same placeholders as `AffixConfig.text`. */
   abilityText?: Record<string, string>;
+  /** Extra details lines keyed by button face. */
+  abilityNotes?: Record<string, string[]>;
   /** Behaviors the map script adds; their weapons count as the unit's. */
   scriptBehaviors?: string[];
   /** Vehicle unit this unit rides in. The row shows only its abilities, with the vehicle's image. */
@@ -206,8 +208,44 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         label: "Immortal",
         modPaths: ["battlefieldofeternity.stormmod"],
         variants: [
-          { unitId: "BossDuelLanerHeaven", label: "Laner" },
-          { unitId: "BossDuelBossHeaven", label: "Objective" },
+          {
+            unitId: "BossDuelLanerHeaven",
+            label: "Laner",
+            abilityNotes: {
+              AngelicExplosions: [
+                "Marks up to 3 spots 6 to 8.5 range away, Heroes first",
+                "Each spot explodes after 2s: 200 damage in 2 range and a 2s stun",
+                "Waits at least 6s after Angelic Cleave",
+                "11× damage to minions and mercs, 3× to Structures, +50% to summons",
+              ],
+              AngelicCleave: [
+                "Cast when a Hero is within 4 range, or 3 or more enemies are",
+                "Hits 1.5s after the cast, with a knockback and a 0.5s stun",
+                "Waits at least 10s after Angelic Explosions",
+                "11× damage to minions and mercs, 3× to Structures, +50% to summons",
+              ],
+            },
+          },
+          {
+            unitId: "BossDuelBossHeaven",
+            label: "Objective",
+            abilityNotes: {
+              AngelicExplosions: [
+                "Cast when an enemy is within 8 range",
+                "Marks up to 5 spots 6 to 8.5 range away: Heroes first, then summons, then minions and mercs. Skips units closer than 6 range. Leftover spots land at random points 6 to 8.5 range away.",
+                "Each spot explodes after 2s: 400 damage in 2 range and a 2s stun",
+                "A second volley follows 4s later",
+                "Waits at least 6s after Angelic Cleave",
+                "11× damage to minions and mercs, 3× to Structures, +50% to summons",
+              ],
+              AngelicCleave: [
+                "Cast when an enemy is within 4 range",
+                "Hits 1.5s after the cast, with a knockback and a 0.5s stun",
+                "Waits at least 10s after Angelic Explosions",
+                "11× damage to minions and mercs, 3× to Structures, +50% to summons",
+              ],
+            },
+          },
         ],
       },
     ],
@@ -262,26 +300,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Immortal (duel)",
-        intro: "An Immortal can't die in the duel. At 0 Health it falls and the other Immortal wins. Both Immortals fight each other and the enemy Heroes near them.",
-        rows: [
-          ["Ability damage", "Scales with game time"],
-          ["Cleave", "1.5s after the cast, 200 damage to all enemies within 4.5 range, a knockback and a 0.5s stun. 14s cooldown. Cast when an enemy is within 4 range."],
-          ["Explosions", "Marks up to 5 spots. Each explodes after 2s for 400 damage in 2 range and a 2s stun. A second volley follows 4s later. 14s cooldown. Cast when an enemy is within 8 range."],
-          ["Explosion targets", "Heroes 6 to 8.5 range away first, then summons, then minions and mercs. Units closer than 6 range are skipped. Leftover spots land at random points 6 to 8.5 range away."],
-          ["Shared cooldown", "After Explosions, Cleave waits at least 10s. After Cleave, Explosions waits at least 6s."],
-          ["Against non-Heroes", "11× damage to minions and mercs, 3× to Structures, +50% to summons"],
-        ],
+        intro: "An Immortal can't die in the duel. At 0 Health it falls and the other Immortal wins. Both Immortals fight each other and the enemy Heroes near them. Their ability damage grows with game time.",
+        rows: [],
       },
       {
         title: "Immortal (pushing)",
-        intro: "The pushing Immortal's Basic Attack only hits Structures. Its abilities hit Heroes.",
-        rows: [
-          ["Basic Attack", "900 damage to Structures"],
-          ["Cleave", "1.5s after the cast, 150 damage to all enemies within 4.5 range, a knockback and a 0.5s stun. 16s cooldown. Cast when a Hero is within 4 range, or 3 or more enemies are."],
-          ["Explosions", "Up to 3 spots 6 to 8.5 range away, Heroes first. Each explodes after 2s for 200 damage in 2 range and a 2s stun. 16s cooldown."],
-          ["Shared cooldown", "After Explosions, Cleave waits at least 10s. After Cleave, Explosions waits at least 6s."],
-          ["Against non-Heroes", "11× damage to minions and mercs, 3× to Structures, +50% to summons"],
-        ],
+        intro: "The pushing Immortal's Basic Attack only hits Structures, for 900 damage. Its abilities hit Heroes.",
+        rows: [],
       },
     ],
   },
@@ -368,11 +393,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           matchPattern: "void libBBAY_gf_InitializePatterns ()",
           contextLines: 20,
         },
-      },
-      {
-        title: "Core",
-        intro: "The Core fires cannonballs at enemy Heroes. A hit slows the Hero by 70% for 1.5s and knocks it back.",
-        rows: [],
       },
     ],
   },
@@ -569,8 +589,23 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         label: "Grave Golem",
         variants: [
-          { unitId: "UnderworldSummonedBoss", label: "Lane" },
-          { unitId: "UnderworldBoss", label: "Mines", unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/unitdata.xml" },
+          {
+            unitId: "UnderworldSummonedBoss",
+            label: "Lane",
+            abilityNotes: {
+              GraveGolemBindingRoots: ["Cast at enemy Heroes 4 to 8 range away", "Roots enemies in 2 range for 3s after 1.5s", "50 damage on hit, then 40 per second", "Double damage to minions, mercs and summons"],
+              GraveGolemMegaStun: ["Cast when an enemy Hero is within 4.5 range", "Hits 2s after the cast and stuns for 2s", "Double damage to minions, mercs, summons and Structures"],
+            },
+          },
+          {
+            unitId: "UnderworldBoss",
+            label: "Mines",
+            unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/unitdata.xml",
+            abilityNotes: {
+              GraveGolemBindingRoots: ["Cast at a point within 8 range", "Roots enemies in 2 range for 3s after 1.5s", "160 damage on hit, then 80 per second", "Double damage to minions, mercs and summons"],
+              GraveGolemMegaStun: ["Hits 2s after the cast and stuns for 2s", "Double damage to minions, mercs and summons"],
+            },
+          },
         ],
       },
       {
@@ -602,9 +637,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         rows: [
           ["Skull stacks", "floor(−0.0054n² + 1.2913n) for n skulls, e.g. 51 stacks at 50 skulls, 54 at 55"],
           ["Per stack", "+7% max Health and +7% damage"],
-          ["Mega Smash", "2s after the cast, 150 damage and a 2s stun to all enemies within 4.5 range. 10s cooldown. Cast when an enemy Hero is within 4.5 range."],
-          ["Binding Roots", "At enemy Heroes 4 to 8 range away. After 1.5s, roots enemies in 2 range for 3s: 50 damage on hit, then 40 per second. 15s cooldown."],
-          ["Against non-Heroes", "Double damage to minions, mercs and summons. Mega Smash also deals double damage to Structures."],
         ],
         codeBlockSpec: {
           galaxyFile: MHTM,
@@ -615,11 +647,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Grave Golem (mines)",
         intro: "The Grave Golem in the mines is a neutral boss. It drops 8 skulls each time it falls below 75%, 50% and 25% Health, and 14 when it dies.",
-        rows: [
-          ["Mega Smash", "2s after the cast, 485 damage and a 2s stun to all enemies within 4.5 range. 10s cooldown."],
-          ["Binding Roots", "At a point within 8 range. After 1.5s, roots enemies in 2 range for 3s: 160 damage on hit, then 80 per second. 15s cooldown."],
-          ["Against non-Heroes", "Double damage to minions, mercs and summons"],
-        ],
+        rows: [],
       },
     ],
   },
@@ -648,6 +676,10 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         variants: [{
           unitId: "MercPunisherLaner",
           label: "Punisher",
+          abilityNotes: {
+            MercPunisherLanerLeap: ["Leaps to the nearest Hero or Town Gate in range", "Kills lane minions and summons where it lands", "First use 5s after spawn"],
+            MercPunisherLanerFixate: ["Used after Punish on the nearest Hero within 10 range", "160 damage every 0.5s in 2 range, and reveals the target", "350 damage per hit to Town Gates", "Then stands still for 1.25s"],
+          },
           affixes: [
             {
               behaviorId: "DiabloArcane",
@@ -655,11 +687,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             },
             {
               behaviorId: "DiabloFrozen",
-              text: "Every {Behavior:DiabloFrozen.Period}s, marks each enemy Hero within {Effect:DiabloFrozenInitialSearchArea.Radius} range and {Effect:DiabloFrozenInitialPersistent.PeriodCount} random spots near the Punisher. After {Effect:DiabloFrozenDelayPersistent.ExpireDelay}s, each mark deals {Effect:DiabloFrozenDamage.Amount} damage in {Effect:DiabloFrozenSearchArea.Radius} range and roots for {Behavior:DiabloFrozenRoot.Duration}s. Structures other than the Core are disabled for {Behavior:DiabloFrozenBuildingDisable.Duration}s instead. Only on a Frozen Punisher.",
+              text: "Every {Behavior:DiabloFrozen.Period}s, marks each enemy Hero within {Effect:DiabloFrozenInitialSearchArea.Radius} range and {Effect:DiabloFrozenInitialPersistent.PeriodCount} random spots 3 to 7 range from the Punisher. After {Effect:DiabloFrozenDelayPersistent.ExpireDelay}s, each mark deals {Effect:DiabloFrozenDamage.Amount} damage in {Effect:DiabloFrozenSearchArea.Radius} range and roots for {Behavior:DiabloFrozenRoot.Duration}s. Structures other than the Core are disabled for {Behavior:DiabloFrozenBuildingDisable.Duration}s instead. Only on a Frozen Punisher.",
             },
             {
               behaviorId: "DiabloMortar",
-              text: "Every {Behavior:DiabloMortar.Period}s, picks up to {Effect:DiabloMortarInitialSearch.AreaArray@MaxCount} enemies within {Effect:DiabloMortarInitialSearch.Radius} range, Heroes first. Fires a shell at each target, then {Effect:DiabloMortarCreatePersistent.PeriodCount} more around it. No shells at targets within {Validator:DiabloMortarMinimumRange.Range} range. Each shell shows a {Effect:DiabloMortarCreateWarningPersistent.ExpireDelay}s warning, then deals {Effect:DiabloMortarDamage.Amount} damage in {Effect:DiabloMortarSearchArea.Radius} range. Only on a Mortar Punisher.",
+              text: "Every {Behavior:DiabloMortar.Period}s, picks up to {Effect:DiabloMortarInitialSearch.AreaArray@MaxCount} enemies within {Effect:DiabloMortarInitialSearch.Radius} range: Heroes first, then Structures, then minions. Fires a shell at each target, then {Effect:DiabloMortarCreatePersistent.PeriodCount} more around it. No shells at targets within {Validator:DiabloMortarMinimumRange.Range} range. Each shell shows a {Effect:DiabloMortarCreateWarningPersistent.ExpireDelay}s warning, then deals {Effect:DiabloMortarDamage.Amount} damage in {Effect:DiabloMortarSearchArea.Radius} range. Only on a Mortar Punisher.",
             },
           ],
         }],
@@ -715,9 +747,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         intro: "The Punisher pushes the lane closest to its Shrine. Its Basic Attack does not hit Heroes. Punish leaps at a Hero. After Punish it chases one Hero for up to 4s, then returns to its lane.",
         rows: [
           ["Basic Attack", "320 damage to minions, mercs, summons and Structures. Each hit kills lane minions and summons within 1 range of the target."],
-          ["Punish", "Leaps to the nearest Hero or Town Gate within 10 range. On landing, 1 damage and a 1s stun in 3 range, and kills lane minions and summons. 15s cooldown, first use 5s after spawn."],
-          ["Fixate", "After Punish, chases the nearest Hero within 10 range for up to 4s: 160 damage every 0.5s in 2 range, and reveals the target. Then it stands still for 1.25s. 10s cooldown."],
-          ["Town Gates", "350 damage per hit during Fixate"],
           ["Slows", "Immune to slows and Attack Speed reductions"],
         ],
         codeBlockSpec: {
@@ -725,24 +754,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           matchPattern: "libMSHE_gv_mMDiabloShrinesPunisherPushLane = AILaneWaypointGetClosestLane",
           contextLines: 8,
         },
-      },
-      {
-        title: "Arcane Punisher",
-        intro: "Spawns orbs that sweep beams in a circle.",
-        rows: [],
-      },
-      {
-        title: "Frozen Punisher",
-        intro: "Drops icy blasts on nearby Heroes and around itself.",
-        rows: [
-          ["Frozen blast", "Every 10s, marks each enemy Hero within 8 range and 5 random spots 3 to 7 range away. Each mark explodes after 2s for 120 damage in 3.25 range. +7 per minute of game time."],
-          ["Root and disable", "Roots units for 1.5s. Disables Structures other than the Core for 3s."],
-        ],
-      },
-      {
-        title: "Mortar Punisher",
-        intro: "Shells targets at range while it walks. Every 3s it picks up to 2 targets within 12 range: Heroes first, then Structures, then minions. It skips targets within 4.5 range. Each target gets 3 shells of 115 damage in 1.5 range, +17 per minute of game time.",
-        rows: [],
       },
     ],
   },
@@ -768,7 +779,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         label: "Defender",
         variants: [
-          { unitId: "TempleGuardianBoss", label: "Melee", unitXmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml" },
+          {
+            unitId: "TempleGuardianBoss",
+            label: "Melee",
+            unitXmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml",
+            abilityNotes: { TempleGuardianMightySwing: ["Used when a Hero is within 7 range", "Hits a 90° cone of 5 range"] },
+          },
           { unitId: "TempleDefenderRanged", label: "Ranged", unitXmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml" },
         ],
       },
@@ -850,7 +866,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         intro: "Guardians wake up when a team starts to capture a Temple and attack both teams. The big Guardian comes first. Two Ranged Guardians join after 10 shots, and two more after 25.",
         rows: [
           ["Guardian Basic Attack", "Also hits other enemies in a 90° arc of 4 range for 40 damage. Double damage to mercs and summons."],
-          ["Mighty Swing", "1.875s wind-up, then 280 damage in a 90° cone of 5 range with a knockback. 8s cooldown. Used when a Hero is within 7 range."],
           ["Guardian drop", "1 Regen Globe"],
           ["Ranged Guardian Basic Attack", "Double damage to minions, mercs, summons and Structures."],
         ],
@@ -880,7 +895,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         label: "Webweaver",
         modPaths: ["tombofthespiderqueen.stormmod"],
-        variants: [{ unitId: "SoulEater", label: "Webweaver" }],
+        variants: [{
+          unitId: "SoulEater",
+          label: "Webweaver",
+          abilityText: { SoulEaterSpawnMinions: "Spawns {Effect:SoulEaterSpawnMinionsPersistent.PeriodCount} Spiders." },
+          abilityNotes: { SoulEaterDeathWave: ["Targets Structures first, then Heroes", "The wave travels 20 range", "665 damage to minions and mercs"] },
+        }],
       },
       {
         label: "Spider",
@@ -931,8 +951,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         rows: [
           ["Health loss", "100 every 1s, +1 per minute of game time"],
           ["Basic Attack", "Double damage to minions, mercs and Structures. Doesn't attack Heroes or summons."],
-          ["Death Wave", "4s cast on a target within 10 range, Structures first, then Heroes. The wave travels 20 range and is 6 wide. 500 damage to each enemy in its path, 665 to minions and mercs. 7s cooldown."],
-          ["Spawn Spiders", "2 Spiders, 2s cast. 20s cooldown."],
           ["Defensive Structures", "Deal 50% less damage to it"],
         ],
       },
@@ -1090,7 +1108,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             scriptBehaviors: ["VehicleGenericIsMainVehicle"],
             abilityText: {
               VolskayaVehicleCharge: "Charge a target and deal {Effect:VolskayaVehicleChargeDamage.Amount} damage in an area. Non-Heroes take {Effect:VolskayaVehicleChargeDamage.AttributeFactor%}% increased damage.",
-              VolskayaVehicleRocketFist: "Launch a Rocket Fist that deals {Effect:VolskayaVehicleRocketFistDamage.Amount} damage to the first Hero or Structure in its path. The rocket pushes away and Stuns Heroes for 1.5 seconds and disables Structures for 4 seconds. Instantly kills Minions in its path.",
+              VolskayaVehicleRocketFist: "Launch a Rocket Fist that deals {Effect:VolskayaVehicleRocketFistDamage.Amount} damage to the first Hero or Structure in its path. The rocket pushes away and Stuns Heroes for 0.5 to 1.94 seconds, longer when closer, and disables Structures for 4 seconds. Instantly kills Minions in its path.",
+              VolskayaVehicleTShield: "Gain {Behavior:VolskayaVehicleTShieldArmor.AllArmorBonus} Armor and Shield nearby allied Heroes for {Behavior:VolskayaVehicleTShield.DamageResponse@ModifyLimit}. Lasts {Behavior:VolskayaVehicleTShield.Duration} seconds.",
+            },
+            abilityNotes: {
+              VolskayaVehicleCharge: ["Damage hits within 2 range on arrival"],
+              VolskayaVehicleTShield: ["+{Behavior:VolskayaVehicleTShieldArmorNeuralLinked.AllArmorBonus} Armor with Neural Link"],
             },
           },
           {
@@ -1103,6 +1126,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
               VolskayaVehicleInitiateParticleCannon: "Start extending the range of the Particle Cannon. Reactivate to fire, dealing {Effect:VolskayaVehicleParticleCannonDamage.Amount} damage in the target area.",
               VolskayaVehicleSkyLaser: "Draw a line on the ground, dealing {Effect:VolskayaVehicleSkyLaserInitialDamage.Amount} damage. After 1 second, it explodes for {Effect:VolskayaVehicleSkyLaserSecondaryDamage.Amount} damage.",
               VolskayaVehicleTacticalStrikes: "Toggle to fire missiles at the cursor's location. Each missile deals {Effect:VolskayaVehicleTacticalStrikesDamage.Amount} damage but drains 1 Energy. Reactivate to stop firing. Deals {Effect:VolskayaVehicleTacticalStrikesDamage.AttributeFactor%}% less damage to Structures.",
+            },
+            abilityNotes: {
+              VolskayaVehicleInitiateParticleCannon: ["Range grows from 4 to 19 over 3s"],
+              VolskayaVehicleTacticalStrikes: ["Fires every 0.125s at the nearest enemy near the target point", "4s of fire at full Energy", "Other gunner abilities are disabled while it fires"],
+              VolskayaVehicleSkyLaser: ["The line is 12 long"],
             },
           },
         ],
@@ -1144,10 +1172,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Triglav Protector: pilot",
         intro: "The pilot moves the Protector and uses Charge, Rocket Fist and Shield Emitter. The timer starts when it spawns and keeps running while it is empty.",
         rows: [
-          ["Basic Attack", "130 damage every 1.25s in 2 range. Double damage to Structures."],
-          ["Charge", "0.5s cast, charges a target within 10 range and deals 160 damage within 2 range on arrival. Non-Heroes take 960. 8s cooldown."],
-          ["Rocket Fist", "Fist in a line up to 16 range. 150 damage to the first Hero or Structure hit. Heroes are stunned and pushed for 0.5s to 1.94s (longer when closer). Structures are disabled for 4s. Minions in its path die. 14s cooldown."],
-          ["Shield Emitter", "+25 Armor for 3s (+35 with Neural Link). Nearby allied Heroes get a 500 Shield for 3s. 16s cooldown."],
+          ["Basic Attack", "Double damage to Structures"],
           ["Neural Link", "With both seats filled: +10 Armor, +50% Basic Attack damage, +25% ability damage, 25% faster cooldowns"],
         ],
         codeBlockSpec: {
@@ -1159,11 +1184,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Triglav Protector: gunner",
         intro: "The gunner fires the Protector's long-range weapons. Gatling Cannon uses Energy: 32 max, 3.5 per second while not firing.",
-        rows: [
-          ["Particle Cannon", "Activate to charge. Range grows from 4 to 19 over 3s. Reactivate to fire for 190 damage within 2.5 range of the target point. 4s cooldown."],
-          ["Gatling Cannon", "Toggle. Fires a missile every 0.125s at a point within 10 range, 38 damage to the nearest enemy there, 1 Energy each (4s at full Energy). 50% less damage to Structures. Other gunner abilities are disabled while it fires."],
-          ["Scorching Laser", "Line 12 range long, starting within 10 range. 60 damage, then it explodes after 1s for 380 damage. 10s cooldown."],
-        ],
+        rows: [],
       },
     ],
   },
@@ -1196,7 +1217,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       abilId: "WarheadCoreNukeAbility",
       stats: { range: { id: "MapMechanicAbilityTarget", field: "Range" }, missileSpeed: null },
       notes: [
-        "Cast at an enemy Hero in range",
+        "Cast at the closest enemy Hero in range",
         "Channels for {Behavior:WarheadCoreCallingDownNuke.Duration}s, then the Warhead lands 4s later",
         "Heroes hit take {Effect:MapMechanicKingsCoreNukeOuterImpactHeroDamage.VitalFractionMax%}% of their max Health",
         "Only hits Heroes",
@@ -1229,14 +1250,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           matchPattern: "void libMSC2_gf_MMSC2SpawnNukeCanisters",
           contextLines: 40,
         },
-      },
-      {
-        title: "The Core",
-        intro: "The Core launches its own Warhead at the closest enemy Hero in its attack range. The blast only damages Heroes.",
-        rows: [
-          ["Basic Attack", "220 damage every 1s at 8 range"],
-          ["Launch Warhead", "1.5s channel. The Warhead lands 4s later."],
-        ],
       },
     ],
   },
@@ -1343,16 +1356,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           contextLines: 10,
         },
       },
-      {
-        title: "The General",
-        intro: "The Core is a General that fights back. It has +20 Armor for each lane with a town still standing. It loses that Armor when the last town in a lane falls.",
-        rows: [],
-        codeBlockSpec: {
-          galaxyFile: MMAP,
-          matchPattern: "UnitBehaviorRemove(libGame_gv_teams[lv_victimTeam].lv_core, \"WarchiefAlive\", 1);",
-          contextLines: 4,
-        },
-      },
     ],
   },
   {
@@ -1382,6 +1385,15 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             unitId: "VehicleDragon",
             label: "Dragon Knight",
             unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/unitdata.xml",
+            abilityNotes: {
+              DragonKnightFireBreath: ["60° cone"],
+              DragonKnightBullRush: ["Charges 0.625s after the cast and knocks the Hero far back", "Can't target minions, summons or Structures"],
+              DragonKnightRubbleMaker: [
+                "Double damage from Basic Attack and Flame Breath to minions, mercs and Structures",
+                "Takes 60% less damage from defensive Structures",
+                "Death knockback hits enemies within 8 range",
+              ],
+            },
           },
         ],
       },
@@ -1414,12 +1426,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Dragon Knight",
-        intro: "One Hero controls the Dragon Knight. It is permanently Unstoppable. Its Basic Attack and Flame Breath deal double damage to minions, mercs and Structures, and it takes 60% less damage from defensive Structures.",
-        rows: [
-          ["Flame Breath", "60° cone out to 10 range for 85 damage. The ground then burns for 10 damage every 0.25s for 4s (160 total). 6s cooldown."],
-          ["Savage Charge", "Targets an enemy Hero within 7 range. After 0.625s it charges, deals 450 damage and knocks the Hero far back. Can't target minions, summons or Structures. 10s cooldown."],
-          ["Death", "Knocks back enemies within 8 range"],
-        ],
+        intro: "One Hero controls the Dragon Knight.",
+        rows: [],
         codeBlockSpec: {
           galaxyFile: MAPM,
           matchPattern: "IntToFixed((FixedToInt(libMapM_gv_mMGardensDragonDragonKnightStartingTime_C)+2*FixedToInt(TimerGetElapsed(libGame_gv_gameTimer))/60))",
@@ -1528,11 +1536,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Recon camps and Core barrage",
+        title: "Recon camps",
         rows: [
           ["Recon camp", "Vision around it. Respawns on your side."],
-          ["Core barrage", "Random spots within 10 range"],
-          ["Per shell", "70% slow for 1.25s"],
         ],
         codeBlockSpec: {
           galaxyFile: MHMU,
@@ -1638,29 +1644,23 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
-        title: "Core missiles",
-        intro: "The Core fires its missiles at one enemy Hero.",
-        rows: [],
-      },
-      {
         title: "Archangel",
         intro: "The captured Archangel pushes a lane. Its gun can't target Heroes, but its Mortar and Bulletstorm hit them. Its Health and ability damage depend on the game time when it spawns.",
         rows: [
           ["Lane", "Enemy lane with a living Fort first, then most Structure Health. Keep towns if both Forts are gone. Ties pick at random."],
-          ["Basic Attack", "25 damage every 0.0625s at 4 range. Double damage to minions and mercs. Can't target Heroes."],
+          ["Basic Attack", "Double damage to minions and mercs"],
           ["Mortar", "Every 3s at one enemy between 3.5 and 9 range, never Structures. 1s later, 250 damage in 1.5 range. Double damage to minions and mercs."],
-          ["Bulletstorm", "Fired at a Structure within 9 range. Bullets hit a line 4.5 wide and 16 long, Heroes included: 65 damage every 0.125s for 2.5s. 12s cooldown."],
+          ["Bulletstorm", "Fired at a Structure within 9 range. The line is 16 long and hits Heroes too."],
         ],
       },
       {
         title: "Zerg units",
-        intro: "Zerg Health and damage scale with game time. Guardians and Ultralisks are Unstoppable.",
+        intro: "Guardians and Ultralisks are Unstoppable.",
         rows: [
-          ["Zergling", "10 damage every 0.33s in melee range. Half damage to Heroes."],
-          ["Baneling", "Targets minions and Structures. Explodes for 200 damage in 3 range. Heroes in the blast take 300."],
-          ["Hydralisk", "70 damage every 1s at 6 range. Takes 50% more damage from Forts and Keeps."],
-          ["Guardian", "90 damage every 2s at 10 range."],
-          ["Ultralisk", "100 damage every 1.5s in melee range. Other enemies within 1.5 range of the target take 50."],
+          ["Zergling", "Half damage to Heroes"],
+          ["Baneling", "Targets minions and Structures. Explodes in 3 range. Heroes in the blast take 300."],
+          ["Hydralisk", "Takes 50% more damage from Forts and Keeps"],
+          ["Ultralisk", "Other enemies within 1.5 range of the target take 50"],
         ],
       },
     ],
