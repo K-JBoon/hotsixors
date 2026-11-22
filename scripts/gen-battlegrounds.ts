@@ -259,21 +259,23 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const timers: BattlegroundTimer[] = [];
   for (const tc of cfg.timers) {
     const constValue = (c: string) => allConsts.get(c)?.value;
-    const summed = tc.sum?.map(constValue).filter((v): v is number => v !== undefined);
-    const val = tc.seconds
-      ?? (summed?.length === tc.sum?.length ? summed?.reduce((a, v) => a + v, tc.offset ?? 0) : undefined)
-      ?? (tc.galaxyConst ? constValue(tc.galaxyConst) : undefined);
+    const total = (names?: string[]) => {
+      const vals = names?.map(constValue).filter((v): v is number => v !== undefined);
+      return vals && vals.length === names?.length ? vals.reduce((a, v) => a + v, tc.offset ?? 0) : undefined;
+    };
+    const val = tc.seconds ?? total(tc.sum) ?? (tc.galaxyConst ? constValue(tc.galaxyConst) : undefined);
+    const max = tc.max ?? total(tc.maxSum);
     if (val === undefined) {
       console.warn(`  WARNING: timer "${tc.label}" has no value`);
       continue;
     }
-    const consts = [tc.galaxyConst, ...(tc.sum ?? []), ...(tc.consts ?? [])].filter((c): c is string => {
+    const consts = [...new Set([tc.galaxyConst, ...(tc.sum ?? []), ...(tc.maxSum ?? []), ...(tc.consts ?? [])])].filter((c): c is string => {
       if (c && !allConsts.has(c)) console.warn(`  WARNING: constant not found: ${c}`);
       return !!c && allConsts.has(c);
     });
     timers.push({
       label: tc.label,
-      display: timerDisplay(val, tc.max),
+      display: timerDisplay(val, max),
       ...(tc.note ? { note: tc.note } : {}),
       ...(consts.length ? { consts } : {}),
     });

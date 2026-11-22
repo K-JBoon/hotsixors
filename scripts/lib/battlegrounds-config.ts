@@ -9,6 +9,8 @@ interface TimerConfig {
   offset?: number;
   /** Upper bound in seconds; `seconds` is the lower bound. */
   max?: number;
+  /** Galaxy constants summed into the upper bound, plus `offset`. */
+  maxSum?: string[];
   /** Optional annotation shown below the label. */
   note?: string;
   /** Other constants the value or note derives from. */
@@ -190,7 +192,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     modPaths: ["battlefieldofeternity.stormmod", "heavenhell.stormmod"],
     timers: [
       { label: "Immortals", galaxyConst: "libMLBD_gv_mMBossDuelInitialDelay_C", consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "Warning at 2:30" },
-      { label: "Next Immortals", galaxyConst: "libMLBD_gv_mMBossDuelEventCooldown_C", consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "After the pushing Immortal dies. Warning 30s before" },
+      { label: "Next Immortals", sum: ["libMLBD_gv_mMBossDuelEventCooldown_C"], offset: 1, consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "After the pushing Immortal dies. Warning 30s before" },
     ],
     summons: [
       {
@@ -439,19 +441,24 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["gardenofterror.stormmod", "gardenofterrordata.stormmod"],
     timers: [
-      { label: "First Seed", seconds: 150, consts: ["libGRDN_gv_laningTimeAtGameStart_C", "libGRDN_gv_seedSpawnTime_C"], note: "Warning at 2:00" },
+      { label: "First Seed", sum: ["libGRDN_gv_laningTimeAtGameStart_C", "libGRDN_gv_seedSpawnTime_C"], note: "Warning at 2:00" },
       {
         label: "Next Seed",
-        seconds: 50,
-        max: 80,
-        note: "After a pickup",
+        sum: ["libGRDN_gv_delayBetweenSeedsMin_C", "libGRDN_gv_seedSpawnTime_C"],
+        maxSum: ["libGRDN_gv_delayBetweenSeedsMax_C", "libGRDN_gv_seedSpawnTime_C"],
+        note: "After a pickup. Warning 30s before",
         codeBlockSpec: {
           galaxyFile: GRDN,
           matchPattern: "fixed libGRDN_gf_RandomCursedPacingSeedSpawnDelay",
           contextLines: 10,
         },
       },
-      { label: "Seed after Terrors", seconds: 90, max: 120, note: "After the last Terror dies" },
+      {
+        label: "Seed after Terrors",
+        sum: ["libGRDN_gv_delayBetweenSeedsMin_C", "libGRDN_gv_extraDelayAfterEvent_C", "libGRDN_gv_seedSpawnTime_C"],
+        maxSum: ["libGRDN_gv_delayBetweenSeedsMax_C", "libGRDN_gv_extraDelayAfterEvent_C", "libGRDN_gv_seedSpawnTime_C"],
+        note: "After the last Terror dies. Warning 30s before",
+      },
     ],
     summons: [
       {
@@ -606,8 +613,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["infernalshrines.stormmod", "infernalshrinesdata.stormmod"],
     timers: [
-      { label: "First Shrine", seconds: 180, consts: ["libMSHE_gv_mMDiabloShrineWarningTimerLong_C"], note: "Warning at 2:30" },
-      { label: "Next Shrine", galaxyConst: "libMSHE_gv_mMDiabloShrinesShrineTimerDuration_C", note: "After the Punisher dies" },
+      { label: "First Shrine", sum: ["libMSHE_gv_mMDiabloShrinesShrineTimerDuration_C", "libMSHE_gv_mMDiabloShrineWarningTimerLong_C"], note: "Warning at 2:30" },
+      { label: "Next Shrine", sum: ["libMSHE_gv_mMDiabloShrinesShrineTimerDuration_C", "libMSHE_gv_mMDiabloShrineWarningTimerLong_C"], note: "After the Punisher dies. Warning 30s before" },
     ],
     summons: [
       {
@@ -730,7 +737,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     modPaths: ["skytemple.stormmod", "skytempledata.stormmod"],
     timers: [
       { label: "First Temples", galaxyConst: "libMLCP_gv_mMSkyTempleFirstTempleStartTime_C", consts: ["libMLCP_gv_mMSkyTempleTempleBlessWarningTimeLong_C"], note: "Warning at 2:30" },
-      { label: "Next Temples", galaxyConst: "libMLCP_gv_mMSkyTempleTempleCooldown_C", consts: ["libMLCP_gv_mMSkyTempleTempleBlessWarningTimeLong_C"], note: "After all active Temples are done. Warning 30s before" },
+      { label: "Next Temples", galaxyConst: "libMLCP_gv_mMSkyTempleTempleCooldown_C", consts: ["libMLCP_gv_mMSkyTempleTempleBlessWarningTimeLong_C"], note: "After the last active Temple stops firing. Warning 30s before" },
     ],
     summons: [
       {
@@ -1121,7 +1128,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Pickup channel", galaxyConst: "libMSC2_gv_mMSC2NukeArmingDuration_C" },
       { label: "Nuke cooldown", galaxyConst: "libMSC2_gv_mMSC2NukeInterruptDelay_C", note: "After CC interrupts a launch", codeBlockSpec: { galaxyFile: MSC2, matchPattern: "NukeCCedCooldownModifyUnit", contextLines: 10 } },
       { label: "Next Warheads", sum: ["libMSC2_gv_mMSC2RepeatEventDelay_C", "libMSC2_gv_mMSC2EventWarningDelayGasCanister_C", "libMSC2_gv_mMSC2NukeExpireDuration_C"], note: "After the last Warhead of a wave is picked up. Warning 30s before" },
-      { label: "Nuke damage step", galaxyConst: "libMSC2_gv_mMSC2NukeDamageScalingDelay_C" },
+      { label: "Nuke damage step", galaxyConst: "libMSC2_gv_mMSC2NukeDamageScalingDelay_C", note: "+70 damage to non-Heroes per step. Set at pickup" },
     ],
     summons: [],
     effects: [
@@ -1295,9 +1302,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["dragonshire.stormmod"],
     timers: [
-      { label: "Shrines", seconds: 90, consts: ["libMapM_gv_mMGardensDragonDragonTowerStartTime_C", "libMapM_gv_mMGardensDragonWarningTime_C"], note: "Warning at 1:00" },
+      { label: "Shrines", sum: ["libMapM_gv_mMGardensDragonDragonTowerStartTime_C", "libMapM_gv_mMGardensDragonWarningTime_C"], note: "Warning at 1:00" },
       { label: "Dragon Knight", galaxyConst: "libMapM_gv_mMGardensDragonDragonKnightStartingTime_C", note: "+1s per full 30s of game time. 75s at 10:00, 76s at 10:30" },
-      { label: "Next Shrines", seconds: 120, consts: ["libMapM_gv_mMGardensDragonDragonTowerRespawnTime_C", "libMapM_gv_mMGardensDragonWarningTime_C"], note: "After the Dragon Knight ends. Warning 30s before" },
+      { label: "Next Shrines", sum: ["libMapM_gv_mMGardensDragonDragonTowerRespawnTime_C", "libMapM_gv_mMGardensDragonWarningTime_C"], note: "After the Dragon Knight dies or expires. Warning 30s before" },
     ],
     summons: [
       {
@@ -1466,13 +1473,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       TerranArchangelBulletstorm: "Unleash a hail of bullets in a line in front of the caster, dealing {Effect:TerranArchangelDefenderBulletstormImpactDamage.Amount} damage over {Persistent:TerranArchangelDefenderBulletstormCreateDamagePersistent}s.",
     },
     timers: [
-      { label: "First beacons", seconds: 90, consts: ["libSCHO_gv_mMHO_FirstAttackEventDuration_C", "libSCHO_gv_mMHO_AttackEventWarningDuration_C"], note: "Warning at 1:00" },
+      { label: "First beacons", sum: ["libSCHO_gv_mMHO_FirstAttackEventDuration_C", "libSCHO_gv_mMHO_AttackEventWarningDuration_C"], note: "Warning at 1:00" },
       { label: "Beacon capture", galaxyConst: "libSCHO_gv_mMHO_CapturePointCaptureTime_C", note: "6s against an enemy beacon, back through neutral" },
       { label: "Drop Pod", galaxyConst: "libSCHO_gv_zergDropPodCooldownTime_C", note: "Cooldown per team" },
-      { label: "Next beacons", seconds: 130, consts: ["libSCHO_gv_mMHO_AttackEventDuration_C", "libSCHO_gv_mMHO_AttackEventWarningDuration_C"], note: "After the Zerg waves die. Warning 30s before" },
+      { label: "Next beacons", sum: ["libSCHO_gv_mMHO_AttackEventDuration_C", "libSCHO_gv_mMHO_AttackEventWarningDuration_C"], note: "After the Zerg waves die. Warning 30s before" },
       { label: "Archangel", seconds: 300 },
       { label: "Next Archangel", seconds: 250, note: "After capture" },
-      { label: "Regen Globes", galaxyConst: "libSCHO_gv_mMHO_RegenGlobeCoolupTime_C" },
+      { label: "Regen Globe", galaxyConst: "libSCHO_gv_mMHO_RegenGlobeCoolupTime_C", note: "After a pickup" },
     ],
     summons: [
       {
