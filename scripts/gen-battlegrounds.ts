@@ -258,12 +258,16 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
   const timers: BattlegroundTimer[] = [];
   for (const tc of cfg.timers) {
-    const val = tc.seconds ?? (tc.galaxyConst ? allConsts.get(tc.galaxyConst)?.value : undefined);
+    const constValue = (c: string) => allConsts.get(c)?.value;
+    const summed = tc.sum?.map(constValue).filter((v): v is number => v !== undefined);
+    const val = tc.seconds
+      ?? (summed?.length === tc.sum?.length ? summed?.reduce((a, v) => a + v, tc.offset ?? 0) : undefined)
+      ?? (tc.galaxyConst ? constValue(tc.galaxyConst) : undefined);
     if (val === undefined) {
       console.warn(`  WARNING: timer "${tc.label}" has no value`);
       continue;
     }
-    const consts = [tc.galaxyConst, ...(tc.consts ?? [])].filter((c): c is string => {
+    const consts = [tc.galaxyConst, ...(tc.sum ?? []), ...(tc.consts ?? [])].filter((c): c is string => {
       if (c && !allConsts.has(c)) console.warn(`  WARNING: constant not found: ${c}`);
       return !!c && allConsts.has(c);
     });

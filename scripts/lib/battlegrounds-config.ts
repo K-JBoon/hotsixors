@@ -4,6 +4,9 @@ interface TimerConfig {
   galaxyConst?: string;
   /** Hardcoded seconds value used when the galaxy value is not a const. */
   seconds?: number;
+  /** Galaxy constants summed into the value, plus `offset`. */
+  sum?: string[];
+  offset?: number;
   /** Upper bound in seconds; `seconds` is the lower bound. */
   max?: number;
   /** Optional annotation shown below the label. */
@@ -526,9 +529,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     modPaths: ["hauntedmines.stormmod"],
     campNames: { SiegeCamp1: "Sapper" },
     timers: [
-      { label: "Mines open", seconds: 180, consts: ["libMHtM_gv_mMUnderworldStartTime_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], note: "Warning at 2:30" },
+      { label: "Mines open", sum: ["libMHtM_gv_mMUnderworldStartTime_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], note: "Warning at 2:30" },
       { label: "Lane Golems", galaxyConst: "libMHtM_gv_mMUnderworldSummonedBossDuration_C", note: "After the mines event ends" },
-      { label: "Next mines", seconds: 120, consts: ["libMHtM_gv_mMUnderworldEventCooldown_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], note: "After both lane Golems die. Warning 30s before" },
+      { label: "Next mines", sum: ["libMHtM_gv_mMUnderworldEventCooldown_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], offset: -12, note: "After both lane Golems die. Warning 30s before" },
     ],
     summons: [
       {
@@ -1019,9 +1022,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
     },
     timers: [
-      { label: "First Capture Point", seconds: 180, consts: ["libVLSK_gv_mechanicInitialSpawnTimerDuration_C", "libVLSK_gv_warningTimerDuration"], note: "Warning at 2:30" },
+      { label: "First Capture Point", sum: ["libVLSK_gv_mechanicInitialSpawnTimerDuration_C", "libVLSK_gv_warningTimerDuration"], note: "Warning at 2:30" },
       { label: "Protector", seconds: 50, note: "+3s per minute of game time. 80s at 10:00" },
-      { label: "Next Capture Point", seconds: 180, consts: ["libVLSK_gv_cooldownTimerDuration_C", "libVLSK_gv_warningTimerDuration"], note: "After the Protector dies. Warning 30s before" },
+      { label: "Next Capture Point", sum: ["libVLSK_gv_cooldownTimerDuration_C", "libVLSK_gv_warningTimerDuration"], note: "After the Protector dies. Warning 30s before" },
     ],
     summons: [
       {
@@ -1117,7 +1120,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "First Warheads", galaxyConst: "libMSC2_gv_mMSC2FirstEventDelay_C", consts: ["libMSC2_gv_mMSC2EventWarningDelayGasCanister_C"], note: "Warning at 2:30" },
       { label: "Pickup channel", galaxyConst: "libMSC2_gv_mMSC2NukeArmingDuration_C" },
       { label: "Nuke cooldown", galaxyConst: "libMSC2_gv_mMSC2NukeInterruptDelay_C", note: "After CC interrupts a launch", codeBlockSpec: { galaxyFile: MSC2, matchPattern: "NukeCCedCooldownModifyUnit", contextLines: 10 } },
-      { label: "Next Warheads", seconds: 185, consts: ["libMSC2_gv_mMSC2RepeatEventDelay_C", "libMSC2_gv_mMSC2EventWarningDelayGasCanister_C", "libMSC2_gv_mMSC2NukeExpireDuration_C"], note: "After the last Warhead of a wave is picked up. Warning 30s before" },
+      { label: "Next Warheads", sum: ["libMSC2_gv_mMSC2RepeatEventDelay_C", "libMSC2_gv_mMSC2EventWarningDelayGasCanister_C", "libMSC2_gv_mMSC2NukeExpireDuration_C"], note: "After the last Warhead of a wave is picked up. Warning 30s before" },
       { label: "Nuke damage step", galaxyConst: "libMSC2_gv_mMSC2NukeDamageScalingDelay_C" },
     ],
     summons: [],
