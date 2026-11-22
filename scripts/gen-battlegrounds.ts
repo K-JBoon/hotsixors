@@ -823,8 +823,52 @@ function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: 
     src: `/images/battlegrounds/plates/${data.slug}.webp`,
     width: cropW * PLATE_SCALE,
     height: cropH * PLATE_SCALE,
-    markers: [...spawns, ...objectives, ...camps],
+    markers: separateMarkers(data.slug, [...spawns, ...objectives], camps, cropH / cropW),
   };
+}
+
+/** Marker font size in percent of plate width; matches `.bg-plate__marker` in battlegrounds.css. */
+const MARKER_FONT_PCT = 2.4;
+const MARKER_GAP_EM = 0.25;
+
+type PlateMarker = BattlegroundPlate["markers"][number];
+
+const markerBox = (m: PlateMarker) => (m.spawn ? { w: 1, h: 1 } : { w: 0.66 * m.label.length + 1, h: 1.6 });
+
+/** Camps move before anchored markers; em layout holds at any width since markers scale with the plate. */
+function separateMarkers(slug: string, anchored: PlateMarker[], camps: PlateMarker[], aspect: number): PlateMarker[] {
+  const emW = 100 / MARKER_FONT_PCT;
+  const emH = emW * aspect;
+  const markers = [...anchored, ...camps];
+  const pts = markers.map((m, i) => ({ x: m.left / 100 * emW, y: m.top / 100 * emH, ...markerBox(m), fixed: i < anchored.length }));
+  for (let pass = 0; pass < 50; pass++) {
+    let moved = false;
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        const a = pts[i]!, b = pts[j]!;
+        const ox = (a.w + b.w) / 2 + MARKER_GAP_EM - Math.abs(a.x - b.x);
+        const oy = (a.h + b.h) / 2 + MARKER_GAP_EM - Math.abs(a.y - b.y);
+        if (ox <= 0 || oy <= 0) continue;
+        const [movers, share] = a.fixed === b.fixed ? [[a, b], 0.5] as const : [[a.fixed ? b : a], 1] as const;
+        const axis = ox < oy ? "x" : "y";
+        const push = (ox < oy ? ox : oy) * share;
+        for (const p of movers) {
+          const away = Math.sign(p[axis] - (p === a ? b : a)[axis]) || (p === a ? -1 : 1);
+          p[axis] += away * push;
+        }
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return markers.map((m, i) => {
+    const p = pts[i]!;
+    const left = +(p.x / emW * 100).toFixed(2);
+    const top = +(p.y / emH * 100).toFixed(2);
+    const box = markerBox(m);
+    if (Math.abs(left - m.left) / 100 * emW > box.w || Math.abs(top - m.top) / 100 * emH > box.h) console.warn(`  WARNING: ${slug} ${m.label} marker moved more than its size`);
+    return { ...m, left, top };
+  });
 }
 
 function withUnitImages(data: BattlegroundData): BattlegroundData {

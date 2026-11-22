@@ -65,12 +65,12 @@
   line-height: 1.5;
 }
 
-.bg-plate { position: relative; margin: 0; }
+.bg-plate { position: relative; margin: 0; container-type: inline-size; }
 .bg-plate img { display: block; width: 100%; height: auto; border-radius: var(--radius-md); }
-.bg-plate__marker { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: 0.6rem; padding: 1px 4px; }
+.bg-plate__marker { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: min(2.4cqi, 0.75rem); line-height: 1.2; padding: 0.1em 0.4em; }
 a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold); }
 .bg-plate__spawn { border-color: var(--accent-blue); color: var(--accent-blue); z-index: 1; }
-.bg-plate__spawn:not(:hover, :focus-visible) { width: 0.6rem; height: 0.6rem; padding: 0; border-radius: 50%; font-size: 0; background: var(--accent-blue); z-index: 0; }
+.bg-plate__spawn:not(:hover, :focus-visible) { width: min(2.4cqi, 0.6rem); height: min(2.4cqi, 0.6rem); padding: 0; border-radius: 50%; font-size: 0; background: var(--accent-blue); z-index: 0; }
 [data-plate] { cursor: zoom-in; }
 .bg-plate__open, .bg-plate__close { position: absolute; top: 8px; right: 8px; z-index: 2; background: var(--bg-panel-veil); cursor: pointer; }
 .bg-plate__open { width: 28px; height: 28px; padding: 0; justify-content: center; }

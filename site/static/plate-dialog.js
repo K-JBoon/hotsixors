@@ -2,11 +2,13 @@ const plate = document.querySelector("[data-plate]");
 const dialog = document.querySelector("[data-plate-dialog]");
 
 if (plate && dialog) {
-  const open = () => {
+  const open = async () => {
     const copy = plate.cloneNode(true);
     copy.removeAttribute("data-plate");
     copy.querySelector("[data-plate-open]")?.remove();
-    copy.querySelector("img")?.removeAttribute("loading");
+    const img = copy.querySelector("img");
+    img?.removeAttribute("loading");
+    await img?.decode().catch(() => {});
     dialog.querySelector(".bg-plate")?.remove();
     dialog.append(copy);
     dialog.showModal();
