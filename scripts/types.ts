@@ -368,6 +368,10 @@ export interface BattlegroundSummonVariant {
   /** Distinct weapon periods and ranges, "/"-joined. */
   period: string | null;
   range: string | null;
+  /** Weapon ids, damaging or not. */
+  weapons: string[];
+  /** Vehicle unit this unit rides in. */
+  seat?: string;
   xmlPath: string | null;
   image?: BattlegroundUnitImage;
 }

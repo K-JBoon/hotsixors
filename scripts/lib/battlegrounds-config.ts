@@ -30,6 +30,10 @@ export interface SummonVariantConfig {
   affixes?: AffixConfig[];
   /** Ability descriptions keyed by button face, for abilities without gamestring text. Same placeholders as `AffixConfig.text`. */
   abilityText?: Record<string, string>;
+  /** Behaviors the map script adds; their weapons count as the unit's. */
+  scriptBehaviors?: string[];
+  /** Vehicle unit this unit rides in. The row shows only its abilities, with the vehicle's image. */
+  seat?: string;
 }
 
 export interface AffixConfig {
@@ -1041,6 +1045,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             unitId: "VolskayaVehicle",
             label: "Pilot",
             unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/maps/protectors.xml",
+            scriptBehaviors: ["VehicleGenericIsMainVehicle"],
             abilityText: {
               VolskayaVehicleCharge: "Charge a target and deal {Effect:VolskayaVehicleChargeDamage.Amount} damage in an area. Non-Heroes take {Effect:VolskayaVehicleChargeDamage.AttributeFactor%}% increased damage.",
               VolskayaVehicleRocketFist: "Launch a Rocket Fist that deals {Effect:VolskayaVehicleRocketFistDamage.Amount} damage to the first Hero or Structure in its path. The rocket pushes away and Stuns Heroes for 1.5 seconds and disables Structures for 4 seconds. Instantly kills Minions in its path.",
@@ -1050,6 +1055,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
             unitId: "VolskayaVehicleGunner",
             label: "Gunner",
             unitXmlRelPath: "heroesdata.stormmod/base.stormdata/gamedata/maps/protectors.xml",
+            seat: "VolskayaVehicle",
             abilityText: {
               VolskayaVehicleActivateParticleCannon: "Fire the Particle Cannon, dealing {Effect:VolskayaVehicleParticleCannonDamage.Amount} damage in an area.",
               VolskayaVehicleInitiateParticleCannon: "Start extending the range of the Particle Cannon. Reactivate to fire, dealing {Effect:VolskayaVehicleParticleCannonDamage.Amount} damage in the target area.",

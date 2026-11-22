@@ -301,6 +301,8 @@ export const scalingRows = (scaling: UnitScaling): ScalingSummaryRow[] =>
 
 type ArmorEntry = [set: string, category: string, value: number];
 
+const ARMOR_SETS = ["Hero", "Merc", "Minion", "Monster", "Structure", "Summon"];
+
 const armorEntries = (block: string): ArmorEntry[] =>
   [...block.matchAll(/<ArmorSet\b[^>]+index="([^"]+)"[^>]*>([\s\S]*?)<\/ArmorSet>/gi)].flatMap(set =>
     [...set[2].matchAll(/<ArmorMitigationTable\b[^>]+index="([^"]+)"[^>]+value="(-?[\d.]+)"/gi)]
@@ -325,8 +327,15 @@ const formatArmor = (entries: ArmorEntry[]): string => {
     const values = [...cats].map(([c, v]) => `${c} ${v}`).join(", ");
     grouped.set(values, [...(grouped.get(values) ?? []), set]);
   }
-  return [...grouped].map(([values, names]) => `${names.join(", ")}: ${values}`).join("; ");
+  return [...grouped]
+    .map(([values, names]) => (ARMOR_SETS.every(set => names.includes(set)) ? values : `${names.join(", ")}: ${values}`))
+    .join("; ");
 };
+
+/** Weapons that `ids` add through `Modification`. */
+export const behaviorWeapons = (sources: CatalogSource[], ids: string[]): string[] =>
+  ids.flatMap(id => defChain(sources, "CBehavior", id).flatMap(d =>
+    [...(d.block.match(/<Modification\b[^>]*>[\s\S]*?<\/Modification>/)?.[0] ?? "").matchAll(/<WeaponArray\b[^>]*\bLink="([^"]+)"/g)].map(m => m[1])));
 
 export function extractArmor(unitBlocks: string[], armorXmls: string[], behaviorSources: CatalogSource[] = []): string | null {
   const armorId = firstAttrValue(unitBlocks, "ArmorLink");

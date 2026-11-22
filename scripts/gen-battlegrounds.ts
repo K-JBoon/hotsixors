@@ -25,7 +25,7 @@ import { buildAbilityIndex, descHtml, extractAbilities, faceAbils, fillRefs, mar
 import { stripMarkup } from "./lib/gamestrings.ts";
 import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
-import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
+import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, behaviorWeapons, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
 import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, scriptAmountIncrements, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
@@ -67,11 +67,15 @@ const distinct = <T>(xs: T[]): T[] => [...new Set(xs)];
 const present = (xs: Array<number | null>): number[] => distinct(xs.filter((x): x is number => x !== null));
 const joined = (xs: number[], unit = ""): string | null => xs.length ? xs.map(x => `${x}${unit}`).join("/") : null;
 
-const weaponCells = (weapons: BattlegroundWeapon[], basic: ScalingBracket[] = []): Pick<BattlegroundSummonVariant, "damage" | "period" | "range"> => ({
-  damage: present(weapons.map(w => w.damage)).map((value): ScaledNumber => ({ value, brackets: basic })),
-  period: joined(present(weapons.map(w => w.period)), "s"),
-  range: joined(present(weapons.map(w => w.range))),
-});
+const weaponCells = (weapons: BattlegroundWeapon[], basic: ScalingBracket[] = []): Pick<BattlegroundSummonVariant, "damage" | "period" | "range" | "weapons"> => {
+  const damaging = weapons.filter(w => w.damage !== null);
+  return {
+    damage: present(damaging.map(w => w.damage)).map((value): ScaledNumber => ({ value, brackets: basic })),
+    period: joined(present(damaging.map(w => w.period)), "s"),
+    range: joined(present(damaging.map(w => w.range))),
+    weapons: weapons.map(w => w.id),
+  };
+};
 
 /** One card per distinct ability; units sharing an id with different values each get a named card. */
 const abilityCards = (summons: BattlegroundSummon[]): { summons: BattlegroundSummon[]; cards: BattlegroundAbility[] } => {
@@ -582,11 +586,12 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       ...affixes.map(({ text, face }) => card(text, face, declXml(abilFiles, "CBehavior", text.id))),
     ]);
 
-    const weapons = extractWeapons([...extraXmls, ...catalogXmls, ...weaponXmls], [...extraXmls, ...catalogXmls, ...effectXmls], arrayLinks(blocks, "WeaponArray"), constMap);
-
     const behaviorSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...behaviorXmls].map(xml => ({ relPath: "", xml }));
+    const weaponIds = distinct([...arrayLinks(blocks, "WeaponArray"), ...behaviorWeapons(behaviorSources, [...collectLinks(blocks, "BehaviorArray"), ...vc.scriptBehaviors ?? []])]);
+    const weapons = extractWeapons([...extraXmls, ...catalogXmls, ...weaponXmls], [...extraXmls, ...catalogXmls, ...effectXmls], weaponIds, constMap);
     const armor = extractArmor(blocks, [...extraXmls, ...armorXmls], behaviorSources);
 
+    if (vc.seat) return { id: vc.unitId, label: vc.label, hp: null, speed: null, armor: null, scaling: {}, abilities, ...weaponCells([]), seat: vc.seat, xmlPath: unitXmlPath };
     return { id: vc.unitId, label: vc.label, hp, speed, armor, scaling, abilities, ...weaponCells(weapons, scaling.basic), xmlPath: unitXmlPath };
   };
 
@@ -879,7 +884,7 @@ function withUnitImages(data: BattlegroundData): BattlegroundData {
     return [buf, { src: `/images/battlegrounds/units/${data.slug}/${id}.webp`, ...webpSize(buf) }];
   };
   const card = (c: BattlegroundSummon): BattlegroundSummon => {
-    const images = c.variants.map(v => image(v.id));
+    const images = c.variants.map(v => image(v.seat ?? v.id));
     const [first] = images;
     if (first && images.every(i => i && i[0].equals(first[0]))) return { ...c, image: first[1] };
     return { ...c, variants: c.variants.map((v, i) => (images[i] ? { ...v, image: images[i]![1] } : v)) };

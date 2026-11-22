@@ -168,6 +168,7 @@ a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold)
   .bg-units .bg-units__label { display: table-row; }
   .bg-units td, .bg-units th { padding-inline: var(--space-3xs); }
   .bg-units__unit { gap: var(--space-2xs); }
+  .bg-units__ids { overflow-wrap: anywhere; }
   .bg-units__unit img, .bg-units__noimg { width: 24px; height: 24px; }
 }
 
