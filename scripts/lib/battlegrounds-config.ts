@@ -199,6 +199,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     timers: [
       { label: "Immortals", galaxyConst: "libMLBD_gv_mMBossDuelInitialDelay_C", consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "Warning at 2:30" },
       { label: "Next Immortals", sum: ["libMLBD_gv_mMBossDuelEventCooldown_C"], offset: 1, consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "After the pushing Immortal dies. Warning 30s before" },
+      { label: "Immortal push", galaxyConst: "libMLBD_gv_mMBossDuelLaningPrepDelay_C", note: "After the winning Immortal appears in the middle" },
     ],
     summons: [
       {
@@ -801,10 +802,10 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Temple capture",
-        intro: "A Temple fires while a team holds it and no enemy Heroes contest it. After 40 shots, the last 5 fire on their own. The Temple can't be attacked.",
+        intro: "A Temple fires while a team holds it. Stand on an enemy Temple for 2s to turn it neutral. A neutral Temple does not fire. After 40 shots, the last 5 fire on their own. The Temple can't be attacked.",
         rows: [
           ["Shot", "Hits one Structure at a time. Only hits Structures."],
-          ["Final volley", "After a 4s charge, shots about 0.2s apart"],
+          ["Final volley", "After a 4s charge, shots 0.19 to 0.31s apart"],
           ["Scaling", "+20 damage per shot per minute of game time, set when the Temple activates"],
         ],
         codeBlockSpec: {
@@ -1647,7 +1648,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         rows: [
           ["Lane", "Enemy lane with a living Fort first, then most Structure Health. Keep towns if both Forts are gone. Ties pick at random."],
           ["Basic Attack", "25 damage every 0.0625s at 4 range. Double damage to minions and mercs. Can't target Heroes."],
-          ["Mortar", "Every 3s at one enemy between 3.5 and 9 range, never Structures. About 1s later, 250 damage in 1.5 range. Double damage to minions and mercs."],
+          ["Mortar", "Every 3s at one enemy between 3.5 and 9 range, never Structures. 1s later, 250 damage in 1.5 range. Double damage to minions and mercs."],
           ["Bulletstorm", "Fired at a Structure within 9 range. Bullets hit a line 4.5 wide and 16 long, Heroes included: 65 damage every 0.125s for 2.5s. 12s cooldown."],
         ],
       },
