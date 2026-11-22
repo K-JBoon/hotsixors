@@ -163,8 +163,5 @@
   {% set bundles = load_data(path="data/bundles.json") %}
   <script type="module" src="{{ get_url(path=bundles['hotsixors.js']) }}"></script>
   {% block scripts %}{% endblock scripts %}
-  {% if "127.0.0.1" in config.base_url or "localhost" in config.base_url %}
-  <script type="module" src="http://127.0.0.1:1112/copy-edit.js"></script>
-  {% endif %}
 </body>
 </html>
