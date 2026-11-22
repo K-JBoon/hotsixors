@@ -199,8 +199,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["battlefieldofeternity.stormmod", "heavenhell.stormmod"],
     timers: [
-      { label: "Immortals", galaxyConst: "libMLBD_gv_mMBossDuelInitialDelay_C", consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "Warning at 2:30" },
-      { label: "Next Immortals", sum: ["libMLBD_gv_mMBossDuelEventCooldown_C"], offset: 1, consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "After the pushing Immortal dies. Warning 30s before" },
+      { label: "Immortals", sum: ["libMLBD_gv_mMBossDuelInitialDelay_C"], offset: -1, consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "Warning at 2:30" },
+      { label: "Next Immortals", sum: ["libMLBD_gv_mMBossDuelEventCooldown_C"], consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "After the pushing Immortal dies. Warning 29s before" },
       { label: "Immortal push", galaxyConst: "libMLBD_gv_mMBossDuelLaningPrepDelay_C", note: "After the winning Immortal appears in the middle" },
     ],
     summons: [
@@ -1572,6 +1572,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Next beacons", sum: ["libSCHO_gv_mMHO_AttackEventDuration_C", "libSCHO_gv_mMHO_AttackEventWarningDuration_C"], note: "After the Zerg waves die. Warning 30s before" },
       { label: "Archangel", seconds: 300 },
       { label: "Next Archangel", seconds: 250, note: "After capture" },
+      { label: "First Regen Globe", galaxyConst: "libSCHO_gv_mMHO_RegenGlobeCoolupTime_C" },
       { label: "Regen Globe", galaxyConst: "libSCHO_gv_mMHO_RegenGlobeCoolupTime_C", note: "After a pickup" },
     ],
     summons: [
