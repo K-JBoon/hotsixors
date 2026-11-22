@@ -411,7 +411,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["cursedhollow.stormmod"],
     timers: [
-      { label: "First Tribute", seconds: 180, consts: ["libMapM_gv_mMRavenSpawnWarningTimerTime_C"], note: "Spot shown at 2:30" },
+      { label: "First Tribute", seconds: 182, consts: ["libMapM_gv_mMRavenSpawnWarningTimerTime_C"], note: "Spot shown at 0:30. Tribute appears at 2:32" },
       {
         label: "Next Tribute",
         galaxyConst: "libMapM_gv_mMRavenTributeSpawnTime_C",
