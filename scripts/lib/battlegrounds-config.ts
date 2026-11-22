@@ -1120,7 +1120,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Call Down the Thunder", description: "Launch Nukes to devastate the enemy team's fortifications.", image: "warhead-junction-3.jpg" },
     ],
     loop: {
-      summary: "Warheads spawn across the map in waves. Pick one up with a 5s channel, then fire the Nuke at enemy Structures. Each Nuke deals 1750 damage, +70 per minute, to non-Heroes and 30% of max Health to Heroes.",
+      summary: "Warheads spawn across the map in waves. Pick one up with a 5s channel, then fire the Nuke at enemy Structures. Each Nuke deals 1750 damage, +70 per minute.",
     },
     modPaths: ["warheadjunction.stormmod", "warheadjunctiondata.stormmod"],
     timers: [
@@ -1298,7 +1298,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Devastate Enemy Forts", description: "Use the Dragon's immense power to level enemy Forts!", image: "dragon-shire-3.jpg" },
     ],
     loop: {
-      summary: "Hold the Sun Shrine (top) and Moon Shrine (bottom). While your team holds both, one Hero channels the Dragon Altar for 3s and becomes the Dragon Knight. It lasts 55s, +1s per full 30s of game time.",
+      summary: "Hold the Sun Shrine (top) and Moon Shrine (bottom). While your team holds both, channel the Dragon Knight statue for 3s to take control of the Dragon Knight. It lasts 55s, +1s per full 30s of game time.",
     },
     modPaths: ["dragonshire.stormmod"],
     timers: [
@@ -1361,7 +1361,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Bombard your Enemy", description: "Once a team escorts the payload to its destination, it will fire upon the enemy’s forts!", image: "hanamura-temple-3.jpg" },
     ],
     loop: {
-      summary: "A payload spawns in the middle. Escort it to your end. Up to 3 allied Heroes near it make it faster. On delivery it fires 12 shots at enemy Structures.",
+      summary: "A payload spawns in the middle. Escort it to your team's destination. Up to 3 allied Heroes near it make it faster. On delivery it fires 12 shots at enemy Structures.",
     },
     modPaths: ["hanamura.stormmod", "hanamuradata.stormmod"],
     campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Vision" },
