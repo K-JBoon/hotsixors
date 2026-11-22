@@ -214,23 +214,31 @@ function parseFile(
 
 const fieldKey = (el: Element): string => el.attrs["index"] === undefined ? el.tag : `${el.tag}[${el.attrs["index"]}]`;
 
-const unindexedCount = (els: Element[], tag: string): number =>
-  els.filter(el => el.tag === tag && el.attrs["index"] === undefined).length;
+const unindexed = (els: Element[], tag: string): Element[] =>
+  els.filter(el => el.tag === tag && el.attrs["index"] === undefined);
+
+const canonical = (el: Element): string =>
+  JSON.stringify([el.tag, Object.entries(el.attrs).sort(([a], [b]) => a.localeCompare(b)), el.children.map(canonical)]);
 
 // Later mod's fields replace earlier ones: scalars by tag, array entries by index,
-// structs recursively. Unindexed array entries append.
+// structs recursively. Unindexed array entries append, unless the k-th entry copies the earlier k-th.
 function overrideElements(base: Element[], over: Element[]): Element[] {
   const appends = (el: Element): boolean =>
     el.attrs["index"] === undefined &&
-    (el.tag.endsWith("Array") || unindexedCount(base, el.tag) > 1 || unindexedCount(over, el.tag) > 1);
-  return over.reduce<Element[]>((out, el) => {
-    if (appends(el)) return [...out, el];
+    (el.tag.endsWith("Array") || unindexed(base, el.tag).length > 1 || unindexed(over, el.tag).length > 1);
+  const copies = (el: Element, i: number): boolean => {
+    const k = unindexed(over.slice(0, i), el.tag).length;
+    const prior = unindexed(base, el.tag)[k];
+    return prior !== undefined && canonical(prior) === canonical(el);
+  };
+  return over.reduce<Element[]>((out, el, i) => {
+    if (appends(el)) return copies(el, i) ? out : [...out, el];
     const key = fieldKey(el);
     const at = out.map(fieldKey).lastIndexOf(key);
     if (at < 0) return [...out, el];
     const prev = out[at]!;
     const merged = { tag: el.tag, attrs: { ...prev.attrs, ...el.attrs }, children: overrideElements(prev.children, el.children) };
-    return out.map((o, i) => (i === at ? merged : o));
+    return out.map((o, j) => (j === at ? merged : o));
   }, base);
 }
 

@@ -8,7 +8,7 @@ import { modDirs, type Camp } from "./lib/merc-camps.ts";
 import { loadGamestrings, loadMapGamestringPatches } from "./lib/heroes-data.ts";
 import { type GamedataFile, loadGamedataXmlFiles, shouldIncludeGamedataPath } from "./lib/gamedata-paths.ts";
 import { buildEffectGraph, type EffectGraph } from "./lib/effect-graph/index.ts";
-import { abilityGeometry } from "./lib/ability-geometry.ts";
+import { type AbilityGeometry, abilityGeometry, inheritedValue, walk } from "./lib/ability-geometry.ts";
 import { abilityNotes, abilitySpeeds, setAbilCooldown } from "./lib/ability-notes.ts";
 import { abilityTicks, tickNote } from "./lib/ability-ticks.ts";
 import { assignAreas, assignNotes, assignTicks } from "./lib/area-owners.ts";
@@ -80,12 +80,25 @@ const ownFiles = (mods: string[]) => {
   };
 };
 
+// Configs list a map mod before its data mod; data loads first when documentinfo omits the dependency.
 const loadOrder = (mods: string[]) => {
-  const order = closureNames(mods);
+  const order = closureNames([...mods].reverse());
   return (p: string): number => {
     const mod = mapModOf(p);
     return mod === null ? 0 : order.indexOf(mod) + 1;
   };
+};
+
+// A summoned unit's lone circle, such as a tornado's search, is the radius of a cast that has none.
+const withSummonArea = (graph: EffectGraph, abil: string, { areas, ...geometry }: AbilityGeometry): AbilityGeometry => {
+  const [sole, ...rest] = areas;
+  const summoned = (id: string) => {
+    const visits = walk(graph, abil, inheritedValue(graph, abil, "CursorEffect")).filter(v => v.id === id);
+    return visits.length > 0 && visits.every(v => v.summon);
+  };
+  return geometry.radius === null && geometry.width === null && sole && rest.length === 0 && sole.radius !== null && sole.gates.length === 0 && summoned(sole.source)
+    ? { ...geometry, radius: sole.radius, areas: [] }
+    : { ...geometry, areas };
 };
 
 const xmlFilesCache = new Map<string, string[]>();
@@ -721,7 +734,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         .map(f => parseAbilityStats(fileText(f), id, face, `mods/${path.relative(GAMEDATA_DIR, f)}`))));
       const lockout = xmlStats.chargeTimeUse === null && (xmlStats.cooldown ?? 0) <= LOCKOUT_COOLDOWN;
       const setCd = lockout ? setAbilCooldown(ctx.graph, abil) : null;
-      const { areas, ...geometry } = abilityGeometry(ctx.graph, abil);
+      const { areas, ...geometry } = withSummonArea(ctx.graph, abil, abilityGeometry(ctx.graph, abil));
       const stats: AbilityStats = {
         ...xmlStats,
         ...geometry,
