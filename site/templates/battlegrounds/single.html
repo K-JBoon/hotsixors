@@ -71,7 +71,7 @@
               <h3>{{ mechanic.title }}</h3>
               {% if mechanic.intro %}<p class="bg-mechanic-desc">{{<prose.lines text={mechanic.intro} />}}</p>{% endif %}
               {% if mechanic.rows %}
-              <div class="table-wrap bg-facts-wrap">
+              <div class="table-wrap">
                 <table class="table bg-facts">
                   <tbody>
                     {% for row in mechanic.rows %}

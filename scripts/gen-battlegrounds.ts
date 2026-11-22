@@ -299,7 +299,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       // 1. Constant definitions block from the header.
       const constBlock = buildConstBlock(headerSrc, constNames);
       if (constBlock) {
-        codeBlocks.push({ label: `${name} — constants`, lang: "galaxy", code: constBlock });
+        codeBlocks.push({ label: `${name}: constants`, lang: "galaxy", code: constBlock });
       }
 
       // 2. Timer-start context from the corresponding implementation file.
@@ -309,7 +309,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         const implName = path.basename(implPath);
         const context = extractTimerContext(implSrc, constNames);
         if (context) {
-          codeBlocks.push({ label: `${implName} — timer start`, lang: "galaxy", code: context });
+          codeBlocks.push({ label: `${implName}: timer start`, lang: "galaxy", code: context });
         }
       }
     }

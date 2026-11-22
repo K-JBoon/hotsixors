@@ -101,13 +101,13 @@ a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold)
 .bg-section { margin-top: var(--space-lg); }
 .bg-group > h2 + .bg-section { margin-top: 0; }
 .bg-section h3 { margin-bottom: var(--space-sm); }
-.bg-guide-mechanic { max-width: 760px; }
 .bg-guide-mechanic h3 { color: var(--accent-gold); margin-bottom: var(--space-xs); }
 
-.bg-mechanic-desc { margin: 0 0 var(--space-sm); line-height: 1.5; }
-.bg-facts-wrap { display: inline-block; max-width: 100%; }
-.bg-facts-wrap .table { width: auto; }
-.bg-facts th { color: var(--text-muted); font-weight: 500; white-space: nowrap; padding-right: var(--space-xl); }
+.bg-mechanic-desc { margin: 0 0 var(--space-sm); line-height: 1.5; max-width: 70ch; }
+.bg-facts th { width: 9rem; color: var(--text-muted); font-weight: 500; white-space: nowrap; }
+@media (max-width: 600px) {
+  .bg-facts th { width: 6rem; white-space: normal; }
+}
 
 
 .summon-card {
