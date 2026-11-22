@@ -456,7 +456,9 @@ export interface BattlegroundData {
   codeBlocks: BattlegroundCodeBlock[];
   summons: BattlegroundSummon[];
   effects: BattlegroundEffectCard[];
-  structures: Array<BattlegroundEffectCard | BattlegroundSummon>;
+  structures: BattlegroundSummon[];
+  /** The Core's map ability. */
+  core: BattlegroundAbility | null;
   camps: BattlegroundSummon[];
   /** Distinct abilities across `summons` and `camps`. */
   summonAbilities: BattlegroundAbility[];

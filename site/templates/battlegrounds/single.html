@@ -49,7 +49,7 @@
           </li>
           {% endif %}
           {% if bg.effects %}<li><a href="#effects">Effects</a></li>{% endif %}
-          {% if bg.structures %}<li><a href="#core">Core</a></li>{% endif %}
+          <li><a href="#core">Core</a></li>
           <li data-datamining><a href="#dataminer-reference">Dataminer reference</a></li>
         </ul>
       </nav>
@@ -144,17 +144,10 @@
         {{<battlegrounds.unit_table groups={bg.camps} abilities={bg.campAbilities} sc={bg.abilityXml} />}}
         {% endif %}
 
-        {% for group in ["effects", "structures"] %}
-        {% set cards = bg | get(key=group, default=[]) %}
-        {% if cards %}
-        <section class="bg-group" id="{% if group == "structures" %}core{% else %}effects{% endif %}">
-          <h2>{% if group == "structures" %}Core{% else %}Effects{% endif %}</h2>
-          {% if group == "structures" %}<p class="bg-mechanic-desc">Base Core stats are on the <a href="/structures/#core">Structures</a> page.</p>{% endif %}
-          {% for e in cards %}
-          {% if e.variants %}
-          {% set core = e.variants | first %}
-          {{<battlegrounds.unit_table groups={[e]} abilities={core.abilities} sc={bg.abilityXml} />}}
-          {% else %}
+        {% if bg.effects %}
+        <section class="bg-group" id="effects">
+          <h2>Effects</h2>
+          {% for e in bg.effects %}
           <div class="card summon-card">
             <div class="summon-card__header">
               <h3 class="summon-card__name">{{ e.label }}</h3>
@@ -171,11 +164,25 @@
               {% endfor %}
             </dl>
           </div>
-          {% endif %}
           {% endfor %}
         </section>
         {% endif %}
-        {% endfor %}
+
+        <section class="bg-group" id="core">
+          <h2>Core</h2>
+          {% if bg.core %}
+          <p class="bg-mechanic-desc">Next to its normal attack, the Core has one ability. Stats for the normal attack are on the <a href="/structures/#core">Structures</a> page.</p>
+          <div class="abilities-grid bg-unit-abilities">
+            {{<heroes.ability_card ab={bg.core} sc={bg.abilityXml} show_stats={true} />}}
+          </div>
+          {% else %}
+          <p class="bg-mechanic-desc">Stats for the Core are on the <a href="/structures/#core">Structures</a> page.</p>
+          {% endif %}
+          {% for e in bg.structures %}
+          {% set unit = e.variants | first %}
+          {{<battlegrounds.unit_table groups={[e]} abilities={unit.abilities} sc={bg.abilityXml} />}}
+          {% endfor %}
+        </section>
 
       </div>
 

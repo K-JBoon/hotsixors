@@ -302,7 +302,7 @@
     </div>
     {% if ab.abilityType | length == 1 %}
     <kbd class="ability-card__key">{{ ab.abilityType }}</kbd>
-    {% else %}
+    {% elif ab.abilityType %}
     <span class="ability-card__type badge badge--type">{{ ab.abilityType }}</span>
     {% endif %}
   </div>

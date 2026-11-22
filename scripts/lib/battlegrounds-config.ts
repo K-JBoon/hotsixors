@@ -35,6 +35,19 @@ export interface AffixConfig {
   text: string;
 }
 
+export interface CoreConfig {
+  /** Entry in the Core unit's AbilArray, or the CBehavior that casts for Cores without one. */
+  abilId: string;
+  /** stormmod dirs relative to battlegroundmapmods/ that contain the unit. */
+  modPaths?: string[];
+  /** XML path relative to GAMEDATA_DIR root; overrides the mod path lookup. */
+  unitXmlRelPath?: string;
+  /** Card stats read from catalog fields; override derived values. */
+  stats?: Partial<Record<"cooldown" | "range" | "radius", CatalogFieldConfig>>;
+  /** Details lines; replace the derived ones. Same placeholders as `AffixConfig.text`. */
+  notes?: string[];
+}
+
 export interface SummonConfig {
   /** Card title shown above the variant columns. */
   label: string;
@@ -50,7 +63,7 @@ interface GalaxyRowConfig {
   note?: string;
 }
 
-interface CatalogFieldConfig {
+export interface CatalogFieldConfig {
   id: string;
   field: string;
   /** Attribute that holds the number. Defaults to `value`. */
@@ -126,8 +139,10 @@ export interface BattlegroundConfig {
   timers: TimerConfig[];
   summons: SummonConfig[];
   effects?: EffectCardConfig[];
-  /** Map-specific structure attacks and units. */
-  structures?: Array<EffectCardConfig | SummonConfig>;
+  /** The Core's map ability. */
+  core?: CoreConfig;
+  /** Units shown in the Core section. */
+  structures?: SummonConfig[];
   /** Capture rewards of camps that send no laner, keyed by camp type. */
   campRewards?: Record<string, EffectCardConfig>;
   /** Camp titles that differ from the default for their camp type. */
@@ -184,6 +199,20 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
+    core: {
+      abilId: "DiabloCoreFrozen",
+      stats: {
+        cooldown: { id: "DiabloCoreFrozenCooldown", field: "Duration" },
+        range: { id: "DiabloCoreEnemyHeroesNearby", field: "Radius" },
+        radius: { id: "DiabloCoreFrozenSearchArea", field: "Radius" },
+      },
+      notes: [
+        "Cast while an enemy Hero is in range",
+        "{Effect:DiabloCoreFrozenInitialPersistent.PeriodCount} blasts land in a ring around the Core, then {Effect:DiabloCoreFrozenSecondPersistent.PeriodCount} more after {Effect:DiabloCoreFrozenSecondPersistent.InitialDelay}s",
+        "Each blast hits {Effect:DiabloCoreFrozenDelayPersistent.ExpireDelay}s after it appears",
+        "Heroes hit take {Effect:DiabloCoreFrozenDamage.VitalFractionMax%}% of their max Health and are Rooted for {Behavior:DiabloCoreFrozenRoot.Duration}s",
+      ],
+    },
     mechanics: [
       {
         title: "The duel",
@@ -268,16 +297,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Next chests", galaxyConst: "libBBAY_gv_mMBBCannonballsTreasureChestTimerMid_C2", note: "After the last chest of a round breaks. Paused while Blackheart fires" },
     ],
     summons: [],
-    structures: [
-      {
-        label: "Bombardment",
-        startId: "BlackheartsCoreBombard",
-        xmlRows: [
-          { label: "Targets", id: "BlackheartsCoreBombardTargetSearch", field: "MaxCount" },
-          { label: "Range", id: "BlackheartsCoreBombardTargetSearch", field: "Radius" },
-        ],
-      },
-    ],
+    core: { abilId: "BlackheartsCoreBombardment", stats: { cooldown: { id: "BlackheartsCoreBombard", field: "Period", tag: "CBehavior" } } },
     mechanics: [
       {
         title: "Doubloon collection",
@@ -377,17 +397,17 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Tribute after Curse", seconds: 120, max: 160, note: "Spot shown 30s after the Curse" },
     ],
     summons: [],
-    structures: [
-      {
-        label: "Curse",
-        startId: "CursedHollowCoreCurse",
-        period: { id: "CursedHollowCoreCurse", field: "Cooldown", attr: "TimeUse" },
-        xmlRows: [
-          { label: "Range", id: "CursedHollowCoreCurseInitialSearchRandom", field: "Radius" },
-          { label: "Armor", id: "CursedHollowCoreCurse", field: "AllArmorBonus" },
-        ],
-      },
-    ],
+    core: {
+      abilId: "CursedHollowCoreCurse",
+      stats: { range: { id: "CursedHollowCoreCurseInitialSearchRandom", field: "Radius" } },
+      notes: [
+        "Targets 1 random enemy Hero in range",
+        "Hits the target's position after 2s",
+        "Damage ignores Armor",
+        "Only hits Heroes",
+        "Cast while an enemy Hero is in range, normal attack in between",
+      ],
+    },
     mechanics: [
       {
         title: "Tribute spawn location",
@@ -457,20 +477,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
-    structures: [
-      {
-        label: "Queen's Curse",
-        startId: "GardenCoreLignify",
-        xmlRelPath: "heroesmapmods/battlegroundmapmods/gardenofterror.stormmod/base.stormdata/gamedata/lignifydata.xml",
-        noDamage: true,
-        period: { id: "GardenCoreLignify", field: "Cooldown", attr: "TimeUse" },
-        xmlRows: [
-          { label: "Range", id: "GardenCoreLignifyInitialSearchRandom", field: "Radius" },
-          { label: "Radius", id: "LignifyDelaySearch", field: "Radius" },
-          { label: "Plant duration", id: "PlantHorrorPolymorph", field: "Duration", tag: "CBehavior" },
-        ],
-      },
-    ],
+    core: { abilId: "GardenCoreLignify", stats: { range: { id: "GardenCoreLignifyInitialSearchRandom", field: "Radius" } } },
     mechanics: [
       {
         title: "Collecting Seeds",
@@ -650,18 +657,21 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         variants: [{ unitId: "CursedShrineMinion", label: "Guardian" }],
       },
     ],
-    structures: [
-      {
-        label: "Frozen",
-        startId: "DiabloCoreFrozen",
-        modPaths: ["heavenhell.stormmod"],
-        period: { id: "DiabloCoreFrozenCooldown", field: "Duration" },
-        xmlRows: [
-          { label: "First wave blasts", id: "DiabloCoreFrozenInitialPersistent", field: "PeriodCount" },
-          { label: "Second wave blasts", id: "DiabloCoreFrozenSecondPersistent", field: "PeriodCount" },
-        ],
+    core: {
+      abilId: "DiabloCoreFrozen",
+      modPaths: ["heavenhell.stormmod"],
+      stats: {
+        cooldown: { id: "DiabloCoreFrozenCooldown", field: "Duration" },
+        range: { id: "DiabloCoreEnemyHeroesNearby", field: "Radius" },
+        radius: { id: "DiabloCoreFrozenSearchArea", field: "Radius" },
       },
-    ],
+      notes: [
+        "Cast while an enemy Hero is in range",
+        "{Effect:DiabloCoreFrozenInitialPersistent.PeriodCount} blasts land in a ring around the Core, then {Effect:DiabloCoreFrozenSecondPersistent.PeriodCount} more after {Effect:DiabloCoreFrozenSecondPersistent.InitialDelay}s",
+        "Each blast hits {Effect:DiabloCoreFrozenDelayPersistent.ExpireDelay}s after it appears",
+        "Heroes hit take {Effect:DiabloCoreFrozenDamage.VitalFractionMax%}% of their max Health and are Rooted for {Behavior:DiabloCoreFrozenRoot.Duration}s",
+      ],
+    },
     mechanics: [
       {
         title: "Shrine and Punisher rolls",
@@ -767,23 +777,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         code: { galaxyFile: MLCP, fn: "libMLCP_gf_MMSkyTempleBlessTempleFinalBlast" },
       },
     ],
-    structures: [
-      {
-        label: "Sandstorm",
-        startId: "LuxoriaCoreTornadoTimedLife",
-        xmlRelPath: [
-          "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml",
-          "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapobjectdata.xml",
-          "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarunitdata/luxbazaarbossdata.xml",
-        ],
-        period: { id: "TempleCoreTornado", field: "Cooldown", attr: "TimeUse" },
-        xmlRows: [
-          { label: "Tornadoes", id: "LuxoriaCoreTornadoInitialPersistent", field: "PeriodCount" },
-          { label: "Range", id: "TempleCoreTornado", field: "Range" },
-          { label: "Seconds between hits", id: "TempleChampionTornadoDamageCooldown", field: "Duration" },
-        ],
-      },
-    ],
+    core: { abilId: "TempleCoreTornado", unitXmlRelPath: "heroesmapmods/battlegroundmapmods/skytempledata.stormmod/base.stormdata/gamedata/luxbazaarmechanicdata/luxbazaarmapunitdata.xml" },
     mechanics: [
       {
         title: "Temple capture",
@@ -873,17 +867,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         variants: [{ unitId: "SoulEaterMinion", label: "Spider" }],
       },
     ],
-    structures: [
-      {
-        label: "Death Wave",
-        startId: "TombCoreDeathWaveSearch",
-        period: { id: "TombCoreDeathWave", field: "Cooldown", attr: "TimeUse" },
-        xmlRows: [
-          { label: "Range", id: "TombCoreDeathWaveInitialSearchRandom", field: "Radius" },
-          { label: "Width", id: "TombCoreDeathWaveSearch", field: "RectangleWidth" },
-        ],
-      },
-    ],
+    core: { abilId: "TombCoreDeathWave", stats: { range: { id: "TombCoreDeathWaveInitialSearchRandom", field: "Radius" } } },
     mechanics: [
       {
         title: "Gems and cost",
@@ -1094,17 +1078,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
-    structures: [
-      {
-        label: "Rocket Fist",
-        startId: "VolskayaVehicleRocketFistImpactSetHero",
-        period: { id: "VolskayaCoreRocketFist", field: "Cooldown", attr: "TimeUse" },
-        xmlRows: [
-          { label: "Fists", id: "VolskayaCoreRocketFistInitialTargetSearch", field: "AreaArray", attr: "MaxCount" },
-          { label: "Range", id: "VolskayaCoreRocketFistInitialTargetSearch", field: "Radius" },
-        ],
-      },
-    ],
+    core: { abilId: "VolskayaCoreRocketFist", stats: { range: { id: "VolskayaCoreRocketFistInitialTargetSearch", field: "Radius" } } },
     mechanics: [
       {
         title: "Capture Point",
@@ -1181,14 +1155,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     effects: [
       { label: "Nuke", startId: "NukeImpactSearchArea" },
     ],
-    structures: [
-      {
-        label: "Launch Warhead",
-        startId: "MapMechanicKingsCoreNukeOuterImpactHeroDamage",
-        period: { id: "WarheadCoreNukeAbility", field: "Cooldown", attr: "TimeUse" },
-        xmlRows: [{ label: "Radius", id: "NukeImpactSearchArea", field: "Radius" }],
-      },
-    ],
+    core: { abilId: "WarheadCoreNukeAbility", notes: [] },
     mechanics: [
       {
         title: "Arming and interrupts",
@@ -1384,14 +1351,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
-    structures: [
-      {
-        label: "Petrify",
-        startId: "DragonShireCorePetrify",
-        period: { id: "DragonShireCorePetrify", field: "Cooldown", attr: "TimeUse" },
-        xmlRows: [{ label: "Range", id: "DragonShireCorePetrifyInitialSearchRandom", field: "Radius" }],
-      },
-    ],
+    core: { abilId: "DragonShireCorePetrify", stats: { range: { id: "DragonShireCorePetrifyInitialSearchRandom", field: "Radius" } } },
     mechanics: [
       {
         title: "Holding both Shrines",
@@ -1458,16 +1418,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         rows: [{ label: "Shots", galaxyConst: "libMHmu_gv_payloadShotCount_C" }],
       },
     ],
-    structures: [
-      {
-        label: "Barrage",
-        startId: "HanamuraCoreBarrageLaunchPersistent",
-        xmlRelPath: "heroesmapmods/battlegroundmapmods/hanamura.stormmod/base.stormdata/gamedata/henchmen.xml",
-        period: { id: "HanamuraCoreBarrage", field: "Cooldown", attr: "TimeUse" },
-        xmlRows: [{ label: "Missiles", id: "HanamuraCoreBarrageDummyPersistent", field: "PeriodCount" }],
-        code: { galaxyFile: MHMU, fn: "libMHmu_gt_HanamuraCoreBarrageProc_Func" },
-      },
-    ],
+    core: { abilId: "HanamuraCoreBarrage" },
     mechanics: [
       {
         title: "Payload escort",
@@ -1576,17 +1527,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         ],
       },
     ],
-    structures: [
-      {
-        label: "Missile Storm",
-        startId: "BraxisCoreMissileStorm",
-        period: { id: "BraxisCoreMissileStorm", field: "Cooldown", attr: "TimeUse" },
-        xmlRows: [
-          { label: "Missiles", id: "BraxisCoreMissileStormTargetPersistent", field: "PeriodCount" },
-          { label: "Range", id: "BraxisCoreMissileStorm", field: "Range" },
-        ],
-      },
-    ],
+    core: { abilId: "BraxisCoreMissileStorm" },
     mechanics: [
       {
         title: "Beacons",

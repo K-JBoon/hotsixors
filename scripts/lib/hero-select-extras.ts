@@ -36,7 +36,7 @@ export async function readLocalizedStrings(mod: string): Promise<Map<string, str
   const file = path.join(DATA_ROOT, mod, "enus.stormdata/localizeddata/gamestrings.txt");
   const text = await readFile(file, "utf-8").catch(() => "");
   return new Map(
-    text.split(/\r?\n/).flatMap((line) => {
+    text.replace(/^\uFEFF/, "").split(/\r?\n/).flatMap((line) => {
       const at = line.indexOf("=");
       return at > 0 ? [[line.slice(0, at), line.slice(at + 1)] as const] : [];
     }),

@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
 import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundWeapon, AbilityStats, AbilityStatSource, UnitAbilityText, ScaledNumber, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
-import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type MechanicCodeBlockSpec, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
+import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type CatalogFieldConfig, type CoreConfig, type EffectCardConfig, type MechanicCodeBlockSpec, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
 import { loadGamestrings, loadMapGamestringPatches } from "./lib/heroes-data.ts";
@@ -22,6 +22,7 @@ import { frontmatter } from "./lib/frontmatter.ts";
 import { runScript } from "./lib/script.ts";
 import { plateCrop } from "./lib/plate-crop.ts";
 import { buildAbilityIndex, descHtml, extractAbilities, faceAbils, fillRefs, markDamage } from "./lib/ability-text.ts";
+import { stripMarkup } from "./lib/gamestrings.ts";
 import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
 import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
@@ -46,7 +47,10 @@ const LOADING_SCREENS: Record<string, string> = {
   "braxis-holdout": "storm_ui_homescreenbackground_braxisholdout.png",
 };
 
-const isSummon = (c: EffectCardConfig | SummonConfig): c is SummonConfig => "variants" in c;
+const coreSummon = (c: CoreConfig): SummonConfig => ({
+  label: "Core",
+  variants: [{ unitId: "KingsCore", label: "Core", modPaths: c.modPaths, unitXmlRelPath: c.unitXmlRelPath }],
+});
 
 const CAMP_TITLES: Array<[RegExp, string]> = [
   [/^siege/i, "Easy"],
@@ -317,7 +321,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
   // Pre-load XML sources from the configured mod paths plus the base heroesdata
   // catalog. Stats often live on parent CUnits defined in the base catalog.
-  const unitConfigs = [...cfg.summons, ...(cfg.structures ?? []).filter(isSummon)];
+  const coreUnit = cfg.core && coreSummon(cfg.core);
+  const unitConfigs = [...cfg.summons, ...(cfg.structures ?? []), ...(coreUnit ? [coreUnit] : [])];
   const summonModPaths = unitConfigs.flatMap(sc => [
     ...(sc.modPaths ?? []),
     ...sc.variants.flatMap(v => v.modPaths ?? []),
@@ -407,11 +412,21 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     return { text: { id: a.behaviorId, name, fullDesc: fillCatalogText(a.text, a.behaviorId, scales), slot: null }, face: face ?? null };
   };
 
+  const pickedText = (id: string, xmls: string[], strings: Map<string, string>[]): { abil: string; text: UnitAbilityText } => {
+    const inherited = (tag: string, field: string, attr?: string) =>
+      parentChain(ctx.graph, id).map(a => catalogValue(xmls, tag, a, field, attr)).find(Boolean);
+    const face = inherited("CAbil", "CmdButtonArray", "DefaultButtonFace") ?? inherited("CBehavior", "Face") ?? id;
+    const button = (field: string) => strings.map(s => s.get(`Button/${field}/${face}`)).find(Boolean);
+    const entry = abilityIndex.get(face);
+    return { abil: id, text: { id: face, name: (entry?.name ?? button("Name"))?.trim() ?? null, fullDesc: stripMarkup(entry?.full ?? button("Tooltip") ?? "") || null, slot: null } };
+  };
+
   const processVariant = async (
     vc: SummonVariantConfig,
     parentModPaths: string[] | undefined,
     extraXmls: string[] = [],
     catalogXmls: string[] = [],
+    picks?: string[],
   ): Promise<BattlegroundSummonVariant> => {
     let directBlock: string | null = null;
     let unitXmlPath: string | null = null;
@@ -455,8 +470,10 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const modClosure = [...closureOf(searchPaths)].reverse();
     const abilSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...effectXmls, ...abilXmls, ...validatorXmls].map(xml => ({ relPath: "", xml }));
     const caster = blocks.map(b => b.match(/\bid="([^"]+)"/)?.[1]).filter((id): id is string => Boolean(id));
-    const abils = faceAbils(blocks);
     const strings = await Promise.all(modClosure.map(localizedStrings));
+    const abilFiles = [...modClosure.flatMap(gamedataXmls), ...[...extraUnitPaths].map(rel => path.join(GAMEDATA_DIR, rel))];
+    const picked = (picks ?? []).map(id => pickedText(id, abilFiles.map(fileText), strings));
+    const abils = new Map([...faceAbils(blocks), ...picked.map(p => [p.text.id, p.abil] as const)]);
     const deadRefValue = (abil: string) => (ref: string): string | null => {
       const effect = ref.match(/^Effect,(\w+),Amount\b/)?.[1];
       if (!effect || catalogHas(abilSources, "CEffect", effect)) return null;
@@ -487,7 +504,6 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       ] : []),
       ...effect ? scriptBrackets(effect) : [],
     ];
-    const abilFiles = [...modClosure.flatMap(gamedataXmls), ...[...extraUnitPaths].map(rel => path.join(GAMEDATA_DIR, rel))];
     const abilOf = (face: string) => abils.get(face) ?? face;
     const abilityDetails = (face: string) => {
       const abil = abilOf(face);
@@ -505,7 +521,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       };
       return { abil, areas, stats: hasStats(stats) ? stats : null };
     };
-    const extracted = extractAbilities(blocks, abilityIndex, visible);
+    const extracted = picks ? picked.map(p => p.text) : extractAbilities(blocks, abilityIndex, visible);
     const details = new Map(extracted.map(ab => [ab.id, abilityDetails(ab.id)]));
     const faceOf = new Map([...details].map(([face, d]) => [d.abil, face]));
     const areasOf = new Map([...details.values()].map(d => [d.abil, d.areas]));
@@ -628,9 +644,27 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   }
 
   const effects = await buildEffectCards(cfg.effects ?? [], uniqueModPaths, allConsts);
-  const structureEffects = await buildEffectCards((cfg.structures ?? []).filter((c): c is EffectCardConfig => !isSummon(c)), uniqueModPaths, allConsts);
-  const structures: Array<BattlegroundEffectCard | BattlegroundSummon> = [];
-  for (const c of cfg.structures ?? []) structures.push(isSummon(c) ? await processSummon(c) : structureEffects.shift()!);
+  const structures: BattlegroundSummon[] = [];
+  for (const c of cfg.structures ?? []) structures.push(await processSummon(c));
+
+  const coreAbility = async (c: CoreConfig, unit: SummonConfig): Promise<BattlegroundAbility | null> => {
+    const variant = await processVariant(unit.variants[0]!, unit.modPaths, [], [], [c.abilId]);
+    const ab = variant.abilities[0];
+    if (!ab) {
+      console.warn(`  WARNING: no Core ability ${c.abilId}`);
+      return null;
+    }
+    const xmls = closureOf(unit.variants[0]!.modPaths ?? cfg.modPaths).flatMap(gamedataXmls).map(fileText);
+    const field = ({ id, field, attr, tag }: CatalogFieldConfig) => parseFloat(catalogValue(xmls, tag ?? "C", id, field, attr) ?? "NaN");
+    const stats = Object.fromEntries(Object.entries(c.stats ?? {}).map(([key, f]) => [key, field(f)]));
+    return {
+      ...ab,
+      abilityType: "",
+      ...(c.stats && { stats: { ...(ab.stats ?? NO_STATS), ...stats } }),
+      notes: c.notes ? c.notes.map(label => ({ label: fillCatalogText(label, c.abilId), source: c.abilId })) : ab.notes,
+    };
+  };
+  const core = cfg.core && coreUnit ? await coreAbility(cfg.core, coreUnit) : null;
 
   const campTable = abilityCards(await buildCampCards(camps));
 
@@ -672,10 +706,11 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     summons: summonTable.summons,
     effects,
     structures,
+    core,
     camps: campTable.summons,
     summonAbilities: summonTable.cards,
     campAbilities: campTable.cards,
-    abilityXml: abilityXml([...summonTable.cards, ...campTable.cards, ...structures.filter(isSummonCard).flatMap(c => c.variants.flatMap(v => v.abilities))]),
+    abilityXml: abilityXml([...summonTable.cards, ...campTable.cards, ...structures.flatMap(c => c.variants.flatMap(v => v.abilities)), ...(core ? [core] : [])]),
     xmlFiles: uniqueXmlFiles,
   };
 }
@@ -762,7 +797,7 @@ function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: 
   };
   const objectiveHref = (kind: string) =>
     kind === "core"
-      ? (data.structures.length ? "#core" : mechanicHref(kind))
+      ? "#core"
       : mechanicHref(kind) ?? (data.mechanics[0] && `#${data.mechanics[0].id}`);
   const camps = objects.camps.map(c => {
     const id = `camp-${c.defender.toLowerCase()}`;
@@ -803,11 +838,9 @@ function withUnitImages(data: BattlegroundData): BattlegroundData {
     ...data,
     summons: data.summons.map(card),
     camps: data.camps.map(card),
-    structures: data.structures.map(c => (isSummonCard(c) ? card(c) : c)),
+    structures: data.structures.map(card),
   };
 }
-
-const isSummonCard = (c: BattlegroundEffectCard | BattlegroundSummon): c is BattlegroundSummon => "variants" in c;
 
 async function main() {
   const gsFile = await loadGamestrings<Gamestrings>();
