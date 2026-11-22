@@ -2244,3 +2244,33 @@ test("findMechanicApplications ignores damage upgrades on unreferenced switches"
   `);
   assert.deepEqual(result[0].entries.map((e) => e.nameId), []);
 });
+
+test("buildEffectGraph lets a higher layer override fields of a same-id record", () => {
+  const files = [
+    {
+      path: "map.xml",
+      content: `<Catalog>
+        <CAbilEffectTarget id="Roots"><Effect value="MapEffect" /><CmdButtonArray index="Execute" DefaultButtonFace="MapFace" /></CAbilEffectTarget>
+        <CValidatorCombine id="NotBoss"><CombineArray value="NotTempleBoss" /></CValidatorCombine>
+      </Catalog>`,
+    },
+    {
+      path: "base.xml",
+      content: `<Catalog>
+        <CAbilEffectTarget id="Roots"><Effect value="BaseEffect" /><Cost><Cooldown TimeUse="15" /></Cost><CmdButtonArray index="Execute" DefaultButtonFace="BaseFace" /></CAbilEffectTarget>
+        <CValidatorCombine id="NotBoss"><CombineArray value="NotGolem" /></CValidatorCombine>
+      </Catalog>`,
+    },
+  ];
+  const result = runGraph(files, `
+    const g = G.buildEffectGraph(files, { layer: (p) => (p === "map.xml" ? 1 : 0) });
+    const roots = g.nodes.get("Roots");
+    return {
+      effect: roots.refs.Effect,
+      cooldown: roots.elements.find((e) => e.tag === "Cost").children[0].attrs.TimeUse,
+      face: roots.elements.find((e) => e.tag === "CmdButtonArray").attrs.DefaultButtonFace,
+      combine: g.nodes.get("NotBoss").refs.CombineArray,
+    };
+  `);
+  assert.deepEqual(result, { effect: ["MapEffect"], cooldown: "15", face: "MapFace", combine: ["NotGolem", "NotTempleBoss"] });
+});

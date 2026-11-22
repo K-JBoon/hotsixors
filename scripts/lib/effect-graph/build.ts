@@ -155,10 +155,12 @@ function mergeNode(nodes: Map<string, GraphNode>, fresh: GraphNode): void {
   if (fresh.elements.length) existing.elements.push(...fresh.elements);
 }
 
+type Emit = (node: GraphNode, attrs: Record<string, string>) => void;
+
 function parseFile(
   content: string,
-  nodes: Map<string, GraphNode>,
   consts: Map<string, string>,
+  emit: Emit,
 ): void {
   const parser = new SaxesParser({ fragment: true });
   const stack: Frame[] = [];
@@ -191,13 +193,13 @@ function parseFile(
     if (frame.isCElement) {
       const id = frame.attrs["id"];
       const refs = collectRefsFromTree(frame.attrs, frame.children);
-      mergeNode(nodes, {
+      emit({
         id,
         tag: frame.tag,
         parentAttr: frame.attrs["parent"] ?? null,
         refs,
         elements: frame.children,
-      });
+      }, frame.attrs);
     }
   });
 
@@ -210,11 +212,79 @@ function parseFile(
   }
 }
 
+const fieldKey = (el: Element): string => el.attrs["index"] === undefined ? el.tag : `${el.tag}[${el.attrs["index"]}]`;
+
+const unindexedCount = (els: Element[], tag: string): number =>
+  els.filter(el => el.tag === tag && el.attrs["index"] === undefined).length;
+
+// Later mod's fields replace earlier ones: scalars by tag, array entries by index,
+// structs recursively. Unindexed array entries append.
+function overrideElements(base: Element[], over: Element[]): Element[] {
+  const appends = (el: Element): boolean =>
+    el.attrs["index"] === undefined &&
+    (el.tag.endsWith("Array") || unindexedCount(base, el.tag) > 1 || unindexedCount(over, el.tag) > 1);
+  return over.reduce<Element[]>((out, el) => {
+    if (appends(el)) return [...out, el];
+    const key = fieldKey(el);
+    const at = out.map(fieldKey).lastIndexOf(key);
+    if (at < 0) return [...out, el];
+    const prev = out[at]!;
+    const merged = { tag: el.tag, attrs: { ...prev.attrs, ...el.attrs }, children: overrideElements(prev.children, el.children) };
+    return out.map((o, i) => (i === at ? merged : o));
+  }, base);
+}
+
+interface LayeredRecord {
+  node: GraphNode;
+  attrs: Record<string, string>;
+  layer: number;
+}
+
+function layeredRecords(
+  files: { path: string; content: string }[],
+  layer: (path: string) => number,
+  consts: Map<string, string>,
+): GraphNode[] {
+  const records = new Map<string, LayeredRecord>();
+  const ordered = files.map((file, i) => ({ file, i, layer: layer(file.path) })).sort((a, b) => a.layer - b.layer || a.i - b.i);
+  for (const { file, layer: l } of ordered) {
+    parseFile(file.content, consts, (node, attrs) => {
+      const key = `${node.id}\u0000${node.tag}`;
+      const prior = records.get(key);
+      if (!prior) {
+        records.set(key, { node, attrs, layer: l });
+        return;
+      }
+      if (prior.layer === l) {
+        prior.node.refs = mergeRefs(prior.node.refs, node.refs);
+        prior.node.parentAttr ??= node.parentAttr;
+        prior.node.elements.push(...node.elements);
+        return;
+      }
+      const merged = { ...prior.attrs, ...attrs };
+      const elements = overrideElements(prior.node.elements, node.elements);
+      records.set(key, {
+        node: { ...prior.node, parentAttr: node.parentAttr ?? prior.node.parentAttr, refs: collectRefsFromTree(merged, elements), elements },
+        attrs: merged,
+        layer: l,
+      });
+    });
+  }
+  return [...records.values()].map(r => r.node);
+}
+
+export interface BuildOptions {
+  // Mod load order per file; a higher layer overrides same-id records.
+  layer?: (path: string) => number;
+}
+
 export function buildEffectGraph(
   files: { path: string; content: string }[],
+  { layer }: BuildOptions = {},
 ): EffectGraph {
   const nodes = new Map<string, GraphNode>();
   const consts = new Map<string, string>();
-  for (const { content } of files) parseFile(content, nodes, consts);
+  if (layer) for (const node of layeredRecords(files, layer, consts)) mergeNode(nodes, node);
+  else for (const { content } of files) parseFile(content, consts, node => mergeNode(nodes, node));
   return { nodes, consts };
 }

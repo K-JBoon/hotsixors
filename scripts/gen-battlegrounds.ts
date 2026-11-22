@@ -67,10 +67,25 @@ const closureOf = modDirs();
 
 const MAP_MODS_PREFIX = "mods/heroesmapmods/battlegroundmapmods/";
 
+const mapModOf = (p: string): string | null =>
+  p.startsWith(MAP_MODS_PREFIX) ? p.slice(MAP_MODS_PREFIX.length).split("/")[0]!.toLowerCase() : null;
+
+const closureNames = (mods: string[]): string[] => closureOf(mods).map(dir => path.basename(dir).toLowerCase());
+
 const ownFiles = (mods: string[]) => {
-  const own = new Set(closureOf(mods).map(dir => path.basename(dir).toLowerCase()));
-  return (f: GamedataFile): boolean =>
-    !f.path.startsWith(MAP_MODS_PREFIX) || own.has(f.path.slice(MAP_MODS_PREFIX.length).split("/")[0]!.toLowerCase());
+  const own = new Set(closureNames(mods));
+  return (f: GamedataFile): boolean => {
+    const mod = mapModOf(f.path);
+    return mod === null || own.has(mod);
+  };
+};
+
+const loadOrder = (mods: string[]) => {
+  const order = closureNames(mods);
+  return (p: string): number => {
+    const mod = mapModOf(p);
+    return mod === null ? 0 : order.indexOf(mod) + 1;
+  };
 };
 
 const xmlFilesCache = new Map<string, string[]>();
@@ -1103,7 +1118,7 @@ async function main() {
   const weaponFiles = await loadWeaponCatalogFiles();
   const contextFor = (mods: string[]): DetailContext => {
     const own = ownFiles(mods);
-    const graph = buildEffectGraph(graphFiles.filter(own));
+    const graph = buildEffectGraph(graphFiles.filter(own), { layer: loadOrder(mods) });
     const catalogIndex = buildCatalogIndex(weaponFiles.filter(own));
     return { graph, reverseRefs: buildReverseRefs(graph), missileSpeed: id => readMissileSpeed(catalogIndex, id) };
   };
