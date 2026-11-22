@@ -598,6 +598,7 @@
   padding: 0 0.35em;
   opacity: 0.6;
 }
+.ability-card--hero .ability-card__xml-link + .ability-card__xml-link { margin-left: 0; }
 
 .ability-card__key { flex: none; height: 1.45rem; font-size: var(--text-sm); }
 

@@ -343,10 +343,14 @@ export interface BattlegroundAbility {
   /** Escaped HTML. */
   fullDescHtml: string | null;
   xml: AbilityStatSource | null;
+  /** Set when merged units link different records. */
+  xmlByUnit?: UnitXml[];
   stats?: AbilityStats & { damage?: ScaledNumber; damageByUnit?: Array<ScaledNumber & { unit: string }> };
   areas: AbilityArea[];
   notes: AbilityNote[];
 }
+
+export type UnitXml = AbilityStatSource & { unit: string };
 
 export interface ScaledNumber {
   value: number;
@@ -469,7 +473,7 @@ export interface BattlegroundData {
   summonAbilities: BattlegroundAbility[];
   campAbilities: BattlegroundAbility[];
   /** XML link per ability card, keyed by `nameId`. */
-  abilityXml: Record<string, AbilityStatSource>;
+  abilityXml: Record<string, AbilityStatSource & { byUnit?: UnitXml[] }>;
   xmlFiles: BattlegroundXmlFile[];
   plate?: BattlegroundPlate;
 }

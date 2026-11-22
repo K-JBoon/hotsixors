@@ -114,6 +114,11 @@ const STAT_TEXT: Array<[string, Array<keyof AbilityStats>, (st: AbilityStats) =>
   ["Cast time", ["castIntroTime", "castFinishTime"], st => (st.castIntroTime ? `${st.castIntroTime}${st.castFinishTime ? ` + ${st.castFinishTime}` : ""}s` : null)],
 ];
 
+const COLORED_UNIT_VALUES = /(<span class="storm-color"[^>]*>)((?:<span data-base="[^"]*" data-brackets="[^"]*">[^<]*<\/span> \([^)]*\)(?:, )?)+)<\/span>/g;
+const UNIT_VALUE = /(<span data-base="[^"]*" data-brackets="[^"]*">[^<]*<\/span>)( \([^)]*\))/g;
+const unitLabelsUncolored = (html: string): string =>
+  html.replace(COLORED_UNIT_VALUES, (_, open: string, values: string) => values.replace(UNIT_VALUE, `${open}$1</span>$2`));
+
 const mergedDesc = (variants: UnitAbility[]): string | null => {
   const parts = variants.map(v => descParts(v.ab.fullDescHtml));
   const text = (ps: string[]) => ps.filter((_, i) => i % 2 === 0).join("\0");
@@ -121,7 +126,7 @@ const mergedDesc = (variants: UnitAbility[]): string | null => {
     console.warn(`  WARNING: unit descriptions differ for ${variants[0].ab.id}`);
     return variants[0].ab.fullDescHtml;
   }
-  return parts[0].map((part, i) => (i % 2 ? perUnit(parts.map((ps, k) => ({ key: spanKey(ps[i]), text: ps[i], units: variants[k].units }))) : part)).join("");
+  return unitLabelsUncolored(parts[0].map((part, i) => (i % 2 ? perUnit(parts.map((ps, k) => ({ key: spanKey(ps[i]), text: ps[i], units: variants[k].units }))) : part)).join(""));
 };
 
 const mergedStats = (variants: UnitAbility[]): BattlegroundAbility["stats"] & {} | undefined => {
@@ -156,16 +161,24 @@ const mergedCard = (variants: UnitAbility[]): BattlegroundAbility => {
   const base = variants[0].ab;
   if (variants.length === 1) return base;
   const types = new Set(variants.map(v => v.ab.abilityType));
+  const xmls = groupBy(variants.filter(v => v.ab.xml), v => JSON.stringify(v.ab.xml));
   return {
     ...base,
     nameId: base.id,
     abilityType: types.size === 1 ? base.abilityType : "",
+    ...(xmls.length > 1 && { xmlByUnit: xmls.map(g => ({ ...g[0].ab.xml!, unit: g.flatMap(v => v.units).join(", ") })) }),
     fullDescHtml: mergedDesc(variants),
     stats: mergedStats(variants),
     areas: labeledPerUnit(variants, ab => ab.areas),
     notes: [...statNotes(variants), ...labeledPerUnit(variants, ab => ab.notes)],
   };
 };
+
+const reactivationNotes = (lead: BattlegroundAbility, other: BattlegroundAbility): AbilityNote[] =>
+  STAT_TEXT.flatMap(([label, , text]) => {
+    const [mine, theirs] = [lead, other].map(ab => (ab.stats ? text(ab.stats) : null));
+    return mine && theirs && mine !== theirs ? [{ label: `Reactivation ${label.toLowerCase()} ${theirs}`, source: other.id }] : [];
+  });
 
 /** Tooltip pairs on one unit (initiate + activate) share a name; the longest text leads. */
 const sameNameMerged = (abilities: BattlegroundAbility[]): BattlegroundAbility[] =>
@@ -178,7 +191,7 @@ const sameNameMerged = (abilities: BattlegroundAbility[]): BattlegroundAbility[]
       ...lead,
       stats: lead.stats && { ...fill(lead.stats, rest.map(r => r.stats)), sources: Object.assign({}, ...rest.map(r => r.stats?.sources), lead.stats.sources) },
       areas: distinctByJson(group.flatMap(ab => ab.areas)),
-      notes: distinctByJson(group.flatMap(ab => ab.notes)),
+      notes: distinctByJson([...group.flatMap(ab => ab.notes), ...rest.flatMap(r => reactivationNotes(lead, r))]),
     };
   });
 
@@ -212,8 +225,8 @@ const abilityCards = (summons: BattlegroundSummon[], taken: Set<string>): { summ
   };
 };
 
-const abilityXml = (abilities: BattlegroundAbility[]): Record<string, AbilityStatSource> =>
-  Object.fromEntries(abilities.flatMap(ab => (ab.xml ? [[ab.nameId, ab.xml]] : [])));
+const abilityXml = (abilities: BattlegroundAbility[]): BattlegroundData["abilityXml"] =>
+  Object.fromEntries(abilities.flatMap(ab => (ab.xml ? [[ab.nameId, { ...ab.xml, ...(ab.xmlByUnit && { byUnit: ab.xmlByUnit }) }]] : [])));
 
 const ABILITY_TYPE: Record<string, string> = { R: "Heroic", D: "Trait" };
 const abilityType = (slot: string | null): string => (slot && ABILITY_TYPE[slot]) ?? slot ?? "Passive";
@@ -249,6 +262,12 @@ const declXml = (files: string[], catalog: string, id: string): AbilityStatSourc
   const file = [...files].reverse().find(f => shouldIncludeGamedataPath(gamedataRel(f)) && catalogBlock(fileText(f), catalog, id));
   return file ? { xmlPath: sanitizeGamedataUrl(gamedataRel(file)), anchor: id } : null;
 };
+
+/** Drops amountless hits that run beside a real hit of the same kind, e.g. visual missiles. */
+const withoutDummyHits = <T extends { label: string; amount: number | null }>(ticks: T[]): T[] =>
+  ticks.filter(t => t.amount !== null || !ticks.some(u => u.label === t.label && u.amount !== null));
+
+const PLACEHOLDER_TEXT = /^(\w+)(?: \1)+$/i;
 
 const timerTime = (s: number) => s >= 90 ? formatSeconds(s) : `${s}s`;
 const timerDisplay = (min: number, max?: number) =>
@@ -626,6 +645,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       const source = catalogHas(abilSources, "CEffect", effect) ? effect : abil && abilityDamageEffect(abilSources, abil, caster, constMap);
       return Boolean(source && scalesEffect(source));
     };
+    const button = (field: string, face: string) => strings.map(s => s.get(`Button/${field}/${face}`)).find(Boolean);
+    const placeholder = (ab: UnitAbilityText) => PLACEHOLDER_TEXT.test(stripMarkup(ab.fullDesc ?? ""));
     const withRefs = (ab: UnitAbilityText): UnitAbilityText => {
       const raw = strings.map(s => s.get(`Button/Tooltip/${ab.id}`)).find(Boolean);
       const abil = abils.get(ab.id);
@@ -699,13 +720,16 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         const text = vc.abilityText?.[ab.id];
         const abil = abilOf(ab.id);
         const stats = details.get(ab.id)!.stats;
-        const filled = text ? { ...ab, fullDesc: fillCatalogText(text, ab.id, marksEffect) } : withRefs(ab);
+        const named = { ...ab, name: button("Name", ab.id)?.trim() || ab.name };
+        const filled = text ? { ...named, fullDesc: fillCatalogText(text, ab.id, marksEffect) }
+          : placeholder(ab) ? { ...named, fullDesc: gameText(button("SimpleDisplayText", ab.id)) }
+          : withRefs(named);
         const damage = damageOf.get(abil);
         const chip = damage && damage.value > 0 && !showsDamage(filled.fullDesc) && !sharedDamage(abil)
           ? { value: damage.value, brackets: brackets(damage.value, damage.effect ?? undefined) }
           : null;
         const extra = (vc.abilityNotes?.[ab.id] ?? []).map(label => ({ label: fillCatalogText(label, ab.id), source: ab.id }));
-        const abNotes = [...(ticks.get(abil) ?? []).map(tickNote), ...(notes.get(abil) ?? []), ...extra]
+        const abNotes = [...withoutDummyHits(ticks.get(abil) ?? []).map(tickNote), ...(notes.get(abil) ?? []), ...extra]
           .filter((note, i, all) => all.findIndex(n => n.label === note.label) === i);
         return card(filled, ab.id, declXml(abilFiles, "CAbil", abil) ?? declXml(abilFiles, "CButton", ab.id), {
           ...((stats || chip) && { stats: { ...(stats ?? NO_STATS), ...(chip && { damage: chip }) } }),

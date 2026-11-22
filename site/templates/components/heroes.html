@@ -319,11 +319,11 @@
   {% if chips or xml %}
   <div class="ability-card__footer">
     {% if chips %}{{<heroes.ability_chips st={st} />}}{% endif %}
-    {% if xml %}
+    {% if xml %}{% for x in sc_entry.byUnit | default(value=[sc_entry]) %}
     <a class="ability-card__xml-link"
        data-datamining
-       href="/gamedata/{{ sc_entry.xmlPath }}/{% if sc_entry.anchor %}#{{ sc_entry.anchor }}{% endif %}">XML</a>
-    {% endif %}
+       href="/gamedata/{{ x.xmlPath }}/{% if x.anchor %}#{{ x.anchor }}{% endif %}">XML{% if x.unit %} ({{ x.unit }}){% endif %}</a>
+    {% endfor %}{% endif %}
   </div>
   {% endif %}
   {% if areas or notes %}{{<heroes.ability_notes areas={ab.areas} notes={ab.notes} class="ability-card__notes" />}}{% endif %}
