@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import * as path from "node:path";
 import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundWeapon, AbilityStats, AbilityStatSource, UnitAbilityText, ScaledNumber, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type CatalogFieldConfig, type CoreConfig, type EffectCardConfig, type MechanicCodeBlockSpec, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
@@ -16,7 +16,9 @@ import { buildReverseRefs, parentChain } from "./lib/effect-graph/walk.ts";
 import { parseAbilityStats } from "./lib/abilityxml.ts";
 import { block as catalogBlock } from "./lib/catalog-xml.ts";
 import { buildCatalogIndex, loadWeaponCatalogFiles, readMissileSpeed } from "./lib/weapon-timing.ts";
-import { readFileSafe, writeJson, writeText } from "./lib/fs.ts";
+import { readFileSafe, writeBinary, writeJson, writeText } from "./lib/fs.ts";
+import { decodeDds } from "./lib/dds.ts";
+import { encodePngAlpha } from "./lib/png.ts";
 import { webpSize } from "./lib/webp.ts";
 import { frontmatter } from "./lib/frontmatter.ts";
 import { runScript } from "./lib/script.ts";
@@ -103,13 +105,22 @@ const buttonIcon = (files: string[], face: string): string | null => {
   return value ? path.win32.basename(value).toLowerCase().replace(/\.dds$/, ".png") : null;
 };
 
+const TEXTURE_DIRS = ["heroes.stormmod", "core.stormmod"].map(mod => path.join(GAMEDATA_DIR, mod, "base.stormassets/assets/textures"));
+
+const convertedTexture = async (file: string, dest: string): Promise<boolean> => {
+  const src = TEXTURE_DIRS.map(dir => path.join(dir, file.replace(/\.png$/, ".dds"))).find(existsSync);
+  if (!src) return false;
+  await writeBinary(dest, encodePngAlpha(decodeDds(await readFile(src))));
+  return true;
+};
+
 const iconCache = new Map<string, Promise<string>>();
 const copiedIcon = (file: string | null): Promise<string> => {
   if (!file) return Promise.resolve("");
-  if (!iconCache.has(file)) iconCache.set(file, copyImageIfExists(
-    path.join(HEROES_IMAGES_DIR, "abilitytalents", file),
-    path.join(SITE_STATIC_IMAGES, "abilitytalents", file),
-  ).then(ok => (ok ? file : "")));
+  const dest = path.join(SITE_STATIC_IMAGES, "abilitytalents", file);
+  if (!iconCache.has(file)) iconCache.set(file, copyImageIfExists(path.join(HEROES_IMAGES_DIR, "abilitytalents", file), dest)
+    .then(ok => ok || convertedTexture(file, dest))
+    .then(ok => (ok ? file : "")));
   return iconCache.get(file)!;
 };
 

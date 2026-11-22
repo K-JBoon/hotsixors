@@ -51,6 +51,8 @@ const REFERENCE_GAMEDATA_FILES = new Set([
 // Each hero mod's manifests and English strings.
 const REFERENCE_HEROMOD_FILE_RE =
   /^mods\/heromods\/[^/]+\/(?:documentinfo|base\.stormdata\/gamedata\.xml|base\.stormdata\/gamedata\/gamedata\.xml|enus\.stormdata\/localizeddata\/gamestrings\.txt)$/;
+const MERCENARY_FILE_RE = /^mods\/heroesdata\.stormmod\/base\.stormdata\/gamedata\/mercenaries\/[^/]+\.xml$/;
+const MERCENARY_DIR = "mods/heroesdata.stormmod/base.stormdata/gamedata/mercenaries";
 const HEROMOD_STRINGS_DIR_RE = /^mods\/heromods\/[^/]+\/enus\.stormdata(?:\/localizeddata)?$/;
 const EXCLUDED_GAMEDATA_FILES = new Set(["characterdata.xml", "gamedata.xml", "librarylist.xml", "preload.xml"]);
 const EXCLUDED_GAMEDATA_SEGMENTS = [
@@ -117,7 +119,7 @@ function isIncludedGamedataDomain(relPath: string): boolean {
 
 export function isReferenceGamedataPath(relPath: string): boolean {
   const candidate = normalizedPath(relPath);
-  return REFERENCE_GAMEDATA_FILES.has(candidate) || REFERENCE_HEROMOD_FILE_RE.test(candidate);
+  return REFERENCE_GAMEDATA_FILES.has(candidate) || REFERENCE_HEROMOD_FILE_RE.test(candidate) || MERCENARY_FILE_RE.test(candidate);
 }
 
 export function shouldIncludeGamedataPath(relPath: string): boolean {
@@ -140,7 +142,7 @@ export function shouldDescendIntoGamedataPath(relPath: string): boolean {
   if (INCLUDED_GAMEDATA_PREFIXES.some((prefix) =>
     prefix.startsWith(candidatePrefix) || candidate.startsWith(prefix)
   )) return true;
-  if ([...REFERENCE_GAMEDATA_FILES].some((file) => file.startsWith(candidatePrefix))) return true;
+  if ([...REFERENCE_GAMEDATA_FILES, `${MERCENARY_DIR}/`].some((file) => file.startsWith(candidatePrefix))) return true;
 
   if (/^mods\/heromods(?:\/[^/]+(?:\/base\.stormdata(?:\/(?:gamedata|ai).*)?)?)?$/.test(candidate)) return true;
   if (/^mods\/heroesmapmods(?:\/battlegroundmapmods(?:\/[^/]+(?:\/base\.stormdata(?:\/(?:gamedata|ai).*)?)?)?)?$/.test(candidate)) return true;

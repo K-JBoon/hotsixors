@@ -36,7 +36,14 @@ const MINIMAP_TEXTURES = [
   "**/storm_temp_btn-building-terran-bunker.dds",
   "**/storm_temp_war3_btnsacrificialskull.dds",
 ];
-const CASC_FILTERS = [":hdp:", "**/*.galaxy", "**/*.aitree", ...MINIMAP_TEXTURES];
+// Battleground unit buttons whose art the hero extractor skips.
+const ABILITY_TEXTURES = [
+  "**/storm_btn_d3_wizard_deepfreeze.dds",
+  "**/storm_btn_d3_wizard_explosiveblast.dds",
+  "**/storm_btn_d3_wizard_magicmissile.dds",
+  "**/storm_ui_ingame_abilitybutton_nuclearstrike.dds",
+];
+const CASC_FILTERS = [":hdp:", "**/*.galaxy", "**/*.aitree", ...MINIMAP_TEXTURES, ...ABILITY_TEXTURES];
 
 const PATCH_SERVER = "http://us.patch.battle.net:1119";
 const LIVE_PRODUCT = "hero";
