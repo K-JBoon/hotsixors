@@ -343,7 +343,7 @@ export interface BattlegroundAbility {
   /** Escaped HTML. */
   fullDescHtml: string | null;
   xml: AbilityStatSource | null;
-  stats?: AbilityStats & { damage?: ScaledNumber };
+  stats?: AbilityStats & { damage?: ScaledNumber; damageByUnit?: Array<ScaledNumber & { unit: string }> };
   areas: AbilityArea[];
   notes: AbilityNote[];
 }

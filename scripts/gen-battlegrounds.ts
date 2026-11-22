@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import * as path from "node:path";
-import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundWeapon, AbilityStats, AbilityStatSource, UnitAbilityText, ScaledNumber, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
+import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundWeapon, AbilityNote, AbilityStats, AbilityStatSource, UnitAbilityText, ScaledNumber, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type CatalogFieldConfig, type CoreConfig, type EffectCardConfig, type MechanicCodeBlockSpec, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
@@ -25,6 +25,7 @@ import { runScript } from "./lib/script.ts";
 import { plateCrop } from "./lib/plate-crop.ts";
 import { buildAbilityIndex, descHtml, extractAbilities, faceAbils, fillRefs, gameText, markDamage } from "./lib/ability-text.ts";
 import { stripMarkup } from "./lib/gamestrings.ts";
+import { valueAt } from "../site/static/js/scaling.js";
 import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
 import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, behaviorWeapons, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
@@ -79,18 +80,135 @@ const weaponCells = (weapons: BattlegroundWeapon[], basic: ScalingBracket[] = []
   };
 };
 
-/** One card per distinct ability; units sharing an id with different values each get a named card. */
-const abilityCards = (summons: BattlegroundSummon[]): { summons: BattlegroundSummon[]; cards: BattlegroundAbility[] } => {
-  const all = summons.flatMap(s => s.variants.flatMap(v => v.abilities.map(ab => ({ ab, unit: v.label, key: JSON.stringify(ab) }))));
-  const kept = all.filter(({ key }, i) => all.findIndex(a => a.key === key) === i);
-  const shared = (id: string) => kept.filter(({ ab }) => ab.id === id).length > 1;
-  const cards = new Map(kept.map(({ ab, unit, key }) => [key, shared(ab.id)
-    ? { ...ab, nameId: `${ab.id}-${slugify(unit)}`, name: `${ab.name} (${unit})` }
-    : ab]));
-  const card = (ab: BattlegroundAbility) => cards.get(JSON.stringify(ab))!;
+type UnitAbility = { ab: BattlegroundAbility; units: string[] };
+type UnitText = { key: string; text: string; units: string[] };
+
+const MINUTES = Array.from({ length: 31 }, (_, m) => m);
+const SCALED_SPAN = /(<span data-base="[^"]*" data-brackets="[^"]*">[^<]*<\/span>)/;
+const scaledKey = ({ value, brackets }: ScaledNumber) => MINUTES.map(m => valueAt(value, brackets, m)).join(",");
+const spanKey = (span: string): string => {
+  const [, base, brackets] = span.match(/data-base="([^"]*)" data-brackets="([^"]*)"/)!;
+  return scaledKey({ value: parseFloat(base), brackets: JSON.parse(brackets.replace(/&quot;/g, '"').replace(/&amp;/g, "&")) });
+};
+const descParts = (html: string | null) => (html ?? "").split(SCALED_SPAN);
+const descKey = (html: string | null) => descParts(html).map((part, i) => (i % 2 ? spanKey(part) : part)).join("");
+
+const abilityKey = ({ nameId: _, fullDescHtml, stats, ...rest }: BattlegroundAbility) =>
+  JSON.stringify({ ...rest, desc: descKey(fullDescHtml), stats: stats && { ...stats, damage: stats.damage && scaledKey(stats.damage) } });
+
+const groupBy = <T>(items: T[], key: (item: T) => string): T[][] =>
+  [...items.reduce((m, item) => m.set(key(item), [...(m.get(key(item)) ?? []), item]), new Map<string, T[]>()).values()];
+
+const perUnit = (items: UnitText[]): string => {
+  const groups = groupBy(items, i => i.key).map(g => ({ text: g[0].text, units: g.flatMap(i => i.units) }));
+  return groups.length === 1 ? groups[0].text : groups.map(g => `${g.text} (${g.units.join(", ")})`).join(", ");
+};
+
+const STAT_TEXT: Array<[string, Array<keyof AbilityStats>, (st: AbilityStats) => string | null]> = [
+  ["Cooldown", ["chargeTimeUse", "cooldown"], st => (st.chargeTimeUse || st.cooldown ? `${st.chargeTimeUse || st.cooldown}s` : null)],
+  ["Range", ["range"], st => (st.range ? `${st.range}` : null)],
+  ["Radius", ["radius"], st => (st.radius ? `${st.radius}` : null)],
+  ["Width", ["width"], st => (st.width ? `${st.width}` : null)],
+  ["Dash speed", ["dashSpeed"], st => (st.dashSpeed ? `${st.dashSpeed}` : null)],
+  ["Missile speed", ["missileSpeed"], st => (st.missileSpeed ? `${st.missileSpeed}` : null)],
+  ["Cast time", ["castIntroTime", "castFinishTime"], st => (st.castIntroTime ? `${st.castIntroTime}${st.castFinishTime ? ` + ${st.castFinishTime}` : ""}s` : null)],
+];
+
+const mergedDesc = (variants: UnitAbility[]): string | null => {
+  const parts = variants.map(v => descParts(v.ab.fullDescHtml));
+  const text = (ps: string[]) => ps.filter((_, i) => i % 2 === 0).join("\0");
+  if (parts.some(ps => text(ps) !== text(parts[0]))) {
+    console.warn(`  WARNING: unit descriptions differ for ${variants[0].ab.id}`);
+    return variants[0].ab.fullDescHtml;
+  }
+  return parts[0].map((part, i) => (i % 2 ? perUnit(parts.map((ps, k) => ({ key: spanKey(ps[i]), text: ps[i], units: variants[k].units }))) : part)).join("");
+};
+
+const mergedStats = (variants: UnitAbility[]): BattlegroundAbility["stats"] & {} | undefined => {
+  const base = variants[0].ab.stats;
+  if (!base) return undefined;
+  const differing = STAT_TEXT.filter(([, , text]) => new Set(variants.map(v => (v.ab.stats ? text(v.ab.stats) : null))).size > 1);
+  const damages = groupBy(variants, v => (v.ab.stats?.damage ? scaledKey(v.ab.stats.damage) : ""));
   return {
-    summons: summons.map(s => ({ ...s, variants: s.variants.map(v => ({ ...v, abilities: v.abilities.map(ab => ({ ...ab, nameId: card(ab).nameId })) })) })),
-    cards: [...cards.values()],
+    ...base,
+    ...Object.fromEntries(differing.flatMap(([, fields]) => fields.map(f => [f, null]))),
+    ...(damages.length > 1 && {
+      damageByUnit: damages.flatMap(g => (g[0].ab.stats?.damage ? [{ ...g[0].ab.stats.damage, unit: g.flatMap(v => v.units).join(", ") }] : [])),
+    }),
+  };
+};
+
+const statNotes = (variants: UnitAbility[]): AbilityNote[] =>
+  STAT_TEXT.flatMap(([label, , text]) => {
+    const items = variants.map(v => ({ text: (v.ab.stats && text(v.ab.stats)) ?? "none", units: v.units }));
+    return new Set(items.map(i => i.text)).size > 1
+      ? [{ label: `${label} ${perUnit(items.map(i => ({ ...i, key: i.text })))}`, source: variants[0].ab.id }]
+      : [];
+  });
+
+const distinctByJson = <T>(xs: T[]): T[] => groupBy(xs, x => JSON.stringify(x)).map(g => g[0]);
+
+const labeledPerUnit = <T extends { label: string }>(variants: UnitAbility[], items: (ab: BattlegroundAbility) => T[]): T[] =>
+  groupBy(variants.flatMap(v => items(v.ab).map(item => ({ item, units: v.units }))), e => JSON.stringify(e.item)).map(g =>
+    g.length === variants.length ? g[0].item : { ...g[0].item, label: `${g[0].item.label} (${g.flatMap(e => e.units).join(", ")})` });
+
+const mergedCard = (variants: UnitAbility[]): BattlegroundAbility => {
+  const base = variants[0].ab;
+  if (variants.length === 1) return base;
+  const types = new Set(variants.map(v => v.ab.abilityType));
+  return {
+    ...base,
+    nameId: base.id,
+    abilityType: types.size === 1 ? base.abilityType : "",
+    fullDescHtml: mergedDesc(variants),
+    stats: mergedStats(variants),
+    areas: labeledPerUnit(variants, ab => ab.areas),
+    notes: [...statNotes(variants), ...labeledPerUnit(variants, ab => ab.notes)],
+  };
+};
+
+/** Tooltip pairs on one unit (initiate + activate) share a name; the longest text leads. */
+const sameNameMerged = (abilities: BattlegroundAbility[]): BattlegroundAbility[] =>
+  groupBy(abilities, ab => ab.name).map(group => {
+    if (group.length === 1) return group[0];
+    const [lead, ...rest] = [...group].sort((a, b) => (b.fullDescHtml?.length ?? 0) - (a.fullDescHtml?.length ?? 0));
+    const fill = <T extends object>(obj: T, others: Array<T | undefined>): T =>
+      Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, v ?? others.map(o => o?.[k as keyof T]).find(x => x != null) ?? null])) as T;
+    return {
+      ...lead,
+      stats: lead.stats && { ...fill(lead.stats, rest.map(r => r.stats)), sources: Object.assign({}, ...rest.map(r => r.stats?.sources), lead.stats.sources) },
+      areas: distinctByJson(group.flatMap(ab => ab.areas)),
+      notes: distinctByJson(group.flatMap(ab => ab.notes)),
+    };
+  });
+
+const unitLabels = (entries: Array<{ group: string; unit: string }>): string[] => {
+  const plain = entries.map(e => e.unit);
+  const labels = new Set(plain).size === plain.length ? plain : entries.map(e => `${e.group} ${e.unit}`);
+  const suffixes = new Set(labels.map(l => l.split(": ")[1] ?? ""));
+  return suffixes.size === 1 && !suffixes.has("") ? labels.map(l => l.split(": ")[0]) : labels;
+};
+
+const uniqueId = (id: string, taken: Set<string>, n = 1): string => {
+  const candidate = n === 1 ? id : `${id}-${n}`;
+  return taken.has(candidate) ? uniqueId(id, taken, n + 1) : candidate;
+};
+
+/** One card per ability id; values that differ between units show per unit. */
+const abilityCards = (summons: BattlegroundSummon[], taken: Set<string>): { summons: BattlegroundSummon[]; cards: BattlegroundAbility[] } => {
+  const merged = summons.map(s => ({ ...s, variants: s.variants.map(v => ({ ...v, abilities: sameNameMerged(v.abilities) })) }));
+  const all = merged.flatMap(s => s.variants.flatMap(v => v.abilities.map(ab => ({ ab, group: s.label, unit: v.label }))));
+  const cards = groupBy(all, e => e.ab.id).map(entries => {
+    const labels = unitLabels(entries);
+    const variants = groupBy(entries.map((e, i) => ({ ab: e.ab, units: [labels[i]] })), v => abilityKey(v.ab))
+      .map(g => ({ ab: g[0].ab, units: g.flatMap(v => v.units) }));
+    const card = mergedCard(variants);
+    return { ...card, nameId: uniqueId(card.nameId, taken) };
+  });
+  const nameId = new Map(cards.map(c => [c.id, c.nameId]));
+  return {
+    summons: merged.map(s => ({ ...s, variants: s.variants.map(v => ({ ...v, abilities: v.abilities.map(ab => ({ ...ab, nameId: nameId.get(ab.id)! })) })) })),
+    cards,
   };
 };
 
@@ -614,7 +732,6 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
   const summons: BattlegroundSummon[] = [];
   for (const sc of cfg.summons) summons.push(await processSummon(sc));
-  const summonTable = abilityCards(summons);
 
   async function buildCampCards(mapCamps: Camp[]): Promise<BattlegroundSummon[]> {
     if (!mapCamps.length) return [];
@@ -688,7 +805,9 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   };
   const core = cfg.core && coreUnit ? await coreAbility(cfg.core, coreUnit) : null;
 
-  const campTable = abilityCards(await buildCampCards(camps));
+  const fixedIds = new Set([...structures.flatMap(c => c.variants.flatMap(v => v.abilities.map(ab => ab.nameId))), ...(core ? [core.nameId] : [])]);
+  const summonTable = abilityCards(summons, fixedIds);
+  const campTable = abilityCards(await buildCampCards(camps), new Set([...fixedIds, ...summonTable.cards.map(c => c.nameId)]));
 
   const mechanics: BattlegroundMechanic[] = [];
   for (const ms of cfg.mechanics) {
