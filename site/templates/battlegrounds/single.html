@@ -96,7 +96,7 @@
         <div class="bg-top__rail">
           {% if bg.plate %}
           <figure class="bg-plate" data-plate style="--plate-w: {{ bg.plate.width }}; --plate-h: {{ bg.plate.height }}">
-            <button class="hero-wiki-link bg-plate__open" type="button" data-plate-open>Enlarge</button>
+            <button class="hero-wiki-link bg-plate__open" type="button" data-plate-open aria-label="Expand map" title="Expand map"><svg class="hero-wiki-link__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V2h4M2 2l4 4M14 6V2h-4M14 2l-4 4M2 10v4h4M2 14l4-4M14 10v4h-4M14 14l-4-4"/></svg></button>
             <img src="{{ bg.plate.src }}" width="{{ bg.plate.width }}" height="{{ bg.plate.height }}" loading="lazy" alt="{{ bg.name }} map">
             {% for m in bg.plate.markers %}
             {% if m.href %}<a class="badge bg-plate__marker{% if m.spawn %} bg-plate__spawn{% endif %}" href="{{ m.href }}" style="left: {{ m.left }}%; top: {{ m.top }}%">{{ m.label }}</a>{% else %}<span class="badge bg-plate__marker{% if m.spawn %} bg-plate__spawn{% endif %}" style="left: {{ m.left }}%; top: {{ m.top }}%">{{ m.label }}</span>{% endif %}

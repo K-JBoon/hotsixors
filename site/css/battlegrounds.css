@@ -73,6 +73,8 @@ a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold)
 .bg-plate__spawn:not(:hover, :focus-visible) { width: 0.6rem; height: 0.6rem; padding: 0; border-radius: 50%; font-size: 0; background: var(--accent-blue); z-index: 0; }
 [data-plate] { cursor: zoom-in; }
 .bg-plate__open, .bg-plate__close { position: absolute; top: 8px; right: 8px; z-index: 2; background: var(--bg-panel-veil); cursor: pointer; }
+.bg-plate__open { width: 28px; height: 28px; padding: 0; justify-content: center; }
+.bg-plate__open .hero-wiki-link__icon { width: 16px; height: 16px; }
 .bg-plate-dialog { margin: auto; inset: 0; padding: var(--space-sm); max-width: none; max-height: none; border: 1px solid var(--hairline-strong); color: inherit; }
 .bg-plate-dialog::backdrop { background: rgba(5, 8, 15, 0.85); }
 .bg-plate-dialog .bg-plate { width: min(calc(94vw - 2 * var(--space-sm)), calc((92vh - 2 * var(--space-sm)) * var(--plate-w) / var(--plate-h))); cursor: zoom-out; }
