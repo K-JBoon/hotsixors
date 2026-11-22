@@ -7,6 +7,7 @@ import puppeteer from "puppeteer";
 import { SITE_STATIC, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY } from "./lib/paths.ts";
 import { readJson, writeBinary } from "./lib/fs.ts";
 import { runScript } from "./lib/script.ts";
+import { type PlateCrop, plateCrop } from "./lib/plate-crop.ts";
 
 const PLATE_DIR = join(SITE_STATIC_REPLAY, "plates");
 const BG_PLATE_DIR = join(SITE_STATIC_IMAGES, "battlegrounds/plates");
@@ -37,7 +38,7 @@ interface Placed {
 
 const dataUrl = async (file: string) => `data:image/webp;base64,${(await readFile(file)).toString("base64")}`;
 
-async function placements(slug: string, mapHeight: number): Promise<Placed[]> {
+async function placements(slug: string, crop: PlateCrop): Promise<Placed[]> {
   const data = await readJson<PlateData>(join(PLATE_DIR, `${slug}.json`));
   const urls = new Map<string, string>();
   for (const [key, s] of Object.entries(data.sprites)) urls.set(key, await dataUrl(join(SITE_STATIC, s.file)));
@@ -50,8 +51,8 @@ async function placements(slug: string, mapHeight: number): Promise<Placed[]> {
       const h = s.worldH * BG_PLATE_SCALE;
       return {
         src: urls.get(b.sprite!)!,
-        x: b.x * BG_PLATE_SCALE - s.anchorX * w,
-        y: (mapHeight - b.y) * BG_PLATE_SCALE - s.anchorY * h,
+        x: (b.x - crop.left) * BG_PLATE_SCALE - s.anchorX * w,
+        y: (crop.top - b.y) * BG_PLATE_SCALE - s.anchorY * h,
         w,
         h,
       };
@@ -79,9 +80,10 @@ async function main() {
         continue;
       }
       const plate = await dataUrl(join(PLATE_DIR, `${slug}.webp`));
-      const sprites = await placements(slug, size.mapHeight);
+      const crop = plateCrop(slug, size.mapWidth, size.mapHeight);
+      const sprites = await placements(slug, crop);
       const out = await page.evaluate(
-        async (plate, sprites, width, height, quality) => {
+        async (plate, sprites, base, width, height, quality) => {
           const load = (src: string) =>
             new Promise<HTMLImageElement>((resolve, reject) => {
               const img = new Image();
@@ -94,7 +96,7 @@ async function main() {
           canvas.height = height;
           const ctx = canvas.getContext("2d")!;
           ctx.imageSmoothingQuality = "high";
-          ctx.drawImage(await load(plate), 0, 0, width, height);
+          ctx.drawImage(await load(plate), base.x, base.y, base.w, base.h);
           const cache = new Map<string, Promise<HTMLImageElement>>();
           const images = await Promise.all(sprites.map(s => {
             if (!cache.has(s.src)) cache.set(s.src, load(s.src));
@@ -105,8 +107,14 @@ async function main() {
         },
         plate,
         sprites,
-        size.mapWidth * BG_PLATE_SCALE,
-        size.mapHeight * BG_PLATE_SCALE,
+        {
+          x: -crop.left * BG_PLATE_SCALE,
+          y: -(size.mapHeight - crop.top) * BG_PLATE_SCALE,
+          w: size.mapWidth * BG_PLATE_SCALE,
+          h: size.mapHeight * BG_PLATE_SCALE,
+        },
+        (crop.right - crop.left) * BG_PLATE_SCALE,
+        (crop.top - crop.bottom) * BG_PLATE_SCALE,
         QUALITY,
       );
       const bytes = Buffer.from(out.slice(out.indexOf(",") + 1), "base64");

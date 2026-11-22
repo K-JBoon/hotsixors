@@ -68,3 +68,38 @@ function encode({ width, height, rgba }: Bitmap, alpha: boolean): Buffer {
   chunk("IEND", Buffer.alloc(0));
   return Buffer.concat(chunks);
 }
+
+/** Decodes 8-bit truecolor PNGs with unfiltered rows, as written by encode. */
+export function decodePng(buf: Buffer): Bitmap {
+  let width = 0;
+  let height = 0;
+  let channels = 0;
+  const idat: Buffer[] = [];
+  for (let p = 8; p < buf.length; ) {
+    const len = buf.readUInt32BE(p);
+    const tag = buf.toString("latin1", p + 4, p + 8);
+    const body = buf.subarray(p + 8, p + 8 + len);
+    if (tag === "IHDR") {
+      width = body.readUInt32BE(0);
+      height = body.readUInt32BE(4);
+      if (body[8] !== 8 || (body[9] !== 2 && body[9] !== 6) || body[12] !== 0) throw new Error("decodePng: unsupported format");
+      channels = body[9] === 6 ? 4 : 3;
+    } else if (tag === "IDAT") idat.push(body);
+    p += 12 + len;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const rgba = new Uint8Array(width * height * 4);
+  const stride = 1 + width * channels;
+  for (let y = 0; y < height; y++) {
+    if (raw[y * stride] !== 0) throw new Error("decodePng: filtered rows unsupported");
+    for (let x = 0; x < width; x++) {
+      const s = y * stride + 1 + x * channels;
+      const d = (y * width + x) * 4;
+      rgba[d] = raw[s]!;
+      rgba[d + 1] = raw[s + 1]!;
+      rgba[d + 2] = raw[s + 2]!;
+      rgba[d + 3] = channels === 4 ? raw[s + 3]! : 255;
+    }
+  }
+  return { width, height, rgba };
+}
