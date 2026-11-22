@@ -324,17 +324,28 @@ export interface BattlegroundWeapon {
   range: number | null;
 }
 
-export interface BattlegroundAbility {
+/** `fullDesc` is plain text with `markDamage` marks. */
+export interface UnitAbilityText {
   id: string;
   name: string | null;
-  /** Escaped HTML. */
   fullDesc: string | null;
   slot: string | null;
-  /** Owning unit, set when units share the id with different values. */
-  unit?: string;
+}
+
+/** Shaped like a hero ability for `heroes.ability_card`. */
+export interface BattlegroundAbility {
+  id: string;
+  /** Card anchor; carries the unit when units share `id` with different values. */
+  nameId: string;
+  name: string;
+  icon: string;
+  abilityType: string;
+  /** Escaped HTML. */
+  fullDescHtml: string | null;
+  xml: AbilityStatSource | null;
   stats?: AbilityStats & { damage?: ScaledNumber };
-  areas?: AbilityArea[];
-  notes?: AbilityNote[];
+  areas: AbilityArea[];
+  notes: AbilityNote[];
 }
 
 export interface ScaledNumber {
@@ -450,6 +461,8 @@ export interface BattlegroundData {
   /** Distinct abilities across `summons` and `camps`. */
   summonAbilities: BattlegroundAbility[];
   campAbilities: BattlegroundAbility[];
+  /** XML link per ability card, keyed by `nameId`. */
+  abilityXml: Record<string, AbilityStatSource>;
   xmlFiles: BattlegroundXmlFile[];
   plate?: BattlegroundPlate;
 }

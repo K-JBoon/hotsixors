@@ -311,7 +311,7 @@
   {% elif ab.fullDesc %}
     <p class="ability-card__desc">{{ ab.fullDesc }}</p>
   {% endif %}
-  {% set chips = show_stats and st and (st.range or st.radius or st.width or st.dashSpeed or st.missileSpeed or st.castIntroTime or (st.chargeCountMax and st.chargeCountMax > 1)) %}
+  {% set chips = show_stats and st and (st.damage or st.range or st.radius or st.width or st.dashSpeed or st.missileSpeed or st.castIntroTime or (st.chargeCountMax and st.chargeCountMax > 1)) %}
   {% set areas = show_stats and ab.areas | default(value=[]) %}
   {% set notes = show_stats and ab.notes | default(value=[]) %}
   {% set xml = sc_entry and sc_entry.xmlPath %}

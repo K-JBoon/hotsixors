@@ -1,6 +1,6 @@
 // Ability names and descriptions for battleground-spawned units.
 
-import type { BattlegroundAbility, Gamestrings, ScalingBracket } from "../types.ts";
+import type { Gamestrings, ScalingBracket, UnitAbilityText } from "../types.ts";
 import type { MapGamestringPatch } from "./heroes-data.ts";
 import { applyJsonPatch } from "./json-patch.ts";
 import { escapeHtml, stripMarkup } from "./gamestrings.ts";
@@ -68,7 +68,7 @@ export function extractAbilities(
   blocks: string[],
   abilityIndex: Map<string, { name: string; full: string }>,
   visible: (face: string) => boolean = () => true,
-): BattlegroundAbility[] {
+): UnitAbilityText[] {
   const seen = new Set<string>();
   const collected: { face: string; slot: string }[] = [];
   for (const block of blocks) {
@@ -83,7 +83,7 @@ export function extractAbilities(
     }
   }
   collected.sort((a, b) => SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot));
-  const out: BattlegroundAbility[] = [];
+  const out: UnitAbilityText[] = [];
   for (const { face, slot } of collected) {
     const entry = abilityIndex.get(face);
     if (!entry) continue;

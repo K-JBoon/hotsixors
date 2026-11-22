@@ -138,43 +138,8 @@ a.bg-plate__marker { border-color: var(--accent-gold); color: var(--accent-gold)
 }
 .summon-card__stats dt { font-weight: 600; color: var(--text-muted); }
 .summon-card__stats dd { margin: 0; }
-.summon-card .summon-abilities {
-  list-style: none;
-  padding-left: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-}
-.summon-card .summon-abilities > li { display: flex; flex-direction: column; gap: var(--space-3xs); }
-.summon-card .summon-ability__head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-xs);
-  flex-wrap: wrap;
-}
-.summon-card .summon-ability__slot {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.5rem;
-  padding: 0 var(--space-3xs);
-  height: 1.5rem;
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  font-family: var(--font-display);
-  border: 1px solid var(--border-dim);
-  border-radius: var(--radius-sm);
-  color: var(--accent-blue);
-}
-.summon-card .summon-ability__name { font-weight: 600; color: var(--text-primary); }
 .summon-card .summon-ability__id { font-size: var(--text-2xs); color: var(--text-muted); background: transparent; }
-.summon-card .summon-ability__desc {
-  margin: var(--space-3xs) 0 0;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  line-height: 1.4;
-}
+.bg-unit-abilities { margin-top: var(--space-sm); }
 .bg-units { margin-bottom: var(--space-md); }
 .bg-units td, .bg-units th { vertical-align: middle; }
 .bg-units tbody + tbody { border-top: 2px solid var(--border-dim); }

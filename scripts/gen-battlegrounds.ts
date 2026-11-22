@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import * as path from "node:path";
-import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundWeapon, AbilityStats, ScaledNumber, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
+import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundWeapon, AbilityStats, AbilityStatSource, UnitAbilityText, ScaledNumber, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type EffectCardConfig, type MechanicCodeBlockSpec, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
@@ -69,12 +69,48 @@ const weaponCells = (weapons: BattlegroundWeapon[], basic: ScalingBracket[] = []
   range: joined(present(weapons.map(w => w.range))),
 });
 
-const distinctAbilities = (summons: BattlegroundSummon[]): BattlegroundAbility[] => {
-  const all = summons.flatMap(s => s.variants.flatMap(v => v.abilities.map(ab => ({ ab, unit: v.label }))));
-  const keys = all.map(({ ab }) => JSON.stringify(ab));
-  const kept = all.filter((_, i) => keys.indexOf(keys[i]!) === i);
+/** One card per distinct ability; units sharing an id with different values each get a named card. */
+const abilityCards = (summons: BattlegroundSummon[]): { summons: BattlegroundSummon[]; cards: BattlegroundAbility[] } => {
+  const all = summons.flatMap(s => s.variants.flatMap(v => v.abilities.map(ab => ({ ab, unit: v.label, key: JSON.stringify(ab) }))));
+  const kept = all.filter(({ key }, i) => all.findIndex(a => a.key === key) === i);
   const shared = (id: string) => kept.filter(({ ab }) => ab.id === id).length > 1;
-  return kept.map(({ ab, unit }) => (shared(ab.id) ? { ...ab, unit } : ab));
+  const cards = new Map(kept.map(({ ab, unit, key }) => [key, shared(ab.id)
+    ? { ...ab, nameId: `${ab.id}-${slugify(unit)}`, name: `${ab.name} (${unit})` }
+    : ab]));
+  const card = (ab: BattlegroundAbility) => cards.get(JSON.stringify(ab))!;
+  return {
+    summons: summons.map(s => ({ ...s, variants: s.variants.map(v => ({ ...v, abilities: v.abilities.map(ab => ({ ...ab, nameId: card(ab).nameId })) })) })),
+    cards: [...cards.values()],
+  };
+};
+
+const abilityXml = (abilities: BattlegroundAbility[]): Record<string, AbilityStatSource> =>
+  Object.fromEntries(abilities.flatMap(ab => (ab.xml ? [[ab.nameId, ab.xml]] : [])));
+
+const ABILITY_TYPE: Record<string, string> = { R: "Heroic", D: "Trait" };
+const abilityType = (slot: string | null): string => (slot && ABILITY_TYPE[slot]) ?? slot ?? "Passive";
+
+const buttonIcon = (files: string[], face: string): string | null => {
+  const value = files.map(f => catalogBlock(fileText(f), "CButton", face)?.match(/<Icon\s+value="([^"]+)"/)?.[1]).find(Boolean);
+  return value ? path.win32.basename(value).toLowerCase().replace(/\.dds$/, ".png") : null;
+};
+
+const iconCache = new Map<string, Promise<string>>();
+const copiedIcon = (file: string | null): Promise<string> => {
+  if (!file) return Promise.resolve("");
+  if (!iconCache.has(file)) iconCache.set(file, copyImageIfExists(
+    path.join(HEROES_IMAGES_DIR, "abilitytalents", file),
+    path.join(SITE_STATIC_IMAGES, "abilitytalents", file),
+  ).then(ok => (ok ? file : "")));
+  return iconCache.get(file)!;
+};
+
+const gamedataRel = (file: string) => `mods/${path.relative(GAMEDATA_DIR, file)}`;
+
+/** Linkable file that declares `id`, base mods first. */
+const declXml = (files: string[], catalog: string, id: string): AbilityStatSource | null => {
+  const file = [...files].reverse().find(f => shouldIncludeGamedataPath(gamedataRel(f)) && catalogBlock(fileText(f), catalog, id));
+  return file ? { xmlPath: sanitizeGamedataUrl(gamedataRel(file)), anchor: id } : null;
 };
 
 const timerTime = (s: number) => s >= 90 ? formatSeconds(s) : `${s}s`;
@@ -363,12 +399,12 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       return String(pct ? Math.abs(n) * 100 : -n);
     });
 
-  const affixAbility = async (a: AffixConfig, modPaths: string[], scales: (effect: string) => boolean): Promise<BattlegroundAbility> => {
+  const affixAbility = async (a: AffixConfig, modPaths: string[], scales: (effect: string) => boolean): Promise<{ text: UnitAbilityText; face: string | null }> => {
     const face = catalogValue(behaviorXmls, "CBehavior", a.behaviorId, "Face");
     const strings = await Promise.all(modPaths.map(m => readLocalizedStrings(path.relative(DATA_ROOT, path.join(BATTLEGROUND_MODS_DIR, m)))));
     const name = (face ? strings.map(s => s.get(`Button/Name/${face}`)).find(Boolean) : undefined) ?? a.name ?? null;
     if (!name) console.warn(`  WARNING: no name for affix ${a.behaviorId}`);
-    return { id: a.behaviorId, name, fullDesc: fillCatalogText(a.text, a.behaviorId, scales), slot: null };
+    return { text: { id: a.behaviorId, name, fullDesc: fillCatalogText(a.text, a.behaviorId, scales), slot: null }, face: face ?? null };
   };
 
   const processVariant = async (
@@ -434,7 +470,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       const source = catalogHas(abilSources, "CEffect", effect) ? effect : abil && abilityDamageEffect(abilSources, abil, caster, constMap);
       return Boolean(source && scalesEffect(source));
     };
-    const withRefs = (ab: BattlegroundAbility): BattlegroundAbility => {
+    const withRefs = (ab: UnitAbilityText): UnitAbilityText => {
       const raw = strings.map(s => s.get(`Button/Tooltip/${ab.id}`)).find(Boolean);
       const abil = abils.get(ab.id);
       const value = abil ? deadRefValue(abil) : () => null;
@@ -491,7 +527,19 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const areas = assignAreas(ctx.graph, ctx.reverseRefs, unit, found(abil => areasOf.get(abil) ?? []));
     const ticks = assignTicks(ctx.graph, ctx.reverseRefs, unit, found(abil => abilityTicks(ctx.graph, abil)));
     const notes = assignNotes(ctx.graph, ctx.reverseRefs, unit, found(abil => abilityNotes(ctx.graph, abil, nameOf)));
-    const abilities: BattlegroundAbility[] = [
+    const card = async (ab: UnitAbilityText, face: string | null, xml: AbilityStatSource | null, details: Partial<Pick<BattlegroundAbility, "stats" | "areas" | "notes">> = {}): Promise<BattlegroundAbility> => ({
+      id: ab.id,
+      nameId: ab.id,
+      name: ab.name ?? ab.id,
+      icon: await copiedIcon(face && buttonIcon(abilFiles, face)),
+      abilityType: abilityType(ab.slot),
+      fullDescHtml: ab.fullDesc ? descHtml(ab.fullDesc, brackets) : null,
+      xml,
+      areas: [],
+      notes: [],
+      ...details,
+    });
+    const abilities = await Promise.all([
       ...extracted.map(ab => {
         const text = vc.abilityText?.[ab.id];
         const abil = abilOf(ab.id);
@@ -501,18 +549,16 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         const chip = damage && damage.value > 0 && !showsDamage(filled.fullDesc) && !sharedDamage(abil)
           ? { value: damage.value, brackets: brackets(damage.value, damage.effect ?? undefined) }
           : null;
-        const abAreas = areas.get(abil) ?? [];
         const abNotes = [...(ticks.get(abil) ?? []).map(tickNote), ...(notes.get(abil) ?? [])]
           .filter((note, i, all) => all.findIndex(n => n.label === note.label) === i);
-        return {
-          ...filled,
+        return card(filled, ab.id, declXml(abilFiles, "CAbil", abil) ?? declXml(abilFiles, "CButton", ab.id), {
           ...((stats || chip) && { stats: { ...(stats ?? NO_STATS), ...(chip && { damage: chip }) } }),
-          ...(abAreas.length > 0 && { areas: abAreas }),
-          ...(abNotes.length > 0 && { notes: abNotes }),
-        };
+          areas: areas.get(abil) ?? [],
+          notes: abNotes,
+        });
       }),
-      ...affixes,
-    ].map(ab => ab.fullDesc ? { ...ab, fullDesc: descHtml(ab.fullDesc, brackets) } : ab);
+      ...affixes.map(({ text, face }) => card(text, face, declXml(abilFiles, "CBehavior", text.id))),
+    ]);
 
     const weapons = extractWeapons([...extraXmls, ...catalogXmls, ...weaponXmls], [...extraXmls, ...catalogXmls, ...effectXmls], arrayLinks(blocks, "WeaponArray"), constMap);
 
@@ -530,6 +576,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
   const summons: BattlegroundSummon[] = [];
   for (const sc of cfg.summons) summons.push(await processSummon(sc));
+  const summonTable = abilityCards(summons);
 
   async function buildCampCards(mapCamps: Camp[]): Promise<BattlegroundSummon[]> {
     if (!mapCamps.length) return [];
@@ -585,7 +632,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const structures: Array<BattlegroundEffectCard | BattlegroundSummon> = [];
   for (const c of cfg.structures ?? []) structures.push(isSummon(c) ? await processSummon(c) : structureEffects.shift()!);
 
-  const campCards = await buildCampCards(camps);
+  const campTable = abilityCards(await buildCampCards(camps));
 
   const mechanics: BattlegroundMechanic[] = [];
   for (const ms of cfg.mechanics) {
@@ -622,12 +669,13 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     mechanics,
     timers,
     codeBlocks,
-    summons,
+    summons: summonTable.summons,
     effects,
     structures,
-    camps: campCards,
-    summonAbilities: distinctAbilities(summons),
-    campAbilities: distinctAbilities(campCards),
+    camps: campTable.summons,
+    summonAbilities: summonTable.cards,
+    campAbilities: campTable.cards,
+    abilityXml: abilityXml([...summonTable.cards, ...campTable.cards, ...structures.filter(isSummonCard).flatMap(c => c.variants.flatMap(v => v.abilities))]),
     xmlFiles: uniqueXmlFiles,
   };
 }

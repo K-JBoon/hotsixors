@@ -133,15 +133,15 @@
         {% endif %}
 
         {% if bg.summons %}
-        {{<battlegrounds.unit_table groups={bg.summons} abilities={bg.summonAbilities} />}}
+        {{<battlegrounds.unit_table groups={bg.summons} abilities={bg.summonAbilities} sc={bg.abilityXml} />}}
         {% if bg.camps %}
         <section class="bg-group" id="camps">
           <h2>Mercenary camps</h2>
-          {{<battlegrounds.unit_table groups={bg.camps} abilities={bg.campAbilities} />}}
+          {{<battlegrounds.unit_table groups={bg.camps} abilities={bg.campAbilities} sc={bg.abilityXml} />}}
         </section>
         {% endif %}
         {% elif bg.camps %}
-        {{<battlegrounds.unit_table groups={bg.camps} abilities={bg.campAbilities} />}}
+        {{<battlegrounds.unit_table groups={bg.camps} abilities={bg.campAbilities} sc={bg.abilityXml} />}}
         {% endif %}
 
         {% for group in ["effects", "structures"] %}
@@ -153,7 +153,7 @@
           {% for e in cards %}
           {% if e.variants %}
           {% set core = e.variants | first %}
-          {{<battlegrounds.unit_table groups={[e]} abilities={core.abilities} />}}
+          {{<battlegrounds.unit_table groups={[e]} abilities={core.abilities} sc={bg.abilityXml} />}}
           {% else %}
           <div class="card summon-card">
             <div class="summon-card__header">

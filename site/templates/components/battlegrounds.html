@@ -1,4 +1,4 @@
-{% component battlegrounds.unit_table(groups, abilities) %}
+{% component battlegrounds.unit_table(groups, abilities, sc) %}
 <div class="table-wrap">
 <table class="table bg-units">
   <thead><tr><th scope="col"></th><th scope="col">Unit</th><th scope="col" class="num">HP</th><th scope="col" class="num">Damage</th><th scope="col" class="num">Period</th><th scope="col" class="num">Range</th><th scope="col" class="num bg-units__wide">Speed</th><th scope="col" class="bg-units__wide">Abilities</th></tr></thead>
@@ -24,7 +24,7 @@
       <td class="num">{% if v.period %}{{ v.period }}{% else %}—{% endif %}</td>
       <td class="num">{% if v.range %}{{ v.range }}{% else %}—{% endif %}</td>
       <td class="num bg-units__wide">{% if v.speed is number %}{{ v.speed }}{% else %}—{% endif %}</td>
-      <td class="bg-units__wide">{% for ab in v.abilities %}{{ ab.name | default(value=ab.id) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td class="bg-units__wide">{% for ab in v.abilities %}<a href="#ability-{{ ab.nameId }}">{{ ab.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</td>
     </tr>
     {% endfor %}
     {% if g.reward %}
@@ -48,23 +48,8 @@
 </table>
 </div>
 {% if abilities %}
-<div class="card summon-card">
-  <ul class="summon-abilities">
-    {% for ab in abilities %}
-    <li>
-      <div class="summon-ability__head">
-        {% if ab.slot %}<span class="summon-ability__slot">{{ ab.slot }}</span>{% endif %}
-        <span class="summon-ability__name">{{ ab.name | default(value=ab.id) }}</span>
-        {% if ab.unit %}<span class="bg-unit-note">{{ ab.unit }}</span>{% endif %}
-        <code class="summon-ability__id" data-datamining>{{ ab.id }}</code>
-      </div>
-      {% if ab.stats %}{{<heroes.ability_meta st={ab.stats} />}}{% endif %}
-      {% if ab.fullDesc %}<p class="summon-ability__desc">{{ ab.fullDesc | safe }}</p>{% endif %}
-      {% if ab.stats %}{{<heroes.ability_chips st={ab.stats} />}}{% endif %}
-      {% if ab.areas or ab.notes %}{{<heroes.ability_notes areas={ab.areas | default(value=[])} notes={ab.notes | default(value=[])} class="" />}}{% endif %}
-    </li>
-    {% endfor %}
-  </ul>
+<div class="abilities-grid bg-unit-abilities">
+  {% for ab in abilities %}{{<heroes.ability_card ab={ab} sc={sc} show_stats={true} />}}{% endfor %}
 </div>
 {% endif %}
 {% endcomponent battlegrounds.unit_table %}
