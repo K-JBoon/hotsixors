@@ -28,7 +28,8 @@ import { stripMarkup } from "./lib/gamestrings.ts";
 import { valueAt } from "../site/static/js/scaling.js";
 import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
-import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, behaviorWeapons, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain } from "./lib/battleground-xml.ts";
+import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, behaviorWeapons, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain, unitPassives, areaCountValidator } from "./lib/battleground-xml.ts";
+import { passiveRows } from "./lib/battleground-passives.ts";
 import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, scriptAmountIncrements, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
@@ -646,7 +647,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     parentModPaths: string[] | undefined,
     extraXmls: string[] = [],
     catalogXmls: string[] = [],
-    picks?: string[],
+    { picks, passives: withPassives = false }: { picks?: string[]; passives?: boolean } = {},
   ): Promise<BattlegroundSummonVariant> => {
     let directBlock: string | null = null;
     let unitXmlPath: string | null = null;
@@ -717,6 +718,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     };
     const marksEffect = (effect: string) => scalesEffect(effect) || scriptBrackets(effect).length > 0;
     const affixes = await Promise.all((vc.affixes ?? []).map(a => affixAbility(a, searchPaths, marksEffect)));
+    const catalogSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...behaviorXmls, ...effectXmls, ...validatorXmls].map(xml => ({ relPath: "", xml }));
+    const passives = !withPassives || vc.seat ? [] : passiveRows(unitPassives(blocks, catalogSources, constMap), id => areaCountValidator(catalogSources, id, constMap));
     const visible = (face: string) => !HERO_BUTTONS.has(face)
       && Boolean(vc.abilityText?.[face] || abilityIndex.get(face)?.full || strings.some(s => s.has(`Button/SimpleDisplayText/${face}`)));
     const brackets = (base: number, effect?: string) => [
@@ -800,6 +803,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         });
       }),
       ...affixes.map(({ text, face }) => card(text, face, declXml(abilFiles, "CBehavior", text.id))),
+      ...passives.map(row => card({ id: row.id, name: row.name, fullDesc: row.text, slot: null }, null, declXml(abilFiles, "CBehavior", row.id) ?? declXml(abilFiles, "CUnit", row.id))),
     ]);
 
     const behaviorSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...behaviorXmls].map(xml => ({ relPath: "", xml }));
@@ -813,7 +817,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
   const processSummon = async (sc: SummonConfig): Promise<BattlegroundSummon> => {
     const variants: BattlegroundSummonVariant[] = [];
-    for (const vc of sc.variants) variants.push(await processVariant(vc, sc.modPaths));
+    for (const vc of sc.variants) variants.push(await processVariant(vc, sc.modPaths, [], [], { passives: true }));
     return { label: sc.label, variants };
   };
 
@@ -874,7 +878,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   for (const c of cfg.structures ?? []) structures.push(await processSummon(c));
 
   const coreAbility = async (c: CoreConfig, unit: SummonConfig): Promise<BattlegroundAbility | null> => {
-    const variant = await processVariant(unit.variants[0]!, unit.modPaths, [], [], [c.abilId]);
+    const variant = await processVariant(unit.variants[0]!, unit.modPaths, [], [], { picks: [c.abilId] });
     const ab = variant.abilities[0];
     if (!ab) {
       console.warn(`  WARNING: no Core ability ${c.abilId}`);

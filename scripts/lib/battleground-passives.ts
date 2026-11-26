@@ -1,0 +1,176 @@
+import type { PassiveBuff, UnitCount, UnitPassive } from "./battleground-xml.ts";
+
+export interface PassiveRow { id: string; name: string; text: string }
+
+type Passive<K extends UnitPassive["kind"]> = Extract<UnitPassive, { kind: K }>;
+
+const num = (n: number) => String(+n.toFixed(2));
+const pct = (f: number) => `${+(f * 100).toFixed(2)}%`;
+const signed = (f: number) => (f < 0 ? `-${pct(-f)}` : `+${pct(f)}`);
+const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+const groupBy = <T>(items: T[], key: (item: T) => string): T[][] =>
+  [...items.reduce((m, item) => m.set(key(item), [...(m.get(key(item)) ?? []), item]), new Map<string, T[]>()).values()];
+
+const DAMAGE_KINDS: Record<string, string> = { Basic: "Basic Attack damage", Ability: "Ability damage", Splash: "splash damage" };
+
+const DAMAGE_SOURCES: Record<string, string> = { Hero: "Heroes", Merc: "mercenaries", Minion: "minions", Monster: "monsters", Structure: "Structures", Summon: "summons" };
+
+const TOWERS = ["Gate Towers", "Fort Towers", "Keep Towers"];
+
+const STRUCTURE_EFFECTS: Record<string, string | null> = {
+  CannonTowerDamage: "Gate Towers",
+  CannonTowerL2Damage: "Fort Towers",
+  CannonTowerL3Damage: "Keep Towers",
+  TownHallWeaponDamage: null,
+  TownHallL2WeaponDamage: "Forts",
+  TownHallL3WeaponDamage: "Keeps",
+};
+
+const BUFF_TARGETS: Record<string, string> = { TargetIsHero: "Heroes", IsMinion: "minions" };
+
+const CONDITIONS: Record<string, string | null> = {
+  HasJunglePassive: "out of combat",
+  CasterNotHasJungleSoftLeashing: "not leashing",
+  SourceLifeNotFull: "below full Health",
+  CasterNotStasis: null,
+  TargetIsNotABossUnitOrMonsterMinorCombine: null,
+};
+
+const NEAR_TARGETS: Record<string, string> = { Structure: "an enemy Structure is", Minion: "enemy minions are", Heroic: "an enemy Hero is" };
+
+const DEBUFFS: Record<string, string[]> = {
+  DebuffAbilityPower: ["Ability damage"],
+  DebuffAutoattackDPS: ["Basic Attack damage", "Attack Speed"],
+};
+
+const warn = (id: string, what: string) => console.warn(`  WARNING: passive ${id}: ${what}`);
+
+function damageParts(fractions: Record<string, number>): string[] {
+  const kinds = Object.keys(fractions);
+  const values = new Set(Object.values(fractions));
+  return kinds.includes("Basic") && kinds.includes("Ability") && values.size === 1
+    ? [`${signed(fractions.Basic)} damage`]
+    : kinds.map(k => `${signed(fractions[k])} ${DAMAGE_KINDS[k] ?? `${k} damage`}`);
+}
+
+const buffParts = (b: PassiveBuff): string[] => [
+  ...damageParts(b.damageDealt),
+  ...(b.moveSpeed ? [`${signed(b.moveSpeed)} Movement Speed`] : []),
+  ...(b.moveSpeedMinimum ? [`Movement Speed at least ${num(b.moveSpeedMinimum)}`] : []),
+];
+
+const buffTarget = (b: PassiveBuff) => b.validators.map(v => BUFF_TARGETS[v]).find(Boolean) ?? "units";
+
+const aura = (p: Passive<"allyAura">): string =>
+  groupBy(p.buffs, buffTarget)
+    .map(group => `Allied ${buffTarget(group[0])} within ${num(p.radius)}: ${group.flatMap(buffParts).join(", ")}.`)
+    .join(" ");
+
+function structureSources(p: Passive<"damageTaken">): string[] {
+  const labels = p.effects.flatMap(e => {
+    if (!(e in STRUCTURE_EFFECTS)) warn(p.behaviorId, `no label for effect ${e}`);
+    return STRUCTURE_EFFECTS[e] ?? [];
+  });
+  return TOWERS.every(t => labels.includes(t)) ? ["Towers", ...labels.filter(l => !TOWERS.includes(l))] : labels;
+}
+
+function damageTaken(p: Passive<"damageTaken">): string {
+  if (p.kinds.length || p.excludedEffects.length || p.targetFilters) warn(p.behaviorId, "kinds, excluded effects and target filters are not shown");
+  const sources = p.effects.length ? structureSources(p)
+    : p.damageTypes.length < Object.keys(DAMAGE_SOURCES).length ? p.damageTypes.map(t => DAMAGE_SOURCES[t] ?? t)
+    : [];
+  const amount = p.fraction < 1 ? `Takes ${pct(1 - p.fraction)} less damage` : `Takes ${num(p.fraction)}x damage`;
+  return `${amount}${sources.length ? ` from ${list(sources)}` : ""}.`;
+}
+
+const debuffImmunity = (p: Passive<"debuffImmunity">): string => {
+  const reductions = p.categories.filter(c => c !== "Slow").flatMap(c => DEBUFFS[c] ?? (warn(p.behaviorId, `no label for ${c}`), [c]));
+  return [
+    ...(p.categories.includes("Slow") ? ["Immune to Slows."] : []),
+    ...(reductions.length ? [`Immune to ${list(reductions)} reductions.`] : []),
+  ].join(" ");
+};
+
+const conditions = (id: string, validators: string[], counted: (v: string) => UnitCount | null): string[] =>
+  validators.flatMap(v => {
+    if (v in CONDITIONS) return CONDITIONS[v] ?? [];
+    if (!counted(v)) warn(id, `no text for validator ${v}`);
+    return [];
+  });
+
+function countPrefix(validators: string[], counted: (v: string) => UnitCount | null): string | null {
+  const c = validators.map(counted).find((u): u is UnitCount => u !== null);
+  if (!c) return null;
+  const [required = "", excluded = ""] = (c.filters ?? "").split(";");
+  const side = excluded.split(",").includes("Enemy") ? "allied " : excluded.split(",").includes("Ally") ? "enemy " : "";
+  const noun = required.split(",").includes("Heroic") ? plural(c.count, "Hero", "Heroes") : plural(c.count, "unit", "units");
+  return `${num(c.count)}${c.compare === "GE" ? " or more" : ""} ${side}${noun} within ${num(c.radius)}`;
+}
+
+function lifeOverTime(p: Passive<"lifeOverTime">, nameOf: (id: string) => string | undefined, counted: (v: string) => UnitCount | null): string {
+  const rate = p.fractionPerSecond ? `${pct(Math.abs(p.fractionPerSecond))} of max Health` : `${num(Math.abs(p.perSecond ?? 0))} Health`;
+  const verb = (p.fractionPerSecond ?? p.perSecond ?? 0) < 0 ? "Loses" : "Heals";
+  const when = conditions(p.behaviorId, p.validators, counted);
+  const except = p.disabledBy.map(nameOf).filter((n): n is string => Boolean(n));
+  return `${verb} ${rate} per second${when.length ? ` when ${list(when)}` : ""}${except.length ? `, except during ${list(except)}` : ""}.`;
+}
+
+function speedPart(p: Passive<"moveSpeed">): string[] {
+  if (p.minimum && p.minimum === p.maximum) return [`${num(p.minimum)} Movement Speed`];
+  return [
+    ...(p.factor ? [`${signed(p.factor)} Movement Speed`] : []),
+    ...(p.bonus ? [`${p.bonus < 0 ? "-" : "+"}${num(Math.abs(p.bonus))} Movement Speed`] : []),
+    ...(p.minimum ? [`Movement Speed at least ${num(p.minimum)}`] : []),
+    ...(p.maximum ? [`Movement Speed at most ${num(p.maximum)}`] : []),
+  ];
+}
+
+function moveSpeed(p: Passive<"moveSpeed">, counted: (v: string) => UnitCount | null): string {
+  const when = conditions(p.behaviorId, p.validators, counted);
+  const parts = [...speedPart(p), ...(p.invulnerable ? ["Invulnerable"] : []), ...(p.weaponsDisabled ? ["cannot attack"] : [])].join(", ")
+    + (when.length ? ` when ${list(when)}` : "");
+  const near = p.endsNear && NEAR_TARGETS[(p.endsNear.filters ?? "").split(/[;,]/)[0]];
+  if (p.endsNear && !near) warn(p.behaviorId, `no text for area ${p.endsNear.filters}`);
+  const prefix = near ? `After spawning, until ${near} within ${num(p.endsNear!.radius)}` : countPrefix(p.validators, counted);
+  return prefix ? `${prefix}: ${parts}.` : `${parts[0].toUpperCase()}${parts.slice(1)}.`;
+}
+
+function passiveName(p: UnitPassive): string {
+  switch (p.kind) {
+    case "allyAura": return "Aura";
+    case "damageTaken": return p.fraction < 1 ? "Damage reduction" : "Damage taken";
+    case "damageDealt": return "Damage bonus";
+    case "ccReduction": return "Crowd control reduction";
+    case "unstoppable": return "Unstoppable";
+    case "debuffImmunity": return "Debuff immunity";
+    case "truesight": return "Truesight";
+    case "lifeOverTime": return (p.fractionPerSecond ?? p.perSecond ?? 0) < 0 ? "Health decay" : "Regeneration";
+    case "moveSpeed": return p.endsNear ? "Spawn rush" : "Movement Speed";
+  }
+}
+
+function passiveText(p: UnitPassive, nameOf: (id: string) => string | undefined, counted: (v: string) => UnitCount | null): string {
+  switch (p.kind) {
+    case "allyAura": return aura(p);
+    case "damageTaken": return damageTaken(p);
+    case "damageDealt": return `${damageParts(p.damageDealt).join(", ")}.`;
+    case "ccReduction": return `Reduces crowd control by ${pct(p.fraction)}.`;
+    case "unstoppable": return "Immune to Stuns, Roots, Silences and Displacement.";
+    case "debuffImmunity": return debuffImmunity(p);
+    case "truesight": return `Reveals Stealthed enemies within ${num(p.radius)}.`;
+    case "lifeOverTime": return lifeOverTime(p, nameOf, counted);
+    case "moveSpeed": return moveSpeed(p, counted);
+  }
+}
+
+/** One row per passive name; rows that share a name join into one. `counted` reads unit-count validators. */
+export function passiveRows(passives: UnitPassive[], counted: (validator: string) => UnitCount | null = () => null): PassiveRow[] {
+  const nameOf = (id: string) => {
+    const p = passives.find(q => q.behaviorId === id);
+    return p && passiveName(p);
+  };
+  return groupBy(passives.map(p => ({ id: p.behaviorId, name: passiveName(p), text: passiveText(p, nameOf, counted) })), r => r.name)
+    .map(rows => ({ ...rows[0], text: rows.map(r => r.text).join(" ") }));
+}

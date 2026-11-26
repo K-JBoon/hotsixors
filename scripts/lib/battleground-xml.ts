@@ -720,8 +720,22 @@ function unstoppableFlag(unitBlocks: string[]): UnitPassive | null {
   return unitId && !structure && flagOn([holder!], "FlagArray", "Unstoppable") ? { behaviorId: unitId, name: "Unstoppable", kind: "unstoppable" } : null;
 }
 
+export interface UnitCount { count: number; compare: string; radius: number; filters: string | null }
+
+/** Unit count that a `CValidatorLocationEnumArea` checks around its location. */
+export function areaCountValidator(sources: CatalogSource[], id: string, consts: Map<string, string> = new Map()): UnitCount | null {
+  const defs = defChain(sources, "CValidatorLocationEnumArea", id);
+  const blocks = blocksOf(defs);
+  const count = numberIn(blocks, "Count", consts);
+  const radius = numberIn(blocks, "Radius", consts);
+  if (count === null || radius === null) return null;
+  const field = (tag: string) => blocks.map(b => b.match(new RegExp(`<${tag}\\b[^>]*\\bvalue="([^"]*)"`))?.[1]).find(v => v !== undefined) ?? null;
+  return { count, compare: field("Compare") ?? "GE", radius, filters: field("SearchFilters") };
+}
+
 /**
  * One entry per passive kind on each behavior in the unit's `BehaviorArray`.
+ * Timed behaviors (`Duration`) are not passives.
  * `nameOf` maps a button face to its name; the face, then the behavior id, are fallbacks.
  * A non-structure unit's `Unstoppable` flag adds an entry keyed by its CUnit id when no behavior grants it.
  */
@@ -729,7 +743,7 @@ export function unitPassives(unitBlocks: string[], sources: CatalogSource[], con
   const unitRadius = firstNumberAttr(unitBlocks, "Radius", consts) ?? 0;
   const chains = arrayLinks(unitBlocks, "BehaviorArray")
     .map(behaviorId => ({ behaviorId, defs: defChain(sources, "CBehavior", behaviorId) }))
-    .filter(c => c.defs.length);
+    .filter(c => c.defs.length && !numberIn(blocksOf(c.defs), "Duration", consts));
   const disabledBy = (behaviorId: string) => chains
     .filter(c => modifications(c.defs).some(m => [...m.matchAll(/<BehaviorLinkDisableArray\b[^>]*\bvalue="([^"]+)"/g)].some(([, id]) => id === behaviorId)))
     .map(c => c.behaviorId);
