@@ -491,3 +491,127 @@ export function extractEffectStats(sources: CatalogSource[], startId: string): E
   const anchor = [...weapon, ...abil, ...effect, ...behavior][0] ?? launchers[0];
   return { ...stats, anchorId: launchers[0]?.id ?? startId, source: anchor?.source ?? null };
 }
+
+export interface PassiveBuff {
+  behaviorId: string;
+  validators: string[];
+  damageDealt: Record<string, number>;
+  moveSpeed: number | null;
+  moveSpeedMinimum: number | null;
+}
+
+export type PassiveValues =
+  | { kind: "allyAura"; radius: number; buffs: PassiveBuff[] }
+  | { kind: "damageTaken"; fraction: number; damageTypes: string[]; kinds: string[]; effects: string[]; excludedEffects: string[]; targetFilters: string | null }
+  | { kind: "damageDealt"; damageDealt: Record<string, number> };
+
+export type UnitPassive = { behaviorId: string; name: string } & PassiveValues;
+
+const modifications = (defs: CatalogDef[]): string[] =>
+  defs.filter(d => !d.tag.startsWith("CBehaviorVeterancy"))
+    .flatMap(d => [...d.block.matchAll(/<Modification\b[^>]*>([\s\S]*?)<\/Modification>/g)].map(m => m[1]));
+
+// Child entries come first, so the first value per index wins.
+const indexedNumbers = (blocks: string[], tag: string, consts: Map<string, string>): Record<string, number> =>
+  blocks.flatMap(b => [...b.matchAll(new RegExp(`<${tag}\\b[^>]*\\bindex="([^"]+)"[^>]*\\bvalue="([^"]+)"`, "g"))])
+    .reduce<Record<string, number>>((out, [, index, raw]) => {
+      const n = resolveConst(raw, consts);
+      return index in out || n === null ? out : { ...out, [index]: n };
+    }, {});
+
+const nonZero = (values: Record<string, number>) => Object.fromEntries(Object.entries(values).filter(([, v]) => v !== 0));
+
+const numberIn = (blocks: string[], tag: string, consts: Map<string, string>): number | null =>
+  blocks.map(b => b.match(new RegExp(`<${tag}\\b[^>]*\\bvalue="([^"]+)"`))?.[1]).filter((v): v is string => Boolean(v))
+    .map(v => resolveConst(v, consts)).find(n => n !== null) ?? null;
+
+const effectRefs = (defs: CatalogDef[]) => EFFECT_REFS.flatMap(re => valuesOf(defs, re));
+
+function reachableEffects(sources: CatalogSource[], roots: string[], seen = new Set<string>()): CatalogDef[][] {
+  return roots.flatMap(id => {
+    if (seen.has(id)) return [];
+    seen.add(id);
+    const defs = defChain(sources, "CEffect", id);
+    return defs.length ? [defs, ...reachableEffects(sources, effectRefs(defs), seen)] : [];
+  });
+}
+
+function readBuff(sources: CatalogSource[], apply: CatalogDef[], consts: Map<string, string>): PassiveBuff | null {
+  const behaviorId = apply.map(d => d.block.match(/<Behavior\b[^>]*\bvalue="([^"]+)"/)?.[1]).find(Boolean);
+  const mods = behaviorId ? modifications(defChain(sources, "CBehavior", behaviorId)) : [];
+  if (!behaviorId || !mods.length) return null;
+  const buff = {
+    behaviorId,
+    validators: valuesOf(apply, /<ValidatorArray\b[^>]*\bvalue="([^"]+)"/g),
+    damageDealt: nonZero(indexedNumbers(mods, "DamageDealtFraction", consts)),
+    moveSpeed: numberIn(mods, "UnifiedMoveSpeedFactor", consts),
+    moveSpeedMinimum: numberIn(mods, "MoveSpeedMinimum", consts),
+  };
+  return Object.keys(buff.damageDealt).length || buff.moveSpeed || buff.moveSpeedMinimum ? buff : null;
+}
+
+const excludesEnemies = (area: CatalogDef[]) =>
+  /;[^"]*\bEnemy\b/.test(area.map(d => d.block.match(/<SearchFilters\b[^>]*\bvalue="([^"]*)"/)?.[1]).find(Boolean) ?? "");
+
+function allyAura(sources: CatalogSource[], defs: CatalogDef[], unitRadius: number, consts: Map<string, string>): PassiveValues | null {
+  const areas = reachableEffects(sources, valuesOf(defs, /<PeriodicEffect\b[^>]*\bvalue="([^"]+)"/g))
+    .filter(area => area[0].tag === "CEffectEnumArea" && excludesEnemies(area));
+  for (const area of areas) {
+    const buffs = reachableEffects(sources, effectRefs(area))
+      .filter(e => e[0].tag === "CEffectApplyBehavior")
+      .map(e => readBuff(sources, e, consts))
+      .filter((b): b is PassiveBuff => b !== null);
+    const radius = numberIn(area.map(d => d.block), "Radius", consts);
+    if (!buffs.length || radius === null) continue;
+    const extend = area.some(d => /<SearchFlags\b[^>]*\bindex="ExtendByUnitRadius"[^>]*\bvalue="1"/.test(d.block));
+    return { kind: "allyAura", radius: extend ? radius + unitRadius : radius, buffs };
+  }
+  return null;
+}
+
+const responseField = (response: string, field: string): string | null =>
+  response.match(new RegExp(`^<DamageResponse\\b[^>]*\\b${field}="([^"]*)"`))?.[1]
+  ?? response.match(new RegExp(`<${field}\\b[^>]*\\bvalue="([^"]*)"`))?.[1] ?? null;
+
+const flagsOn = (response: string, tag: string, on: boolean) =>
+  [...response.matchAll(new RegExp(`<${tag}\\b[^>]*\\bindex="([^"]+)"[^>]*\\bvalue="(\\d)"`, "g"))]
+    .filter(m => (m[2] === "1") === on).map(m => m[1]);
+
+// Fatal responses and shields (ModifyLimit) are not flat damage modifiers.
+function damageTaken(defs: CatalogDef[]): PassiveValues | null {
+  const response = defs.map(d => d.block.match(/<DamageResponse\b[^>]*?(?:\/>|>[\s\S]*?<\/DamageResponse>)/)?.[0]).find(Boolean);
+  const fraction = response ? Number(responseField(response, "ModifyFraction") ?? NaN) : NaN;
+  if (!response || Number.isNaN(fraction) || fraction === 1 || responseField(response, "Fatal") === "1" || responseField(response, "ModifyLimit")) return null;
+  const excluded = flagsOn(response, "UnitDamageType", false);
+  return {
+    kind: "damageTaken",
+    fraction,
+    damageTypes: ARMOR_SETS.filter(t => !excluded.includes(t)),
+    kinds: flagsOn(response, "Kind", true),
+    effects: [...response.matchAll(/<RequireEffectArray\b[^>]*\bvalue="([^"]+)"/g)].map(m => m[1]),
+    excludedEffects: [...response.matchAll(/<ExcludeEffectArray\b[^>]*\bvalue="([^"]+)"/g)].map(m => m[1]),
+    targetFilters: responseField(response, "TargetFilters"),
+  };
+}
+
+function damageDealt(defs: CatalogDef[], consts: Map<string, string>): PassiveValues | null {
+  const fractions = nonZero(indexedNumbers(modifications(defs), "DamageDealtFraction", consts));
+  return Object.keys(fractions).length ? { kind: "damageDealt", damageDealt: fractions } : null;
+}
+
+/**
+ * One entry per passive kind on each behavior in the unit's `BehaviorArray`.
+ * `nameOf` maps a button face to its name; the face, then the behavior id, are fallbacks.
+ */
+export function unitPassives(unitBlocks: string[], sources: CatalogSource[], consts: Map<string, string> = new Map(), nameOf: (face: string) => string | undefined = () => undefined): UnitPassive[] {
+  const unitRadius = firstNumberAttr(unitBlocks, "Radius", consts) ?? 0;
+  return arrayLinks(unitBlocks, "BehaviorArray").flatMap(behaviorId => {
+    const defs = defChain(sources, "CBehavior", behaviorId);
+    if (!defs.length) return [];
+    const face = defs.map(d => d.block.match(/<Face\b[^>]*\bvalue="([^"]+)"/)?.[1]).find(Boolean);
+    const name = (face && nameOf(face)) || face || behaviorId;
+    return [allyAura(sources, defs, unitRadius, consts), damageTaken(defs), damageDealt(defs, consts)]
+      .filter((p): p is PassiveValues => p !== null)
+      .map((p): UnitPassive => ({ behaviorId, name, ...p }));
+  });
+}
