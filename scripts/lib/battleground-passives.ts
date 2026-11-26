@@ -89,7 +89,7 @@ const debuffImmunity = (p: Passive<"debuffImmunity">): string => {
   const reductions = p.categories.filter(c => c !== "Slow").flatMap(c => DEBUFFS[c] ?? (warn(p.behaviorId, `no label for ${c}`), [c]));
   return [
     ...(p.categories.includes("Slow") ? ["Immune to Slows."] : []),
-    ...(reductions.length ? [`Immune to ${list(reductions)} reductions.`] : []),
+    ...(reductions.length ? [`Immune to reductions in ${list(reductions)}.`] : []),
   ].join(" ");
 };
 
@@ -157,7 +157,7 @@ function passiveText(p: UnitPassive, nameOf: (id: string) => string | undefined,
     case "damageTaken": return damageTaken(p);
     case "damageDealt": return `${damageParts(p.damageDealt).join(", ")}.`;
     case "ccReduction": return `Reduces crowd control by ${pct(p.fraction)}.`;
-    case "unstoppable": return "Immune to Stuns, Roots, Silences and Displacement.";
+    case "unstoppable": return "Immune to crowd control.";
     case "debuffImmunity": return debuffImmunity(p);
     case "truesight": return `Reveals Stealthed enemies within ${num(p.radius)}.`;
     case "lifeOverTime": return lifeOverTime(p, nameOf, counted);
@@ -165,8 +165,19 @@ function passiveText(p: UnitPassive, nameOf: (id: string) => string | undefined,
   }
 }
 
+/** Unstoppable covers Slows, so debuff immunity drops them. */
+const withoutCoveredSlows = (passives: UnitPassive[]): UnitPassive[] =>
+  passives.some(p => p.kind === "unstoppable")
+    ? passives.flatMap((p): UnitPassive[] => {
+      if (p.kind !== "debuffImmunity") return [p];
+      const categories = p.categories.filter(c => c !== "Slow");
+      return categories.length ? [{ ...p, categories }] : [];
+    })
+    : passives;
+
 /** One row per passive name; rows that share a name join into one. `counted` reads unit-count validators. */
-export function passiveRows(passives: UnitPassive[], counted: (validator: string) => UnitCount | null = () => null): PassiveRow[] {
+export function passiveRows(all: UnitPassive[], counted: (validator: string) => UnitCount | null = () => null): PassiveRow[] {
+  const passives = withoutCoveredSlows(all);
   const nameOf = (id: string) => {
     const p = passives.find(q => q.behaviorId === id);
     return p && passiveName(p);

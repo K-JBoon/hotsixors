@@ -268,11 +268,23 @@ const uniqueId = (id: string, taken: Set<string>, n = 1): string => {
   return taken.has(candidate) ? uniqueId(id, taken, n + 1) : candidate;
 };
 
-/** One card per ability id; values that differ between units show per unit. */
+const passiveKey = (ab: BattlegroundAbility) => (ab.abilityType === "Passive" ? `${ab.name}\n${ab.fullDescHtml}` : null);
+
+/** Card id per ability; passives with the same name and text share the first id. */
+const cardIds = (abilities: BattlegroundAbility[]): ((ab: BattlegroundAbility) => string) => {
+  const first = abilities.reduce((m, ab) => {
+    const key = passiveKey(ab);
+    return key && !m.has(key) ? m.set(key, ab.id) : m;
+  }, new Map<string, string>());
+  return ab => first.get(passiveKey(ab) ?? "") ?? ab.id;
+};
+
+/** One card per card id; values that differ between units show per unit. */
 const abilityCards = (summons: BattlegroundSummon[], taken: Set<string>): { summons: BattlegroundSummon[]; cards: BattlegroundAbility[] } => {
   const merged = summons.map(s => ({ ...s, variants: s.variants.map(v => ({ ...v, abilities: sameNameMerged(v.abilities) })) }));
   const all = merged.flatMap(s => s.variants.flatMap(v => v.abilities.map(ab => ({ ab, group: s.label, unit: v.label }))));
-  const cards = groupBy(all, e => e.ab.id).map(entries => {
+  const cardId = cardIds(all.map(e => e.ab));
+  const cards = groupBy(all, e => cardId(e.ab)).map(entries => {
     const labels = unitLabels(entries);
     const variants = groupBy(entries.map((e, i) => ({ ab: e.ab, units: [labels[i]] })), v => abilityKey(v.ab))
       .map(g => ({ ab: g[0].ab, units: g.flatMap(v => v.units) }));
@@ -281,7 +293,7 @@ const abilityCards = (summons: BattlegroundSummon[], taken: Set<string>): { summ
   });
   const nameId = new Map(cards.map(c => [c.id, c.nameId]));
   return {
-    summons: merged.map(s => ({ ...s, variants: s.variants.map(v => ({ ...v, abilities: v.abilities.map(ab => ({ ...ab, nameId: nameId.get(ab.id)! })) })) })),
+    summons: merged.map(s => ({ ...s, variants: s.variants.map(v => ({ ...v, abilities: v.abilities.map(ab => ({ ...ab, nameId: nameId.get(cardId(ab))! })) })) })),
     cards,
   };
 };
@@ -719,7 +731,11 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const marksEffect = (effect: string) => scalesEffect(effect) || scriptBrackets(effect).length > 0;
     const affixes = await Promise.all((vc.affixes ?? []).map(a => affixAbility(a, searchPaths, marksEffect)));
     const catalogSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...behaviorXmls, ...effectXmls, ...validatorXmls].map(xml => ({ relPath: "", xml }));
-    const passives = !withPassives || vc.seat ? [] : passiveRows(unitPassives(blocks, catalogSources, constMap), id => areaCountValidator(catalogSources, id, constMap));
+    const affixIds = new Set((vc.affixes ?? []).map(a => a.behaviorId));
+    const passives = !withPassives || vc.seat ? [] : passiveRows(
+      unitPassives(blocks, catalogSources, constMap).filter(p => !affixIds.has(p.behaviorId)),
+      id => areaCountValidator(catalogSources, id, constMap),
+    );
     const visible = (face: string) => !HERO_BUTTONS.has(face)
       && Boolean(vc.abilityText?.[face] || abilityIndex.get(face)?.full || strings.some(s => s.has(`Button/SimpleDisplayText/${face}`)));
     const brackets = (base: number, effect?: string) => [
