@@ -872,7 +872,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
           const label = `${side}${counts.length > 1 ? `: ${name}` : ""}`;
           const relPaths = sources.map(f => path.relative(GAMEDATA_DIR, f));
           const linkable = relPaths.find(r => shouldIncludeGamedataPath(`mods/${r}`));
-          const variant = await processVariant({ unitId, label, unitXmlRelPath: linkable ?? relPaths[0], abilityText: cfg.campAbilityText }, undefined, sources.map(fileText), catalogXmls);
+          const variant = await processVariant({ unitId, label, unitXmlRelPath: linkable ?? relPaths[0], abilityText: cfg.campAbilityText }, undefined, sources.map(fileText), catalogXmls, { passives: true });
           variants.push({ ...variant, ...(n > 1 && { count: n }), ...(!linkable && { xmlPath: null }) });
         }
       }

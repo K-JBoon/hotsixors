@@ -77,7 +77,7 @@ function structureSources(p: Passive<"damageTaken">): string[] {
 }
 
 function damageTaken(p: Passive<"damageTaken">): string {
-  if (p.kinds.length || p.excludedEffects.length || p.targetFilters) warn(p.behaviorId, "kinds, excluded effects and target filters are not shown");
+  if (p.kinds.length || p.excludedEffects.length) warn(p.behaviorId, "kinds and excluded effects are not shown");
   const sources = p.effects.length ? structureSources(p)
     : p.damageTypes.length < Object.keys(DAMAGE_SOURCES).length ? p.damageTypes.map(t => DAMAGE_SOURCES[t] ?? t)
     : [];
@@ -175,9 +175,12 @@ const withoutCoveredSlows = (passives: UnitPassive[]): UnitPassive[] =>
     })
     : passives;
 
+const worded = (p: UnitPassive): boolean =>
+  p.kind !== "damageTaken" || !p.targetFilters || (warn(p.behaviorId, `no text for target filters ${p.targetFilters}`), false);
+
 /** One row per passive name; rows that share a name join into one. `counted` reads unit-count validators. */
 export function passiveRows(all: UnitPassive[], counted: (validator: string) => UnitCount | null = () => null): PassiveRow[] {
-  const passives = withoutCoveredSlows(all);
+  const passives = withoutCoveredSlows(all).filter(worded);
   const nameOf = (id: string) => {
     const p = passives.find(q => q.behaviorId === id);
     return p && passiveName(p);
