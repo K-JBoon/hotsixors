@@ -748,7 +748,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         intro: "The Punisher pushes the lane closest to its Shrine. Its Basic Attack does not hit Heroes. Punish leaps at a Hero. After Punish it chases one Hero for up to 4s, then returns to its lane.",
         rows: [
           ["Basic Attack", "320 damage to minions, mercs, summons and Structures. Each hit kills lane minions and summons within 1 range of the target."],
-          ["Slows", "Immune to slows and Attack Speed reductions"],
         ],
         codeBlockSpec: {
           galaxyFile: MSHE,
@@ -948,11 +947,10 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Webweaver",
-        intro: "A Webweaver walks to its lane at double Movement Speed. It is invulnerable and untargetable until it gets near enemy minions or Structures, and for 4s after. It loses Health every second until it dies. Its Basic Attack does not target Heroes. Death Wave hits Heroes.",
+        intro: "A Webweaver is untargetable until it gets near enemy minions or Structures, and for 4s after. Its Basic Attack does not target Heroes. Death Wave hits Heroes.",
         rows: [
-          ["Health loss", "100 every 1s, +1 per minute of game time"],
+          ["Health loss", "+1 per second for each minute of game time"],
           ["Basic Attack", "Double damage to minions, mercs and Structures. Doesn't attack Heroes or summons."],
-          ["Defensive Structures", "Deal 50% less damage to it"],
         ],
       },
       {
@@ -960,7 +958,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         intro: "Spiders fight in lane for 60s. They attack minions, mercs and Structures, never Heroes.",
         rows: [
           ["Basic Attack", "Double damage to minions, mercs and Structures."],
-          ["Defensive Structures", "Deal 50% less damage to them"],
         ],
       },
     ],
@@ -1352,8 +1349,6 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Cavalry",
         rows: [
           ["Count", "3, one per lane"],
-          ["Aura", "Allied Heroes within 6.75: +10% damage, +30% Movement Speed"],
-          ["Minions", "Nearby allied minions move faster"],
         ],
         codeBlockSpec: {
           galaxyFile: MMAP,
@@ -1488,12 +1483,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Payload escort",
-        intro: "Up to 3 allied Heroes near the payload make it move faster. A 4th adds nothing. With no Heroes near it, it stops. The payload can't be attacked.",
-        rows: [
-          ["1 Hero within 8 range", "2.25 Movement Speed"],
-          ["2 Heroes", "2.75"],
-          ["3 Heroes", "3.25"],
-        ],
+        intro: "With no allied Heroes near it, the payload stops. The payload can't be attacked.",
+        rows: [],
         codeBlockSpec: {
           galaxyFile: NPLD,
           matchPattern: "Payload_AllyMonitor_1",
@@ -1660,11 +1651,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Zerg units",
-        intro: "Guardians and Ultralisks are Unstoppable.",
         rows: [
           ["Zergling", "Half damage to Heroes"],
           ["Baneling", "Targets minions and Structures. Explodes in 3 range. Heroes in the blast take 300."],
-          ["Hydralisk", "Takes 50% more damage from Forts and Keeps"],
           ["Ultralisk", "Other enemies within 1.5 range of the target take 50"],
         ],
       },
