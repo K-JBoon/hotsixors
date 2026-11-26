@@ -322,7 +322,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Bombard your Enemies", description: "After receiving enough Doubloons from your Team, Blackheart will bombard your Enemy's forts!", image: "blackhearts-bay-3.jpg" },
     ],
     loop: {
-      summary: "Collect doubloons from chests, skeleton camps, merc camps and enemy Heroes. Pay Blackheart at his ship: 8 doubloons, +2 for each bombardment your team already got. Turn-ins add up. Blackheart then fires 12 cannonballs at enemy Structures.",
+      summary: "Collect doubloons from chests, skeleton camps, merc camps and enemy Heroes. Pay Blackheart at his ship: 8 doubloons, +2 for each bombardment your team already got. Your team's turn-ins add up. Blackheart then fires 12 cannonballs at enemy Structures.",
     },
     modPaths: ["blackheartsbay.stormmod"],
     timers: [
@@ -358,7 +358,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Turn-in and cost",
-        intro: "A bombardment costs 8 doubloons, +2 after each of your team's bombardments. Turn-ins add up for your team over several trips. The ship takes only what is still needed, and you keep the rest. The ship takes no turn-ins while it fires.",
+        intro: "A bombardment costs 8 doubloons, +2 after each of your team's bombardments. You can turn in over several trips. The ship takes only what is still needed, and you keep the rest. You can't turn in while the ship fires.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: BBAY,
@@ -453,7 +453,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Tribute count",
-        intro: "Only the cursing team resets its count. A team at 2 needs only 1 more next round. Each Tribute also gives 1 Regen Globe to the team that took it.",
+        intro: "After a Curse, only the cursing team's count resets. If your team has 2, you need only 1 more next round. Each Tribute also gives your team 1 Regen Globe.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: MAPM,
@@ -545,7 +545,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Garden Terror lanes",
-        intro: "Each team gets 3 Garden Terrors, one per lane. Each Terror burrows to the front of its lane.",
+        intro: "Your team gets 3 Garden Terrors, one per lane. Each Terror burrows to the front of its lane.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: GRDN,
@@ -555,7 +555,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Garden Terror",
-        intro: "Garden Terrors disable Structures with Overgrowth. Every Structure and Core in its range stops attacking, and the Terror deals triple damage to them. The effect ends when the Overgrowth dies.",
+        intro: "Use Overgrowth to disable Structures. Every Structure and the Core in its range stop attacking, and the Terror deals triple damage to them. The effect ends when the Overgrowth dies.",
         rows: [
           ["Overgrowth", "Plant within 9 range. Structures and the Core within 9 range stop attacking. 25s cooldown."],
           ["Overgrowth plant", "4600 Health. Loses 4% of max Health per second and lasts up to 25s."],
@@ -583,7 +583,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     campNames: { SiegeCamp1: "Sapper" },
     timers: [
       { label: "Mines open", sum: ["libMHtM_gv_mMUnderworldStartTime_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], note: "Warning at 2:30" },
-      { label: "Lane Golems", galaxyConst: "libMHtM_gv_mMUnderworldSummonedBossDuration_C", note: "After the mines event ends" },
+      { label: "Lane Golems", galaxyConst: "libMHtM_gv_mMUnderworldSummonedBossDuration_C", note: "After the mines objective ends" },
       { label: "Next mines", sum: ["libMHtM_gv_mMUnderworldEventCooldown_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], offset: -12, note: "After both lane Golems die. Warning 30s before" },
     ],
     summons: [
@@ -620,7 +620,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Skull collection",
-        intro: "Both teams collect skulls in the mines. Each team gets a Golem that scales with its skull count. The event ends when either team reaches 55 skulls.",
+        intro: "Collect skulls in the mines. Your team's Golem scales with your skull count. The objective ends when either team reaches 55 skulls.",
         rows: [
           ["Risen Miner", "2"],
           ["Grave Golem in the mines", "At 75%, 50% and 25% Health and on death, up to 38 total"],
@@ -731,7 +731,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Guardians",
-        intro: "A Hero channels the Shrine to start it. Then both teams kill Guardians. The first team to 40 kills wins.",
+        intro: "Channel the Shrine to start the objective. Then kill Guardians. The first team to 40 kills wins the objective.",
         rows: [
           ["Guardians up at once", "10"],
           ["Refill", "Every 5s"],
@@ -769,7 +769,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Defend the Temples", description: "Guardians will try to wrest control of their Temples from your team. Hold them off to keep the Temple's power for yourselves!", image: "sky-temple-3.jpg" },
     ],
     loop: {
-      summary: "1 or 2 Temples activate. Stand on a Temple to capture it. It fires up to 45 shots at enemy Structures while your team holds it uncontested. Temple Defenders spawn to take it back.",
+      summary: "1 or 2 Temples activate. Stand on a Temple to capture it. It fires up to 45 shots at enemy Structures while your team holds it uncontested. Temple Guardians spawn to take it back.",
     },
     modPaths: ["skytemple.stormmod", "skytempledata.stormmod"],
     timers: [
@@ -819,7 +819,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Temple capture",
-        intro: "A Temple fires while a team holds it. Stand on an enemy Temple for 2s to turn it neutral. A neutral Temple does not fire. After 40 shots, the last 5 fire on their own. The Temple can't be attacked.",
+        intro: "A Temple fires while your team holds it. Stand on an enemy Temple for 2s to turn it neutral. A neutral Temple does not fire. After 40 shots, the last 5 fire on their own. The Temple can't be attacked.",
         rows: [
           ["Shot", "Hits one Structure at a time. Only hits Structures."],
           ["Final volley", "After a 4s charge, shots 0.19 to 0.31s apart"],
@@ -976,7 +976,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Claim Bell Towers", description: "Destroy your enemy's Towers to bring them under your team's control. The more Towers you have, the more damage an altar will do.", image: "towers-of-doom-3.jpg" },
     ],
     loop: {
-      summary: "Heroes cannot attack the enemy Core. Capture Altars when they rise. Each capture deals 1 damage to the enemy Core, +1 for each Bell Tower your team holds. Sappers and the Headless Horseman also damage the Core.",
+      summary: "You can't attack the enemy Core. Capture Altars when they rise. Each capture deals 1 damage to the enemy Core, +1 for each Bell Tower your team holds. Sappers and the Headless Horseman also damage the Core.",
     },
     modPaths: ["towersofdoom.stormmod"],
     coreLede: "The Core has {Unit:KingsCore.LifeMax} Health and no Shields. It has no normal attack and Heroes can't damage it.",
@@ -1006,7 +1006,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Core damage",
-        intro: "Heroes can't attack the enemy Core. Only Altars, Sappers and the Headless Horseman damage it. If your team holds all 6 Bell Towers, your Core also shoots theirs.",
+        intro: "You can't attack the enemy Core. Only Altars, Sappers and the Headless Horseman damage it. If your team holds all 6 Bell Towers, your Core also shoots theirs.",
         rows: [
           ["Altar capture", "1 + 1 per Bell Tower held"],
           ["Headless Horseman", "4"],
@@ -1023,7 +1023,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Waygates and Headless Horseman",
-        intro: "When a team destroys an enemy Fort, the town switches sides and rebuilds for that team. Forts are the Bell Towers until the Waygates open. After that the Keeps are.",
+        intro: "Destroy an enemy Fort to take its town. The town switches sides and rebuilds for your team. Until the Waygates open, the Forts are the Bell Towers. After that, the Keeps are.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: MTOD,
@@ -1047,7 +1047,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Headless Horseman",
-        intro: "The Headless Horseman is the boss camp. Capturing it fires 4 shots at the enemy Core for 1 damage each. The camp respawns 5 minutes later.",
+        intro: "The Headless Horseman is the boss camp. Capture it to fire 4 shots at the enemy Core for 1 damage each. The camp respawns 5 minutes later.",
         rows: [
           ["Basic Attack", "180 damage to every enemy in a sweep in front of him, once per second. Double damage to summons."],
           ["Flying Head", "When a non-minion enemy is within 11 range, he throws his head. It flies for up to 6s and spits one fireball at an enemy within 8 range: 108 damage in 2.25 range, then 27 every 0.5s for 3s. 3s cooldown after the head returns."],
@@ -1075,7 +1075,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Destroy Everything", description: "The Protector's abilities deal incredible damage to structures and Heroes alike. Use it to lay waste to your enemy.", image: "volskaya-foundry-3.jpg" },
     ],
     loop: {
-      summary: "Capture the active Capture Point to 100%. Two Heroes then get in the Triglav Protector: one drives, one shoots. It lasts 50s, +3s per minute of game time.",
+      summary: "Capture the active Capture Point to 100%, then get in the Triglav Protector. One Hero can drive it alone. With two Heroes, one drives and one shoots. It lasts 50s, +3s per minute of game time.",
     },
     modPaths: ["volskayamechanics.stormmod", "volskayadata.stormmod"],
     campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Heal" },
@@ -1240,7 +1240,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Warhead waves",
-        intro: "A Hero who dies with a Nuke drops it. Either team can pick it up. Dropped Warheads don't expire.",
+        intro: "If you die with a Nuke, you drop it. Either team can pick it up. Dropped Warheads don't expire.",
         rows: [
           ["Most waves", "2 Warheads in 2 different lanes. The empty lane never repeats twice in a row."],
           ["Waves 1 and 4", "2 Warheads in one lane, plus middle Warheads in other lanes."],
@@ -1264,14 +1264,14 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Generals", description: "Each team’s Core has been replaced by a General who fights against attacking enemies. Destroying a Keep reduces the General’s Armor.", image: "alterac-pass-3.jpg" },
     ],
     loop: {
-      summary: "Capture the enemy Prison Camp with a 3s channel and hold it until your breakout timer runs out. The first team to finish frees one Cavalry per lane, 15s later. They push toward the enemy General, which loses Armor for each lane your team clears.",
+      summary: "Channel the enemy Prison Camp for 3s to capture it, then hold it until your objective timer runs out. The first team to finish frees one Cavalry per lane, 15s later. They push toward the enemy General, which loses Armor for each lane your team clears.",
     },
     modPaths: ["alteracpass.stormmod"],
     coreLede: "The Core is a General. Its stats are below.",
     timers: [
       { label: "Hero channel", galaxyConst: "libMMAP_gv_heroTimeToCap_C" },
       {
-        label: "Breakout",
+        label: "Objective timer",
         galaxyConst: "libMMAP_gv_captureFlagVictoryTimeGoalStart_C",
         max: 55,
         consts: ["libMMAP_gv_captureFlagVictoryTimeGoalTimeIncrement_C", "libMMAP_gv_captureFlagVictoryTimeGoalMax_C"],
@@ -1279,7 +1279,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       { label: "Guards retake", galaxyConst: "libMMAP_gv_minionTimeToCap_C", note: "Channel" },
       { label: "Guard respawn", galaxyConst: "libMMAP_gv_defenderRespawnTime_C" },
-      { label: "Cavalry", seconds: 15, note: "After the breakout" },
+      { label: "Cavalry", seconds: 15, note: "After the objective timer ends" },
       { label: "Prison Camp respawn", galaxyConst: "libMMAP_gv_eventRespawnDurationMin_C", max: 150, note: "-2s per minute of game time" },
     ],
     summons: [
@@ -1330,7 +1330,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Prison Camp capture",
-        intro: "A Hero channels the enemy Prison Camp to start the breakout timer. The enemy team stops the timer by channeling the camp back.",
+        intro: "Channel the enemy Prison Camp to start the objective timer. Channel your own camp back to stop the enemy timer.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: MMAP,
@@ -1426,10 +1426,10 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Holding both Shrines",
-        intro: "Shrines don't decay. A team loses a Shrine only when the enemy captures it. If the enemy takes a Shrine during the channel, the Altar locks again.",
+        intro: "Shrines don't decay. Your team loses a Shrine only when the enemy captures it. If the enemy takes a Shrine during the channel, the statue locks again.",
         rows: [
           ["Capture", "4s"],
-          ["Altar channel", "3s"],
+          ["Statue channel", "3s"],
           ["Channel cancels on", "Damage taken, or losing a Shrine"],
         ],
         codeBlockSpec: {
@@ -1615,7 +1615,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Holding Cells",
-        intro: "A cell charges 2% every 0.75s, 37.5s from 0 to 100%. Charge stays when a team loses the beacons. Both cells open when either reaches 100%. A team at 40% gets a wave sized for 40%.",
+        intro: "A cell charges 2% every 0.75s, 37.5s from 0 to 100%. Your charge stays when your team loses the beacons. Both cells open when either reaches 100%. A team at 40% gets a wave sized for 40%.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: SCHO,
