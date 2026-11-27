@@ -3,7 +3,7 @@
 <table class="table bg-units">
   <thead><tr><th scope="col" class="bg-units__side"></th><th scope="col">Unit</th><th scope="col" class="num">HP</th><th scope="col" class="num">Damage</th><th scope="col" class="num">Period</th><th scope="col" class="num">Range</th><th scope="col" class="num bg-units__wide">Speed</th><th scope="col" class="bg-units__wide">Abilities</th></tr></thead>
   {% for g in groups %}
-  {% set rows = g.variants | length %}{% if g.reward %}{% set rows = rows + 1 %}{% endif %}
+  {% set rows = g.variants | length %}{% if g.reward %}{% set rows = rows + 1 %}{% endif %}{% if g.firstSpawn or g.respawn %}{% set rows = rows + 1 %}{% endif %}
   <tbody{% if g.id %} id="{{ g.id }}"{% endif %}>
     <tr class="bg-units__label"><th scope="rowgroup" colspan="8" class="bg-units__group">{{ g.label }}</th></tr>
     {% for v in g.variants %}
@@ -43,6 +43,15 @@
         {%- if r.radius %}<span>Radius {{ r.radius }}</span>{% endif -%}
         {%- if r.period %}<span>Period {{ r.period }}s</span>{% endif -%}
         {%- for row in r.rows %}<span>{{ row.label }} {{ row.value }}{% if row.note %} ({{ row.note }}){% endif %}</span>{% endfor -%}
+      </td>
+    </tr>
+    {% endif %}
+    {% if g.firstSpawn or g.respawn %}
+    <tr>
+      <td>Spawn</td>
+      <td colspan="6" class="bg-unit-note bg-unit-facts">
+        {%- if g.firstSpawn %}<span>First spawn {{ g.firstSpawn }}</span>{% endif -%}
+        {%- if g.respawn %}<span>Respawn {{ g.respawn }}</span>{% endif -%}
       </td>
     </tr>
     {% endif %}

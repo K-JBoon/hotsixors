@@ -38,6 +38,9 @@ export interface Camp {
   defenders: CampUnit[];
   /** Units the camp sends down a lane once captured, in spawn order. */
   laners: string[];
+  /** Seconds after the gates open. */
+  firstSpawn?: number;
+  respawn?: number;
   banner?: Spot;
   missing?: string[];
 }
@@ -149,6 +152,8 @@ interface Definition {
   defenders: string[];
   /** Set when the same invocation also filled dataJungleCampMercData. */
   laners?: string[];
+  firstSpawn?: number;
+  respawn?: number;
 }
 
 const DEFENDER_DATA = "libMapM_gv_dataJungleCampDefenderData";
@@ -157,6 +162,7 @@ const DEFENDER_WRITE = new RegExp(`^${DEFENDER_DATA}\\[(.+?)\\]\\.lv_creepUnitTy
 const DEFENDER_COUNT = new RegExp(`^${DEFENDER_DATA}\\[(.+?)\\]\\.lv_numberOfCreeps = (\\d+);`);
 const LANER_WRITE = new RegExp(`^${MERC_DATA}\\[(.+?)\\]\\.lv_spawnedMinionUnitTypes\\[(\\d+)\\] = "(\\w+)";`);
 const LANER_COUNT = new RegExp(`^${MERC_DATA}\\[(.+?)\\]\\.lv_numberOfMinionsSpawned = (\\d+);`);
+const DEFENDER_TIMER = new RegExp(`^${DEFENDER_DATA}\\[(.+?)\\]\\.lv_(initialSpawnDelay|respawnTime) = (.+);`);
 
 interface Slots {
   count?: number;
@@ -180,6 +186,7 @@ function defenderTable(sources: string[]) {
       const value = /^-?\d+$/.test(m[2]!) ? Number(m[2]) : consts.get(m[2]!);
       if (value !== undefined) consts.set(m[1]!, value);
     }
+    for (const m of text.matchAll(/^\s*(libMapM_gv_\w+_C) = (\d+\.\d+);/gm)) consts.set(m[1]!, Number(m[2]));
     for (const m of text.matchAll(/^\w+ (\w+) \(([^)]*)\) \{\n([\s\S]*?)^\}/gm)) {
       const params = m[2]!.trim() ? m[2]!.split(",").map((p) => p.trim().split(/\s+/).pop()!) : [];
       fns.set(m[1]!, { params, lines: m[3]!.split("\n").map((l) => l.trim()) });
@@ -208,14 +215,14 @@ function defenderTable(sources: string[]) {
   const run = (name: string, args: (number | undefined)[], depth: number) => {
     const fn = fns.get(name)!;
     const env = new Map<string, Value>(fn.params.map((p, i) => [p, { param: i }]));
-    const own = new Map<number, { defenders: Slots; laners?: Slots }>();
+    const own = new Map<number, { defenders: Slots; laners?: Slots; firstSpawn?: number; respawn?: number }>();
     const entry = (type: number) => {
       if (!own.has(type)) own.set(type, { defenders: { units: [] } });
       return own.get(type)!;
     };
     const resolve = (expr: string): number | undefined => {
       const e = unwrap(expr);
-      if (/^-?\d+$/.test(e)) return Number(e);
+      if (/^-?\d+(\.\d+)?$/.test(e)) return Number(e);
       const local = env.get(e);
       if (typeof local === "number") return local;
       if (local) return args[local.param];
@@ -239,6 +246,10 @@ function defenderTable(sources: string[]) {
       else if ((m = DEFENDER_COUNT.exec(line))) count(m, "defenders");
       else if ((m = LANER_WRITE.exec(line))) write(m, "laners");
       else if ((m = LANER_COUNT.exec(line))) count(m, "laners");
+      else if ((m = DEFENDER_TIMER.exec(line))) {
+        const type = resolve(m[1]!);
+        if (type !== undefined) entry(type)[m[2] === "respawnTime" ? "respawn" : "firstSpawn"] = resolve(m[3]!);
+      }
       else if ((m = /^(\w+) = (.+);$/.exec(line))) {
         const value = resolve(m[2]!);
         if (value !== undefined) env.set(m[1]!, value);
@@ -251,7 +262,7 @@ function defenderTable(sources: string[]) {
       const laners = slots.laners && listOf(slots.laners).filter(Boolean);
       if (laners) push(lanerDefinitions, type, laners);
       const defenders = listOf({ ...slots.defenders, count: slots.defenders.count || undefined });
-      if (defenders.length && defenders.every(Boolean)) push(definitions, type, { defenders, laners });
+      if (defenders.length && defenders.every(Boolean)) push(definitions, type, { defenders, laners, firstSpawn: slots.firstSpawn, respawn: slots.respawn });
     }
   };
 
@@ -415,6 +426,8 @@ export function mercCamps(
         beacon,
         defenders,
         laners: scripted.get(index) ?? (custom.length ? [] : (chosen?.laners ?? lanerDefinitions.get(mercType ?? -1)?.at(-1) ?? [])),
+        ...(chosen?.firstSpawn !== undefined ? { firstSpawn: chosen.firstSpawn } : {}),
+        ...(chosen?.respawn !== undefined && chosen.respawn >= 0 ? { respawn: chosen.respawn } : {}),
         ...(sconce ? { banner: { x: sconce.x, y: sconce.y, rot: sconce.rot } } : {}),
         ...(missing.length ? { missing } : {}),
       },

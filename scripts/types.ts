@@ -397,6 +397,9 @@ export interface BattlegroundSummon {
   count?: number;
   /** What a camp gives on capture when it sends no laner. */
   reward?: BattlegroundEffectCard;
+  /** m:ss after the gates open. */
+  firstSpawn?: string;
+  respawn?: string;
 }
 
 export interface BattlegroundEffectRow {

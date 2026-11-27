@@ -867,6 +867,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const summons: BattlegroundSummon[] = [];
   for (const sc of cfg.summons) summons.push({ ...await processSummon(sc), id: `unit-${slugify(sc.label)}` });
 
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
   async function buildCampCards(mapCamps: Camp[]): Promise<BattlegroundSummon[]> {
     if (!mapCamps.length) return [];
     const closure = closureOf(cfg.modPaths);
@@ -910,6 +912,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         count: group.length,
         variants,
         ...(rewardIndex >= 0 ? { reward: rewards[rewardIndex] } : {}),
+        ...(camp.firstSpawn !== undefined ? { firstSpawn: clock(camp.firstSpawn) } : {}),
+        ...(camp.respawn !== undefined ? { respawn: clock(camp.respawn) } : {}),
       });
     }
     for (const type of rewardTypes) if (!byType.has(type)) console.warn(`  WARNING: camp reward for missing camp type ${type}`);
