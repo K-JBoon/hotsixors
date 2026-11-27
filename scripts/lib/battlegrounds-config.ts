@@ -528,9 +528,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         label: "Garden Terror",
         variants: [
           {
-            unitId: "VehiclePlantHorror",
+            unitId: "GardenTerror",
             label: "Garden Terror",
-            unitXmlRelPath: "heroesmapmods/battlegroundmapmods/gardenofterrordata.stormmod/base.stormdata/gamedata/horrordata.xml",
+            unitXmlRelPath: "heroesmapmods/battlegroundmapmods/gardenofterror.stormmod/base.stormdata/gamedata/horrordata.xml",
+            abilityNotes: {
+              GraveGolemMegaStun: ["Stuns nearby enemies for {Behavior:UnderworldBossStun.Duration}s", "10s cooldown. Ready 8s after the Terror surfaces"],
+            },
           },
         ],
       },
@@ -550,9 +553,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Collecting Seeds",
         intro: "Shamblers guard each Seed. Kill them or pull them away, then channel the Seed. Taking it kills the Shamblers that are left.",
         rows: [
-          ["Channel", "6s"],
           ["On pickup", "1 Regen Globe"],
         ],
+        channel: "CaptureMacGuffin",
         codeBlockSpec: {
           galaxyFile: GRDN,
           matchPattern: "libGRDN_gv_seedsCollected[lv_team] >= libGRDN_gv_seedsNeeded_C",
@@ -561,12 +564,22 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Seed spawns",
-        intro: "6 spots. The next Seed always spawns on the opposite side of the last one. A Seed never uses a recent spot, and never spawns in the same half, top or bottom, 3 times in a row.",
+        intro: "6 spots. The first Seed spawns in one of the 2 bottom corners. The next Seed always spawns on the opposite side of the last one. A Seed never uses a recent spot, and never spawns in the same half, top or bottom, 3 times in a row.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: GRDN,
           matchPattern: "int libGRDN_gf_GetNextSeedSpawnLocation ()",
           contextLines: 30,
+        },
+      },
+      {
+        title: "Seed count",
+        intro: "When your team's last Terror dies, your Seed count resets to 0. The other team keeps its Seeds.",
+        rows: [],
+        codeBlockSpec: {
+          galaxyFile: GRDN,
+          matchPattern: "void libGRDN_gf_EndTerrorPhase",
+          contextLines: 8,
         },
       },
       {
@@ -586,8 +599,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           ["Overgrowth", "Plant within 9 range. Structures and the Core within 9 range stop attacking. 25s cooldown."],
           ["Overgrowth plant", "4600 Health. Loses 4% of max Health per second and lasts up to 25s."],
           ["Basic Attack vs. Structures", "3× damage while Overgrowth is on them"],
-          ["Lignify", "Turns a target into a tree for 3s, −30% Movement Speed. 6s cooldown."],
-          ["Sprint", "+30% Movement Speed for 3s. 14s cooldown."],
+          ["Basic Attack splash", "153 damage to non-Hero enemies within 1.75 of the target. Kills minions in one hit."],
         ],
       },
     ],
