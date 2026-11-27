@@ -1091,7 +1091,7 @@ async function buildEffectCards(configs: EffectCardConfig[], modPaths: string[],
       return v;
     };
     const period = c.period ? field(c.period) : derivedPeriod;
-    const xmlRows = (c.xmlRows ?? []).flatMap(r => { const value = field(r); return value === null ? [] : [{ label: r.label, value: r.scale ? +(value * r.scale).toFixed(4) : value }]; });
+    const xmlRows = (c.xmlRows ?? []).flatMap(r => { const value = field(r); return value === null ? [] : [{ label: r.label, value: r.scale ? +(value * r.scale).toFixed(4) : value, ...(r.note ? { note: r.note } : {}) }]; });
     const galaxyRows: BattlegroundEffectRow[] = (c.rows ?? []).flatMap(r => {
       const entry = consts.get(r.galaxyConst);
       if (!entry) { console.warn(`  WARNING: constant not found: ${r.galaxyConst}`); return []; }

@@ -98,6 +98,7 @@ interface XmlRowConfig extends CatalogFieldConfig {
   label: string;
   /** Multiplies the catalog value, such as 100 for a fraction shown as a percent. */
   scale?: number;
+  note?: string;
 }
 
 export interface EffectCardConfig {
@@ -1224,8 +1225,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         xmlRows: [
           { label: "Radius", id: "HealingPulseCastSearch", field: "Radius" },
           { label: "Duration (s)", id: "HealingPulse", field: "Duration", tag: "CBehavior" },
-          { label: "Max Health per second (%)", id: "HealingPulseCreateHealerLife", field: "RechargeVitalFraction", scale: 100 },
-          { label: "Max Mana per second (%)", id: "HealingPulseCreateHealerMana", field: "RechargeVitalFraction", scale: 100 },
+          { label: "Max Health per second (%)", id: "HealingPulseCreateHealerLife", field: "RechargeVitalFraction", scale: 100, note: "35.1% in total" },
+          { label: "Max Mana per second (%)", id: "HealingPulseCreateHealerMana", field: "RechargeVitalFraction", scale: 100, note: "23.4% in total" },
         ],
       },
     },
@@ -1307,6 +1308,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         rows: [],
       },
       {
+        title: "Entering the Protector",
+        intro: "Channel the Protector to get in. Stuns, Silences and knockbacks interrupt it.",
+        rows: [],
+        channel: "UseVehiclePersistent",
+      },
+      {
         title: "Pilot and gunner",
         intro: "The first Hero in drives and the second shoots. Swap moves a Hero to the empty seat and has a 10s cooldown. Two Heroes can't trade seats. When a Hero leaves, another Hero can take the empty seat.",
         rows: [],
@@ -1321,7 +1328,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         intro: "The pilot moves the Protector and uses Charge, Rocket Fist and Shield Emitter. The timer starts when it spawns and keeps running while it is empty.",
         rows: [
           ["Basic Attack", "Double damage to Structures"],
-          ["Neural Link", "With both seats filled: +10 Armor, +50% Basic Attack damage, +25% ability damage, 25% faster cooldowns"],
+          ["Neural Link", "With both seats filled: +10 Armor, +50% Basic Attack damage, +25% ability and splash damage, 25% faster cooldowns, +25% Energy regen"],
         ],
         codeBlockSpec: {
           galaxyFile: VOLV,
