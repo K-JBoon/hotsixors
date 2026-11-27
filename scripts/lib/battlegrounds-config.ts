@@ -1288,12 +1288,23 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Capture Point",
         intro: "Capture progress never goes down. Control of the point can change. If the enemy contests the point at 99%, the capture goes to overtime.",
-        rows: [],
+        rows: [
+          ["Take control", "Stand on the point alone for 3s"],
+          ["Capture", "Hold control for 45s total"],
+          ["Decay", "With no Hero on the point, take-control progress drains at 1/4 speed. An enemy team alone on it drains yours at 2x speed"],
+          ["Overtime", "Progress stays at 99% while an enemy Hero stands on the point"],
+          ["Order", "Points activate in order A, B, C, then A again"],
+        ],
         codeBlockSpec: {
           galaxyFile: VLSK,
           matchPattern: "libVLSK_gv_capturePointContestTimeGoal_C = 3.0",
           contextLines: 8,
         },
+      },
+      {
+        title: "Conveyor belts",
+        intro: "Belts push ground units, Heroes included, 2.56 per second in the direction of the arrows. The push adds to your own movement.",
+        rows: [],
       },
       {
         title: "Pilot and gunner",
