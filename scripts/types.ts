@@ -389,6 +389,8 @@ export interface BattlegroundUnitImage {
 
 export interface BattlegroundSummon {
   label: string;
+  /** Unit name a map mod gives the camp. */
+  unit?: string;
   variants: BattlegroundSummonVariant[];
   /** Set when every variant renders the same model. */
   image?: BattlegroundUnitImage;

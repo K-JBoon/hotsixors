@@ -912,6 +912,15 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const specificFirst = [...closure].reverse();
     const strings = await Promise.all(specificFirst.map(dir => readLocalizedStrings(path.relative(DATA_ROOT, dir))));
     const unitName = (id: string) => strings.map(s => s.get(`Unit/Name/${id}`)).find(Boolean) ?? id;
+    const mapMods = specificFirst.filter(dir => path.dirname(dir) === BATTLEGROUND_MODS_DIR);
+    const mapStrings = strings.filter((_, i) => mapMods.includes(specificFirst[i]!));
+    const pingNames = new Map(mapMods.flatMap(dir => readdirSync(path.join(dir, "base.stormdata")).filter(f => f.endsWith(".galaxy"))
+      .flatMap(f => [...fileText(path.join(dir, "base.stormdata", f)).matchAll(/PingCreateNewPingTarget\("(\w+)", \w+, StringExternal\("([^"]+)"\)/g)])
+      .map(m => [m[1]!, m[2]!] as const)).reverse());
+    const overrides = mapMods.flatMap(gamedataXmls).filter(f => /override\.xml$/i.test(f)).map(fileText);
+    const renamed = (id: string) => overrides.some(x => x.includes(`id="${id}"`))
+      ? mapStrings.map(s => s.get(`Unit/Name/${id}`) ?? s.get(pingNames.get(id) ?? "")).find(Boolean)
+      : undefined;
     const campTitle = (type: string, unitId: string) =>
       cfg.campNames?.[type] ?? CAMP_TITLES.find(([re]) => re.test(type))?.[1] ?? unitName(unitId);
     const files = specificFirst.flatMap(gamedataXmls);
@@ -946,9 +955,11 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         }
       }
       const rewardIndex = rewardTypes.indexOf(type);
+      const unit = sides.flatMap(([, ids]) => ids).map(renamed).find(Boolean);
       cards.push({
         id: `camp-${type.toLowerCase()}`,
         label: campTitle(type, camp.defenders[0]?.type ?? type),
+        ...(unit && { unit }),
         count: group.length,
         variants,
         ...(rewardIndex >= 0 ? { reward: rewards[rewardIndex] } : {}),

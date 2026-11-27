@@ -5,11 +5,11 @@
   {% for g in groups %}
   {% set rows = g.variants | length %}{% if g.reward %}{% set rows = rows + 1 %}{% endif %}{% if g.firstSpawn or g.respawn %}{% set rows = rows + 1 %}{% endif %}{% if g.xp %}{% set rows = rows + 1 %}{% endif %}
   <tbody{% if g.id %} id="{{ g.id }}"{% endif %}>
-    <tr class="bg-units__label"><th scope="rowgroup" colspan="8" class="bg-units__group">{{ g.label }}</th></tr>
+    <tr class="bg-units__label"><th scope="rowgroup" colspan="8" class="bg-units__group">{{ g.label }}{% if g.unit %} <span class="bg-unit-note">{{ g.unit }}</span>{% endif %}</th></tr>
     {% for v in g.variants %}
     {% if v.image %}{% set img = v.image %}{% elif g.image %}{% set img = g.image %}{% else %}{% set img = "" %}{% endif %}
     <tr>
-      {% if loop.first %}<th scope="rowgroup" rowspan="{{ rows }}" class="bg-units__group bg-units__side">{{ g.label }}</th>{% endif %}
+      {% if loop.first %}<th scope="rowgroup" rowspan="{{ rows }}" class="bg-units__group bg-units__side">{{ g.label }}{% if g.unit %}<span class="bg-unit-note bg-unit-note--line">{{ g.unit }}</span>{% endif %}</th>{% endif %}
       <td>
         <div class="bg-units__unit">
           {% if img %}<img src="{{ img.src }}" width="{{ img.width }}" height="{{ img.height }}" alt="" loading="lazy" decoding="async">{% else %}<span class="bg-units__noimg"></span>{% endif %}
