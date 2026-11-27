@@ -390,6 +390,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           ["Damage", "3000 to the target. 2400 against Keeps, Keep-tier Structures and the Core."],
           ["Splash", "375 damage to enemy Heroes, minions and Structures within 4 range. Mercs take no splash damage."],
           ["Firing rhythm", "Volleys of 3 shots, 0.75s apart, with 6s between volleys"],
+          ["Town order", "Outer towns top, bottom, then middle. Then the Fort towns in the same lane order."],
           ["In a town", "Outer Structures, then inner, then the town hall"],
           ["Core", "Only when nothing else is left"],
           ["After the last shot", "Blackheart goes neutral. If a team already paid for the next bombardment, he fires for them 5s later."],
@@ -403,9 +404,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Chest spawns",
         rows: [
-          ["Round 1", "1 chest"],
-          ["Rounds 2-4", "2 chests"],
-          ["Round 5+", "3 chests"],
+          ["Round 1", "Top"],
+          ["Round 2", "Top and middle"],
+          ["Round 3", "Top and bottom"],
+          ["Round 4", "Middle and bottom"],
+          ["Round 5+", "All 3 lanes"],
         ],
         codeBlockSpec: {
           galaxyFile: BBAY,
