@@ -1315,7 +1315,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Pilot and gunner",
-        intro: "The first Hero in drives and the second shoots. Swap moves a Hero to the empty seat and has a 10s cooldown. Two Heroes can't trade seats. When a Hero leaves, another Hero can take the empty seat.",
+        intro: "The first Hero in drives and the second shoots. Swap moves a Hero to the empty seat and has a 10s cooldown. Two Heroes can't trade seats. When the pilot leaves, the next Hero into the empty pilot seat becomes the pilot.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: VLSK,
@@ -1373,7 +1373,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       stats: { range: { id: "MapMechanicAbilityTarget", field: "Range" }, missileSpeed: null },
       notes: [
         "Cast at the closest enemy Hero in range",
-        "Channels for {Behavior:WarheadCoreCallingDownNuke.Duration}s, then the Warhead lands 4s later",
+        "Channels for {Behavior:WarheadCoreCallingDownNuke.Duration}s, then the Nuke lands 4s later",
         "Heroes hit take {Effect:MapMechanicKingsCoreNukeOuterImpactHeroDamage.VitalFractionMax%}% of their max Health. Armor does not reduce it",
         "Only hits Heroes",
       ],
@@ -1395,7 +1395,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Warhead waves",
-        intro: "If you die with a Nuke, you drop it. Either team can pick it up. Dropped Warheads don't expire.",
+        intro: "If you die with a Warhead, you drop it. Either team can pick it up. Dropped Warheads don't expire.",
         rows: [
           ["Wave 1", "2 Warheads in one random lane, plus 1 in the middle lane if that lane is not the middle. 2 or 3 in total."],
           ["Waves 2 and 3", "1 Warhead in each of 2 lanes. The empty lane never repeats twice in a row."],
