@@ -1627,7 +1627,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Next beacons", sum: ["libSCHO_gv_mMHO_AttackEventDuration_C", "libSCHO_gv_mMHO_AttackEventWarningDuration_C"], note: "After the Zerg waves die. Warning 30s before" },
       { label: "Archangel", seconds: 300 },
       { label: "Next Archangel", seconds: 250, note: "After capture" },
-      { label: "First Regen Globe", galaxyConst: "libSCHO_gv_mMHO_RegenGlobeCoolupTime_C" },
+      { label: "First Regen Globe", galaxyConst: "libSCHO_gv_mMHO_RegenGlobeCoolupTime_C", note: "Globes from the generators do not expire" },
       { label: "Regen Globe", galaxyConst: "libSCHO_gv_mMHO_RegenGlobeCoolupTime_C", note: "After a pickup" },
     ],
     summons: [
@@ -1681,7 +1681,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           ["Per charge", "Baneling per 10%, Hydralisk per 24%, Guardian per 30%, Ultralisk per 45% (max 2 extra)"],
           ["Full cell", "6 Zerglings, 10 Banelings, 4 Hydralisks, 3 Guardians, 3 Ultralisks"],
           ["40% cell", "6 Zerglings, 4 Banelings, 1 Hydralisk, 1 Guardian, 1 Ultralisk"],
-          ["Drop Pod", "3 Zerglings + 1 Hydralisk near a Guardian or Ultralisk's target, no cap"],
+          ["Drop Pod", "3 Zerglings + 1 Hydralisk near a Guardian or Ultralisk's target. At most 6 per team each wave, 13s apart."],
+          ["Crowd control", "50% shorter on every Zerg"],
+          ["Targets", "Structures in range first"],
         ],
         codeBlockSpec: {
           galaxyFile: SCHO,
@@ -1691,7 +1693,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Wave lanes",
-        intro: "The first wave picks a random lane. Later waves alternate between the two lanes.",
+        intro: "The first wave picks a random lane. Later waves alternate between the two lanes. The two teams' waves always attack in opposite lanes. The lit cage shows the lane.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: SCHO,
