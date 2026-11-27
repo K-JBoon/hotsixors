@@ -30,7 +30,7 @@ import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
 import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, behaviorWeapons, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain, unitPassives, areaCountValidator } from "./lib/battleground-xml.ts";
 import { passiveRows } from "./lib/battleground-passives.ts";
-import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, scriptAmountIncrements, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
+import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, galaxyValue, scriptAmountIncrements, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
 const LOADING_SCREENS: Record<string, string> = {
@@ -428,7 +428,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const xmlFiles: BattlegroundXmlFile[] = [];
   // Track header files for later code blocks.
   const headerFiles: Array<{ absPath: string; name: string; src: string }> = [];
-  const amountIncrements = new Map<string, string>();
+  const amountIncrements = new Map<string, { name: string; src: string }>();
 
   const sharedHeaderPath = path.join(
     GAMEDATA_DIR,
@@ -462,7 +462,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         }
       } else if (entry.endsWith(".galaxy")) {
         const src = await readFileSafe(path.join(baseDir, entry));
-        if (src) for (const [effect, c] of scriptAmountIncrements(src)) amountIncrements.set(effect, c);
+        if (src) for (const [effect, name] of scriptAmountIncrements(src)) amountIncrements.set(effect, { name, src });
         if (shouldIncludeGamedataPath(relPath)) xmlFiles.push({ label: entry, path: sanitizeGamedataUrl(relPath) });
       }
     }
@@ -478,7 +478,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   }
 
   const scriptBrackets = (effect: string): ScalingBracket[] => {
-    const rate = allConsts.get(amountIncrements.get(effect) ?? "")?.value;
+    const inc = amountIncrements.get(effect);
+    const rate = inc && (allConsts.get(inc.name)?.value ?? galaxyValue(inc.src, inc.name));
     return rate ? [{ fromMinute: 1, toMinute: null, perMinute: rate }] : [];
   };
 
@@ -735,6 +736,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const passives = !withPassives || vc.seat ? [] : passiveRows(
       unitPassives(blocks, catalogSources, constMap).filter(p => !affixIds.has(p.behaviorId)),
       id => areaCountValidator(catalogSources, id, constMap),
+      effect => scriptBrackets(effect).reduce((sum, b) => sum + b.perMinute, 0),
     );
     const visible = (face: string) => !HERO_BUTTONS.has(face)
       && Boolean(vc.abilityText?.[face] || abilityIndex.get(face)?.full || strings.some(s => s.has(`Button/SimpleDisplayText/${face}`)));

@@ -41,7 +41,7 @@ export function galaxyValueIn(src: string, fnName: string, name: string): number
 
 /** Effect id to the constant the script adds to its `Amount` on each call, from `CatalogFieldValueSet` self-increments. */
 export function scriptAmountIncrements(src: string): Map<string, string> {
-  const re = /CatalogFieldValueSet\(c_gameCatalogEffect, "(\w+)", "Amount", [^,]+, IntToString\(\(CatalogFieldValueGetAsInt\(c_gameCatalogEffect, "\1", "Amount", [^)]+\) \+ (\w+)\)\)\)/g;
+  const re = /CatalogFieldValueSet\(c_gameCatalogEffect, "(\w+)", "Amount", [^,]+, IntToString\((?:FixedToInt\()?\(CatalogFieldValueGetAsInt\(c_gameCatalogEffect, "\1", "Amount", [^)]+\) \+ (\w+)\)/g;
   return new Map([...src.matchAll(re)].map(m => [m[1], m[2]]));
 }
 

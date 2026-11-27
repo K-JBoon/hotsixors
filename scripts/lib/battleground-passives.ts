@@ -118,12 +118,16 @@ function countPrefix(validators: string[], counted: (v: string) => UnitCount | n
   return `${num(c.count)}${c.compare === "GE" ? " or more" : ""} ${side}${noun} within ${num(c.radius)}`;
 }
 
-function lifeOverTime(p: Passive<"lifeOverTime">, nameOf: (id: string) => string | undefined, counted: (v: string) => UnitCount | null): string {
+type AmountGrowth = (effect: string) => number;
+
+function lifeOverTime(p: Passive<"lifeOverTime">, nameOf: (id: string) => string | undefined, counted: (v: string) => UnitCount | null, amountGrowth: AmountGrowth): string {
   const rate = p.fractionPerSecond ? `${pct(Math.abs(p.fractionPerSecond))} of max Health` : `${num(Math.abs(p.perSecond ?? 0))} Health`;
   const verb = (p.fractionPerSecond ?? p.perSecond ?? 0) < 0 ? "Loses" : "Heals";
+  const growth = p.damageEffects.reduce((sum, e) => sum + amountGrowth(e), 0) / p.period;
+  const grows = growth ? `, +${num(growth)} per second for each minute of game time` : "";
   const when = conditions(p.behaviorId, p.validators, counted);
   const except = p.disabledBy.map(nameOf).filter((n): n is string => Boolean(n));
-  return `${verb} ${rate} per second${when.length ? ` when ${list(when)}` : ""}${except.length ? `, except during ${list(except)}` : ""}.`;
+  return `${verb} ${rate} per second${grows}${when.length ? ` when ${list(when)}` : ""}${except.length ? `, except during ${list(except)}` : ""}.`;
 }
 
 function speedPart(p: Passive<"moveSpeed">): string[] {
@@ -163,7 +167,7 @@ function passiveName(p: UnitPassive): string {
   }
 }
 
-function passiveText(p: UnitPassive, nameOf: (id: string) => string | undefined, counted: (v: string) => UnitCount | null): string {
+function passiveText(p: UnitPassive, nameOf: (id: string) => string | undefined, counted: (v: string) => UnitCount | null, amountGrowth: AmountGrowth): string {
   switch (p.kind) {
     case "allyAura": return aura(p);
     case "damageTaken": return damageTaken(p);
@@ -172,7 +176,7 @@ function passiveText(p: UnitPassive, nameOf: (id: string) => string | undefined,
     case "unstoppable": return "Immune to crowd control.";
     case "debuffImmunity": return debuffImmunity(p);
     case "truesight": return `Reveals Stealthed enemies within ${num(p.radius)}.`;
-    case "lifeOverTime": return lifeOverTime(p, nameOf, counted);
+    case "lifeOverTime": return lifeOverTime(p, nameOf, counted, amountGrowth);
     case "moveSpeed": return moveSpeed(p, counted);
   }
 }
@@ -190,13 +194,13 @@ const withoutCoveredSlows = (passives: UnitPassive[]): UnitPassive[] =>
 const worded = (p: UnitPassive): boolean =>
   p.kind !== "damageTaken" || !p.targetFilters || p.targetFilters in TARGET_FILTERS || (warn(p.behaviorId, `no text for target filters ${p.targetFilters}`), false);
 
-/** One row per passive name; rows that share a name join into one. `counted` reads unit-count validators. */
-export function passiveRows(all: UnitPassive[], counted: (validator: string) => UnitCount | null = () => null): PassiveRow[] {
+/** One row per passive name; rows that share a name join into one. `counted` reads unit-count validators; `amountGrowth` gives an effect's per-minute `Amount` increase. */
+export function passiveRows(all: UnitPassive[], counted: (validator: string) => UnitCount | null = () => null, amountGrowth: AmountGrowth = () => 0): PassiveRow[] {
   const passives = withoutCoveredSlows(all).filter(worded);
   const nameOf = (id: string) => {
     const p = passives.find(q => q.behaviorId === id);
     return p && passiveName(p);
   };
-  return groupBy(passives.map(p => ({ id: p.behaviorId, name: passiveName(p), text: passiveText(p, nameOf, counted) })), r => r.name)
+  return groupBy(passives.map(p => ({ id: p.behaviorId, name: passiveName(p), text: passiveText(p, nameOf, counted, amountGrowth) })), r => r.name)
     .map(rows => ({ ...rows[0], text: rows.map(r => r.text).join(" ") }));
 }

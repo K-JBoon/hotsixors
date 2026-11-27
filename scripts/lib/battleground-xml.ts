@@ -508,7 +508,7 @@ export type PassiveValues =
   | { kind: "unstoppable" }
   | { kind: "debuffImmunity"; categories: string[] }
   | { kind: "truesight"; radius: number }
-  | { kind: "lifeOverTime"; perSecond: number | null; fractionPerSecond: number | null; validators: string[]; disabledBy: string[] }
+  | { kind: "lifeOverTime"; perSecond: number | null; fractionPerSecond: number | null; period: number; damageEffects: string[]; validators: string[]; disabledBy: string[] }
   | { kind: "moveSpeed"; factor: number | null; minimum: number | null; maximum: number | null; bonus: number | null; invulnerable: boolean; weaponsDisabled: boolean; validators: string[]; endsNear: AreaSearch[] };
 
 export interface AreaSearch { radius: number; filters: string | null }
@@ -672,6 +672,8 @@ function lifeOverTime(sources: CatalogSource[], defs: CatalogDef[], consts: Map<
     kind: "lifeOverTime",
     perSecond: flat,
     fractionPerSecond: fraction,
+    period,
+    damageEffects: effects.filter(e => e[0].tag === "CEffectDamage").flatMap(e => e[0].block.match(/\bid="([^"]+)"/)?.[1] ?? []),
     validators: disableValidators(defs),
     disabledBy,
   } : null;
