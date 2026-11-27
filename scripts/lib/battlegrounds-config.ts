@@ -795,8 +795,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Shrine and Punisher order",
-        intro: "Each round uses a different Shrine and Punisher type than the round before. Each Punisher type appears once before any type repeats.",
-        rows: [],
+        intro: "Each round almost always uses a different Shrine and Punisher type than the round before. Each Punisher type appears once before any type repeats.",
+        rows: [
+          ["Preview", "The minimap shows the next Shrine and its Punisher type 2:30 before it activates"],
+          ["Rerolls", "Up to 15 tries for a new Shrine and type. After that a repeat can stay"],
+        ],
         codeBlockSpec: {
           galaxyFile: MSHE,
           matchPattern: "libMSHE_gv_mMISLastShrine",
@@ -808,12 +811,13 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         intro: "Channel the Shrine to start the objective. Then kill Guardians. The first team to 40 kills wins the objective.",
         rows: [
           ["Guardians up at once", "10"],
+          ["Spawn", "One every 0.15s until 10 are up"],
           ["Refill", "Every 5s"],
           ["Reward", "Punisher + 2 Regen Globes"],
         ],
         codeBlockSpec: {
           galaxyFile: MSHE,
-          matchPattern: "libMSHE_gv_mMDiabloShrineCursedEventTotal_C",
+          matchPattern: "libMSHE_gv_mMDiabloShrineRefreshMonster_C, false",
           contextLines: 10,
         },
       },
