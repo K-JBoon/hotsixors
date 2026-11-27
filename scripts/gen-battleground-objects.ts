@@ -64,6 +64,7 @@ export interface BattlegroundObjects {
   camps: Camp[];
   objectives: Objective[];
   spawns: Spawn[];
+  watchtowers: PlacedUnit[];
 }
 
 function openArchive(file: string): InstanceType<typeof MPQArchive> | null {
@@ -110,10 +111,15 @@ async function main(): Promise<void> {
     if (!wanted.has(slug)) continue;
     const units = placedUnits(archive);
     const camps = mercCamps(archive, units, sourcesFor);
-    out[slug] = { camps, objectives: objectives(units), spawns: spawns(archive, slug) };
+    out[slug] = {
+      camps,
+      objectives: objectives(units),
+      spawns: spawns(archive, slug),
+      watchtowers: units.filter((u) => u.type === "XelNagaWatchTower"),
+    };
     const kinds = [...out[slug].objectives, ...out[slug].spawns].map((o) => o.kind);
     const counts = [...new Set(kinds)].map((kind) => `${kinds.filter((k) => k === kind).length} ${kind}`).join(", ");
-    console.log(`${slug}: ${camps.length} camps, ${counts}`);
+    console.log(`${slug}: ${camps.length} camps, ${out[slug].watchtowers.length} watchtowers, ${counts}`);
     for (const camp of camps.filter((c) => c.missing))
       console.warn(`  ${camp.name || camp.defender}: missing ${camp.missing!.join(", ")}`);
   }
