@@ -229,6 +229,7 @@ const SCALING_FIELDS: Array<[ScalingStat, RegExp]> = [
   ["basic", /<DamageDealtScaled\b[^>]+index="Basic"[^>]+value="([^"]+)"/i],
   ["ability", /<DamageDealtScaled\b[^>]+index="Ability"[^>]+value="([^"]+)"/i],
   ["abilityFraction", /<DamageDealtFraction\b[^>]+index="Ability"[^>]+value="([^"]+)"/i],
+  ["killXp", /<Modification\b[^>]*\bKillXPBonus="([^"]+)"/i],
 ];
 
 function toBrackets(perMinute: number[]): ScalingBracket[] {

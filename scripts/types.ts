@@ -378,6 +378,7 @@ export interface BattlegroundSummonVariant {
   seat?: string;
   xmlPath: string | null;
   image?: BattlegroundUnitImage;
+  xp?: ScaledNumber;
 }
 
 export interface BattlegroundUnitImage {
@@ -400,6 +401,8 @@ export interface BattlegroundSummon {
   /** m:ss after the gates open. */
   firstSpawn?: string;
   respawn?: string;
+  /** Summed defender KillXP. */
+  xp?: ScaledNumber;
 }
 
 export interface BattlegroundEffectRow {
@@ -520,7 +523,7 @@ export interface FactorBracket {
 
 export type AmountBracket = ScalingBracket | FactorBracket;
 
-export type ScalingStat = "life" | "basic" | "ability" | "abilityFraction";
+export type ScalingStat = "life" | "basic" | "ability" | "abilityFraction" | "killXp";
 
 export type UnitScaling = Partial<Record<ScalingStat, ScalingBracket[]>>;
 

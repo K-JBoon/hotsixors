@@ -722,9 +722,10 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
     const hp = firstNumberAttr(blocks, "LifeMax", constMap);
     const speed = firstNumberAttr(blocks, "Speed", constMap);
+    const killXp = firstNumberAttr(blocks, "KillXP", constMap) ?? 0;
 
     const scalingIds = collectLinks(blocks, "BehaviorArray").filter(id => /scaling/i.test(id));
-    const scaling = extractScaling([...extraXmls, ...behaviorXmls], scalingIds, constMap);
+    const { killXp: xpBrackets, ...scaling } = extractScaling([...extraXmls, ...behaviorXmls], scalingIds, constMap);
 
     const modClosure = [...closureOf(searchPaths)].reverse();
     const abilSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...effectXmls, ...abilXmls, ...validatorXmls].map(xml => ({ relPath: "", xml }));
@@ -855,7 +856,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const armor = extractArmor(blocks, [...extraXmls, ...armorXmls], behaviorSources);
 
     if (vc.seat) return { id: vc.unitId, label: vc.label, hp: null, speed: null, armor: null, scaling: {}, abilities, ...weaponCells([]), seat: vc.seat, xmlPath: unitXmlPath };
-    return { id: vc.unitId, label: vc.label, hp, speed, armor, scaling, abilities, ...weaponCells(weapons, scaling.basic), xmlPath: unitXmlPath };
+    return { id: vc.unitId, label: vc.label, hp, speed, armor, scaling, abilities, ...weaponCells(weapons, scaling.basic), xmlPath: unitXmlPath, ...(side === "Defender" && { xp: { value: killXp, brackets: xpBrackets ?? [] } }) };
   };
 
   const processSummon = async (sc: SummonConfig): Promise<BattlegroundSummon> => {
@@ -868,6 +869,16 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   for (const sc of cfg.summons) summons.push({ ...await processSummon(sc), id: `unit-${slugify(sc.label)}` });
 
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+  const sumScaled = (parts: ScaledNumber[]): ScaledNumber => {
+    const byRange = new Map<string, ScalingBracket>();
+    for (const b of parts.flatMap(p => p.brackets as ScalingBracket[])) {
+      const key = `${b.fromMinute}-${b.toMinute}`;
+      const prev = byRange.get(key);
+      byRange.set(key, { ...b, perMinute: (prev?.perMinute ?? 0) + b.perMinute });
+    }
+    return { value: parts.reduce((sum, p) => sum + p.value, 0), brackets: [...byRange.values()].sort((a, b) => a.fromMinute - b.fromMinute) };
+  };
 
   async function buildCampCards(mapCamps: Camp[]): Promise<BattlegroundSummon[]> {
     if (!mapCamps.length) return [];
@@ -891,6 +902,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       const camp = group[0];
       const sides: Array<[CampSide, string[]]> = [["Defender", camp.defenders.map(d => d.type)], ["Laner", camp.laners]];
       const variants: BattlegroundSummonVariant[] = [];
+      const xpParts: ScaledNumber[] = [];
       for (const [side, ids] of sides) {
         const firstId = new Map<string, string>();
         for (const id of ids) if (!firstId.has(unitName(id))) firstId.set(unitName(id), id);
@@ -902,7 +914,9 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
           const relPaths = sources.map(f => path.relative(GAMEDATA_DIR, f));
           const linkable = relPaths.find(r => shouldIncludeGamedataPath(`mods/${r}`));
           const variant = await processVariant({ unitId, label, unitXmlRelPath: linkable ?? relPaths[0], abilityText: cfg.campAbilityText }, undefined, sources.map(fileText), catalogXmls, { passives: true, side });
-          variants.push({ ...variant, ...(n > 1 && { count: n }), ...(!linkable && { xmlPath: null }) });
+          const { xp, ...rest } = variant;
+          if (xp) xpParts.push({ value: xp.value * n, brackets: (xp.brackets as ScalingBracket[]).map(b => ({ ...b, perMinute: b.perMinute * n })) });
+          variants.push({ ...rest, ...(n > 1 && { count: n }), ...(!linkable && { xmlPath: null }) });
         }
       }
       const rewardIndex = rewardTypes.indexOf(type);
@@ -914,6 +928,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         ...(rewardIndex >= 0 ? { reward: rewards[rewardIndex] } : {}),
         ...(camp.firstSpawn !== undefined ? { firstSpawn: clock(camp.firstSpawn) } : {}),
         ...(camp.respawn !== undefined ? { respawn: clock(camp.respawn) } : {}),
+        ...(xpParts.some(p => p.value || p.brackets.length) && { xp: sumScaled(xpParts) }),
       });
     }
     for (const type of rewardTypes) if (!byType.has(type)) console.warn(`  WARNING: camp reward for missing camp type ${type}`);
