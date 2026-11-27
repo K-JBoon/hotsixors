@@ -42,6 +42,12 @@ const CONDITIONS: Record<string, string | null> = {
 
 const NEAR_TARGETS: Record<string, string> = { Structure: "an enemy Structure is", Minion: "enemy minions are", Heroic: "an enemy Hero is" };
 
+const nearTarget = (filters: string | null): string | undefined => {
+  const [required = "", excluded = ""] = (filters ?? "").split(";");
+  const key = required.split(",").find(t => t && t !== "-") ?? (excluded.split(",").includes("Heroic") ? "Minion" : "");
+  return NEAR_TARGETS[key];
+};
+
 const DEBUFFS: Record<string, string[]> = {
   DebuffAbilityPower: ["Ability damage"],
   DebuffAutoattackDPS: ["Basic Attack damage", "Attack Speed"],
@@ -134,9 +140,12 @@ function moveSpeed(p: Passive<"moveSpeed">, counted: (v: string) => UnitCount | 
   const when = conditions(p.behaviorId, p.validators, counted);
   const parts = [...speedPart(p), ...(p.invulnerable ? ["Invulnerable"] : []), ...(p.weaponsDisabled ? ["cannot attack"] : [])].join(", ")
     + (when.length ? ` when ${list(when)}` : "");
-  const near = p.endsNear && NEAR_TARGETS[(p.endsNear.filters ?? "").split(/[;,]/)[0]];
-  if (p.endsNear && !near) warn(p.behaviorId, `no text for area ${p.endsNear.filters}`);
-  const prefix = near ? `After spawning, until ${near} within ${num(p.endsNear!.radius)}` : countPrefix(p.validators, counted);
+  const near = p.endsNear.flatMap(a => {
+    const target = nearTarget(a.filters);
+    if (!target) warn(p.behaviorId, `no text for area ${a.filters}`);
+    return target ? [`${target} within ${num(a.radius)}`] : [];
+  });
+  const prefix = near.length ? `After spawning, until ${near.join(" or ")}` : countPrefix(p.validators, counted);
   return prefix ? `${prefix}: ${parts}.` : `${parts[0].toUpperCase()}${parts.slice(1)}.`;
 }
 
@@ -150,7 +159,7 @@ function passiveName(p: UnitPassive): string {
     case "debuffImmunity": return "Debuff immunity";
     case "truesight": return "Truesight";
     case "lifeOverTime": return (p.fractionPerSecond ?? p.perSecond ?? 0) < 0 ? "Health decay" : "Regeneration";
-    case "moveSpeed": return p.endsNear ? "Spawn rush" : "Movement Speed";
+    case "moveSpeed": return p.endsNear.length ? "Spawn rush" : "Movement Speed";
   }
 }
 

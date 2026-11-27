@@ -509,7 +509,7 @@ export type PassiveValues =
   | { kind: "debuffImmunity"; categories: string[] }
   | { kind: "truesight"; radius: number }
   | { kind: "lifeOverTime"; perSecond: number | null; fractionPerSecond: number | null; validators: string[]; disabledBy: string[] }
-  | { kind: "moveSpeed"; factor: number | null; minimum: number | null; maximum: number | null; bonus: number | null; invulnerable: boolean; weaponsDisabled: boolean; validators: string[]; endsNear: AreaSearch | null };
+  | { kind: "moveSpeed"; factor: number | null; minimum: number | null; maximum: number | null; bonus: number | null; invulnerable: boolean; weaponsDisabled: boolean; validators: string[]; endsNear: AreaSearch[] };
 
 export interface AreaSearch { radius: number; filters: string | null }
 
@@ -689,12 +689,21 @@ const throughBehaviors = (sources: CatalogSource[]) => (defs: CatalogDef[]) => [
 const removes = (effects: CatalogDef[][], behaviorId: string) =>
   effects.some(e => e[0].tag === "CEffectRemoveBehavior" && valuesOf(e, /<BehaviorLink\b[^>]*\bvalue="([^"]+)"/g).includes(behaviorId));
 
-function endsNear(sources: CatalogSource[], defs: CatalogDef[], behaviorId: string, unitRadius: number, consts: Map<string, string>): AreaSearch | null {
-  const area = reachableEffects(sources, periodicRoots(defs))
-    .find(e => e[0].tag === "CEffectEnumArea" && removes(reachableEffects(sources, effectRefs(e), throughBehaviors(sources)), behaviorId));
-  const radius = area ? areaRadius(area, unitRadius, consts) : null;
-  if (!area || radius === null) return null;
-  return { radius, filters: area.map(d => d.block.match(/<SearchFilters\b[^>]*\bvalue="([^"]*)"/)?.[1]).find(Boolean) ?? null };
+const scriptHook = (effect: CatalogDef[]) => effect.every(d => /^<[^>]*\/>$/.test(d.block));
+
+const endsBehavior = (sources: CatalogSource[], behaviorId: string) => (area: CatalogDef[]) => {
+  const effects = reachableEffects(sources, effectRefs(area), throughBehaviors(sources));
+  return removes(effects, behaviorId) || (effects.length > 0 && effects.every(scriptHook));
+};
+
+function endsNear(sources: CatalogSource[], defs: CatalogDef[], behaviorId: string, unitRadius: number, consts: Map<string, string>): AreaSearch[] {
+  return reachableEffects(sources, periodicRoots(defs))
+    .filter(e => e[0].tag === "CEffectEnumArea" && endsBehavior(sources, behaviorId)(e))
+    .flatMap(area => {
+      const radius = areaRadius(area, unitRadius, consts);
+      return radius === null ? [] : [{ radius, filters: area.map(d => d.block.match(/<SearchFilters\b[^>]*\bvalue="([^"]*)"/)?.[1]).find(Boolean) ?? null }];
+    })
+    .sort((a, b) => b.radius - a.radius);
 }
 
 function moveSpeed(sources: CatalogSource[], defs: CatalogDef[], behaviorId: string, unitRadius: number, consts: Map<string, string>): PassiveValues | null {
