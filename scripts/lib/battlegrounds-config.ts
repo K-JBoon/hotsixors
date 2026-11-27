@@ -196,7 +196,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Devastate Forts", description: "Rally to your immortal as he wreaks havoc on the enemy's forts!", image: "battlefield-of-eternity-3.jpg" },
     ],
     loop: {
-      summary: "Help your Immortal kill the enemy Immortal in the center of the map. The winning Immortal pushes the enemy lane with the most Structure Health left. Its leftover Health becomes a Shield.",
+      summary: "Help your Immortal kill the enemy Immortal in the center of the map. The winning Immortal pushes the enemy lane with the most Structure Health left. Its leftover Health becomes a Shield. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
     },
     modPaths: ["battlefieldofeternity.stormmod", "heavenhell.stormmod"],
     timers: [
@@ -322,7 +322,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Bombard your Enemies", description: "After receiving enough Doubloons from your Team, Blackheart will bombard your Enemy's forts!", image: "blackhearts-bay-3.jpg" },
     ],
     loop: {
-      summary: "Collect doubloons from chests, skeleton camps, merc camps and enemy Heroes. Pay Blackheart at his ship: 8 doubloons, +2 for each bombardment your team already got. Your team's turn-ins add up. Blackheart then fires 12 cannonballs at enemy Structures.",
+      summary: "Collect doubloons from chests, skeleton camps, merc camps and enemy Heroes. Pay Blackheart at his ship: 8 doubloons, +2 for each bombardment your team already got. Your team's turn-ins add up. Blackheart then fires 12 cannonballs at enemy Structures. Merc camps stay up during the objective.",
     },
     modPaths: ["blackheartsbay.stormmod"],
     timers: [
@@ -408,7 +408,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Cursed Forts and Minions", description: "Cursed Forts will not attack, and cursed Minions are reduced to 1 Health.", image: "cursed-hollow-3.jpg" },
     ],
     loop: {
-      summary: "Collect Tributes. The first team to 3 curses the other team: their Towers, Forts and Keeps stop shooting and their lane minions drop to 1 Health.",
+      summary: "Collect Tributes. The first team to 3 curses the other team: their Towers, Forts and Keeps stop shooting and their lane minions drop to 1 Health. Merc camps stay up during the objective.",
     },
     modPaths: ["cursedhollow.stormmod"],
     timers: [
@@ -474,7 +474,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Garden Terrors", description: "Garden Terrors disable enemy towers and forts, so fight alongside them!", image: "garden-of-terror-3.jpg" },
     ],
     loop: {
-      summary: "Each Seed spawns with 4 Shamblers. Channel the Seed to collect it. The first team to 3 Seeds gets three Garden Terrors, one in each lane.",
+      summary: "Each Seed spawns with 4 Shamblers. Channel the Seed to collect it. The first team to 3 Seeds gets three Garden Terrors, one in each lane. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
     },
     modPaths: ["gardenofterror.stormmod", "gardenofterrordata.stormmod"],
     timers: [
@@ -577,7 +577,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Unleash the Golems", description: "After the Army has been defeated, the Golems will arise for both teams! The more Skulls your team collects, the stronger your Golem!", image: "haunted-mines-3.jpg" },
     ],
     loop: {
-      summary: "The mines open on a timer. Kill undead in the mines for Cursed Skulls. Each team then gets a Grave Golem that pushes a lane. More skulls make it stronger.",
+      summary: "The mines open on a timer. Kill undead in the mines for Cursed Skulls. Each team then gets a Grave Golem that pushes a lane. More skulls make it stronger. Merc camps stay up during the objective.",
     },
     modPaths: ["hauntedmines.stormmod"],
     campNames: { SiegeCamp1: "Sapper" },
@@ -663,7 +663,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Beware the Punisher", description: "Punishers have one of three devastating powers. Be careful, they focus on attacking Heroes above all else.", image: "infernal-shrines-3.jpg" },
     ],
     loop: {
-      summary: "Channel the active Shrine to start it, then kill Guardians. The first team to kill 40 gets an Arcane, Frozen or Mortar Punisher in the lane closest to the Shrine, and 2 Regen Globes.",
+      summary: "Channel the active Shrine to start it, then kill Guardians. The first team to kill 40 gets an Arcane, Frozen or Mortar Punisher in the lane closest to the Shrine, and 2 Regen Globes. Merc camps stay up during the objective.",
     },
     modPaths: ["infernalshrines.stormmod", "infernalshrinesdata.stormmod"],
     timers: [
@@ -768,7 +768,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Defend the Temples", description: "Guardians will try to wrest control of their Temples from your team. Hold them off to keep the Temple's power for yourselves!", image: "sky-temple-3.jpg" },
     ],
     loop: {
-      summary: "1 or 2 Temples activate. Stand on a Temple to capture it. It fires up to 45 shots at enemy Structures while your team holds it uncontested. Temple Guardians spawn to take it back.",
+      summary: "1 or 2 Temples activate. Stand on a Temple to capture it. It fires up to 45 shots at enemy Structures while your team holds it uncontested. Temple Guardians spawn to take it back. Merc camps stay up during the objective.",
     },
     modPaths: ["skytemple.stormmod", "skytempledata.stormmod"],
     timers: [
@@ -883,7 +883,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Summon Webweavers", description: "Whichever team turns in enough Gems first will unleash the Webweavers to destroy their enemy's defenses.", image: "tomb-of-the-spider-queen-3.jpg" },
     ],
     loop: {
-      summary: "Enemy ranged minions drop 1 Gem and enemy Heroes drop 3. Turn in Gems at the Altars. When your team reaches its target, three Webweavers spawn 15s later, one in each lane. The first target is 50 Gems.",
+      summary: "Enemy ranged minions drop 1 Gem and enemy Heroes drop 3. Turn in Gems at the Altars. When your team reaches its target, three Webweavers spawn 15s later, one in each lane. The first target is 50 Gems. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
     },
     modPaths: ["tombofthespiderqueen.stormmod"],
     timers: [
@@ -972,7 +972,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Claim Bell Towers", description: "Destroy your enemy's Towers to bring them under your team's control. The more Towers you have, the more damage an altar will do.", image: "towers-of-doom-3.jpg" },
     ],
     loop: {
-      summary: "You can't attack the enemy Core. Capture Altars when they rise. Each capture deals 1 damage to the enemy Core, +1 for each Bell Tower your team holds. Sappers and the Headless Horseman also damage the Core.",
+      summary: "You can't attack the enemy Core. Capture Altars when they rise. Each capture deals 1 damage to the enemy Core, +1 for each Bell Tower your team holds. Sappers and the Headless Horseman also damage the Core. Merc camps stay up during the objective.",
     },
     modPaths: ["towersofdoom.stormmod"],
     coreLede: "The Core has {Unit:KingsCore.LifeMax} Health and no Shields. It has no normal attack and Heroes can't damage it.",
@@ -1071,7 +1071,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Destroy Everything", description: "The Protector's abilities deal incredible damage to structures and Heroes alike. Use it to lay waste to your enemy.", image: "volskaya-foundry-3.jpg" },
     ],
     loop: {
-      summary: "Capture the active Capture Point to 100%, then get in the Triglav Protector. One Hero can drive it alone. With two Heroes, one drives and one shoots. It lasts 50s, +3s per minute of game time.",
+      summary: "Capture the active Capture Point to 100%, then get in the Triglav Protector. One Hero can drive it alone. With two Heroes, one drives and one shoots. It lasts 50s, +3s per minute of game time. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
     },
     modPaths: ["volskayamechanics.stormmod", "volskayadata.stormmod"],
     campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Heal" },
@@ -1196,7 +1196,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Call Down the Thunder", description: "Launch Nukes to devastate the enemy team's fortifications.", image: "warhead-junction-3.jpg" },
     ],
     loop: {
-      summary: "Warheads spawn across the map in waves. Pick one up with a 5s channel, then fire the Nuke at enemy Structures. Each Nuke deals 1750 damage, +70 per minute.",
+      summary: "Warheads spawn across the map in waves. Pick one up with a 5s channel, then fire the Nuke at enemy Structures. Each Nuke deals 1750 damage, +70 per minute. Merc camps stay up during the objective.",
     },
     modPaths: ["warheadjunction.stormmod", "warheadjunctiondata.stormmod"],
     timers: [
@@ -1260,7 +1260,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Generals", description: "Each team’s Core has been replaced by a General who fights against attacking enemies. Destroying a Keep reduces the General’s Armor.", image: "alterac-pass-3.jpg" },
     ],
     loop: {
-      summary: "Channel the enemy Prison Camp for 3s to capture it, then hold it until your objective timer runs out. The first team to finish frees one Cavalry per lane, 15s later. They push toward the enemy General, which loses Armor for each lane your team clears.",
+      summary: "Channel the enemy Prison Camp for 3s to capture it, then hold it until your objective timer runs out. The first team to finish frees one Cavalry per lane, 15s later. They push toward the enemy General, which loses Armor for each lane your team clears. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
     },
     modPaths: ["alteracpass.stormmod"],
     coreLede: "The Core is a General. Its stats are below.",
@@ -1368,7 +1368,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Devastate Enemy Forts", description: "Use the Dragon's immense power to level enemy Forts!", image: "dragon-shire-3.jpg" },
     ],
     loop: {
-      summary: "Hold the Sun Shrine (top) and Moon Shrine (bottom). While your team holds both, channel the Dragon Knight statue for 3s to take control of the Dragon Knight. It lasts 55s, +1s per full 30s of game time.",
+      summary: "Hold the Sun Shrine (top) and Moon Shrine (bottom). While your team holds both, channel the Dragon Knight statue for 3s to take control of the Dragon Knight. It lasts 55s, +1s per full 30s of game time. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
     },
     modPaths: ["dragonshire.stormmod"],
     timers: [
@@ -1445,7 +1445,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Bombard your Enemy", description: "Once a team escorts the payload to its destination, it will fire upon the enemy’s forts!", image: "hanamura-temple-3.jpg" },
     ],
     loop: {
-      summary: "A payload spawns in the middle. Escort it to your team's destination. Up to 3 allied Heroes near it make it faster. On delivery it fires 12 shots at enemy Structures.",
+      summary: "A payload spawns in the middle. Escort it to your team's destination. Up to 3 allied Heroes near it make it faster. On delivery it fires 12 shots at enemy Structures. Merc camps stay up during the objective.",
     },
     modPaths: ["hanamura.stormmod"],
     campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Vision" },
@@ -1553,7 +1553,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Zerg Rush", description: "Hold out against the enemy\u2019s Zerg while helping yours. The Zerg will attack Heroes, so engage cautiously.", image: "braxis-holdout-3.jpg" },
     ],
     loop: {
-      summary: "Two beacons activate. Hold both to charge your Holding Cell. When one cell reaches 100%, both cells open and each team gets a Zerg wave sized by its charge.",
+      summary: "Two beacons activate. Hold both to charge your Holding Cell. When one cell reaches 100%, both cells open and each team gets a Zerg wave sized by its charge. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
     },
     modPaths: ["braxisholdout.stormmod", "braxisholdoutdata.stormmod"],
     campAbilityText: {
