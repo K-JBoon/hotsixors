@@ -201,10 +201,11 @@ const IMMORTAL_WARNING: TimerChainStep[] = [{ file: MLBD, fn: "auto_libMLBD_gf_M
 const TRIBUTE_SPAWN: TimerChainStep = { file: MAPM, fn: "libMapM_gt_MMRavenSpawnTribute_Func", until: "TimerStart(libMapM_gv_mMRavenTributeSpawnTimer" };
 
 const TURRET_ITEM: EffectCardConfig = {
-  label: "Turret item",
+  label: "Turret item. Any Hero picks it up and places it",
   startId: "OverwatchTurretWeaponPlayerTargetsElse",
   modPaths: ["overwatchdata.stormmod"],
   xmlRows: [
+    { label: "Place range", id: "MapMechanicAbilityTarget", field: "Range" },
     { label: "Duration (s)", id: "TurretPlayerTurretTimedLife", field: "Duration", tag: "CBehavior" },
     { label: "Health", id: "OverwatchTurretPlayer", field: "LifeMax", tag: "CUnit" },
     { label: "Range", id: "OverwatchTurretWeaponPlayerTargetsElse", field: "Range" },
