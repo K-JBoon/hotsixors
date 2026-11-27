@@ -898,7 +898,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Temple capture",
         intro: "A Temple fires while your team holds it. Stand on an enemy Temple for 2s to turn it neutral. A neutral Temple does not fire. After 40 shots, the last 5 fire on their own. The Temple can't be attacked.",
         rows: [
-          ["Shot", "Hits one Structure at a time. Only hits Structures."],
+          ["Shot", "Hits one Structure at a time. Only hits Structures. Never targets walls or Healing Fountains."],
+          ["Contested", "With Heroes of both teams on it, the Temple turns neutral over 2s. It fires once per second until then."],
+          ["Empty", "With no Hero on it, the Temple also turns neutral over 2s and fires until then."],
           ["Final volley", "After a 4s charge, shots 0.19 to 0.31s apart"],
           ["Scaling", "+20 damage per shot per minute of game time, set when the Temple activates"],
         ],
