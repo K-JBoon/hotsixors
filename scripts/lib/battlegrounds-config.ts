@@ -670,6 +670,23 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     ],
     mechanics: [
       {
+        title: "Mines",
+        intro: "The mines open once and stay open for the rest of the game. Channel a ladder to go down into the mines or to come back up.",
+        rows: [
+          ["Hero sight inside", "-{Behavior:HeroGenericAbnormalPlaneState.SightBonus}, from 12 to 6.5"],
+        ],
+        channel: "CaptureMacGuffin",
+      },
+      {
+        title: "Undead",
+        intro: "8 groups of Risen Miners guard the mines, with the Grave Golem in the middle.",
+        rows: [
+          ["Groups of 5", "4 groups, 10 skulls each"],
+          ["Groups of 4", "4 groups, 8 skulls each"],
+          ["Total per round", "110 skulls: 72 from Risen Miners, 38 from the Grave Golem"],
+        ],
+      },
+      {
         title: "Skull collection",
         intro: "Collect skulls in the mines. Your team's Golem scales with your skull count. The objective ends when either team reaches 55 skulls.",
         rows: [
