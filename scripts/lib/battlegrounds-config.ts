@@ -1082,7 +1082,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     timers: [
       { label: "First Altars", galaxyConst: "libMTOD_gv_mMToDScoringEventDelay_C", consts: ["libMTOD_gv_mMToDScoringAltarWarningTime_C"], note: "Warning at 2:30" },
       { label: "Next Altars", galaxyConst: "libMTOD_gv_mMToDAltarRespawnDelay_C", consts: ["libMTOD_gv_mMToDScoringAltarWarningTime_C"], note: "Warning 30s before" },
-      { label: "Waygates open", galaxyConst: "libMTOD_gv_mMToDPhaseTwoDelay_C", note: "Delayed until the current Altar round ends" },
+      { label: "Waygates open", galaxyConst: "libMTOD_gv_mMToDPhaseTwoDelay_C", consts: ["libMTOD_gv_mMToDPhaseTwoWarningTime_C"], note: "If Altars are up at 11:45, they open 30s after the round ends" },
     ],
     summons: [],
     effects: [
@@ -1111,13 +1111,18 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           ["Sapper", "1 per Sapper that reaches the enemy base. Bell Towers don't add to it"],
           ["6-cap", "Hold all 6 Bell Towers. Your Core shoots theirs 2s later, then every 6s, every 3s after 6 shots, until you lose a Tower"],
           ["Core Health", "40"],
-          ["Core defense", "Shells enemies in its base for 150 damage, +25 per minute until minute 30"],
+          ["Kill Zone", "The Core shells enemies in its base every 0.5s for 150 damage, +25 per minute until minute 30. Each hit takes 20 Armor from Heroes for 3s, up to 40"],
         ],
         codeBlockSpec: {
           galaxyFile: MTOD,
           matchPattern: "void libMTOD_gf_MMToDAltarFireCannons",
           contextLines: 14,
         },
+      },
+      {
+        title: "Altar capture",
+        rows: [],
+        channel: "CaptureMacGuffin",
       },
       {
         title: "Bell Tower capture",
@@ -1142,6 +1147,24 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           matchPattern: "void libMTOD_gf_MMToDBossCampFireCannons",
           contextLines: 10,
         },
+      },
+      {
+        title: "Waygates",
+        intro: "Each team gets a Waygate in its base. It takes you one way to the middle of the map. They open at 12:00. If Altars are up at 11:45, they wait for the round to end, then 15s, then a 15s warning.",
+        rows: [],
+        channel: "CaptureMacGuffinTwo",
+        codeBlockSpec: {
+          galaxyFile: MTOD,
+          matchPattern: "bool libMTOD_gt_MMToDStartPhaseTwoTimer_Func",
+          contextLines: 45,
+        },
+      },
+      {
+        title: "Camps",
+        rows: [
+          ["Sapper", "3 camps. One at the top of the map, one on each side of the Middle Altar"],
+          ["Headless Horseman", "1 camp, between the Top Altars"],
+        ],
       },
       {
         title: "Altar spawn patterns",
