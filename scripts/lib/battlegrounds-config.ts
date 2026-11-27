@@ -212,7 +212,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Devastate Forts", description: "Rally to your immortal as he wreaks havoc on the enemy's forts!", image: "battlefield-of-eternity-3.jpg" },
     ],
     loop: {
-      summary: "Help your Immortal kill the enemy Immortal in the center of the map. The winning Immortal pushes the enemy lane with the most Structure Health left. Its leftover Health becomes a Shield. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
+      summary: "Help your Immortal kill the enemy Immortal in the center of the map. The winning Immortal pushes the enemy lane whose Fort has the most Structure Health left. If no Fort stands, it compares the Keeps. A tie picks a random lane. Its leftover Health becomes a Shield. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
     },
     modPaths: ["battlefieldofeternity.stormmod", "heavenhell.stormmod"],
     timers: [
@@ -322,7 +322,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Immortal (pushing)",
-        intro: "The pushing Immortal's Basic Attack only hits Structures, for 900 damage. Its abilities hit Heroes.",
+        intro: "The pushing Immortal's Basic Attack only hits Structures, for 900 damage. Its abilities hit Heroes. While it has a Shield it attacks from range, and each attack drains 2% of its max Shield. When the Shield is gone it walks up and attacks in melee.",
         rows: [],
       },
     ],
