@@ -200,6 +200,18 @@ const SCHO = "heroesmapmods/battlegroundmapmods/braxisholdout.stormmod/base.stor
 const IMMORTAL_WARNING: TimerChainStep[] = [{ file: MLBD, fn: "auto_libMLBD_gf_MMBOEDuelWarningStart_TriggerFunc", until: "WaitForTimer" }];
 const TRIBUTE_SPAWN: TimerChainStep = { file: MAPM, fn: "libMapM_gt_MMRavenSpawnTribute_Func", until: "TimerStart(libMapM_gv_mMRavenTributeSpawnTimer" };
 
+const TURRET_ITEM: EffectCardConfig = {
+  label: "Turret item",
+  startId: "OverwatchTurretWeaponPlayerTargetsElse",
+  modPaths: ["overwatchdata.stormmod"],
+  xmlRows: [
+    { label: "Duration (s)", id: "TurretPlayerTurretTimedLife", field: "Duration", tag: "CBehavior" },
+    { label: "Health", id: "OverwatchTurretPlayer", field: "LifeMax", tag: "CUnit" },
+    { label: "Range", id: "OverwatchTurretWeaponPlayerTargetsElse", field: "Range" },
+    { label: "Mechanic repair below 80% Health (% per second)", id: "OverwatchMechanicRepairHeal", field: "RechargeVitalFraction", scale: 100 },
+  ],
+};
+
 export const BATTLEGROUNDS: BattlegroundConfig[] = [
   {
     slug: "battlefield-of-eternity",
@@ -1114,6 +1126,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     modPaths: ["volskayamechanics.stormmod", "volskayadata.stormmod"],
     campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Heal" },
     campRewards: {
+      SiegeCamp1: TURRET_ITEM,
       BruiserCamp3: {
         label: "Healing Pulse",
         startId: "HealingPulseCastSet",
@@ -1523,6 +1536,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["hanamura.stormmod"],
     campNames: { SiegeCamp1: "Turret", BruiserCamp3: "Vision" },
+    campRewards: { SiegeCamp1: TURRET_ITEM },
     timers: [
       { label: "First payload", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "Warning at 2:30" },
       { label: "Next payload", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "After a delivery. Warning 30s before" },
@@ -1606,7 +1620,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Recon camps",
         rows: [
-          ["Recon camp", "Vision around it. Respawns on your side."],
+          ["Recon camp", "Kill the 3 Henchmen to make it your Watch Tower. It gives vision around it. Your Henchmen respawn there after 1s and can be attacked right away. It does not decay and stays yours until the enemy takes it."],
         ],
         codeBlockSpec: {
           galaxyFile: MHMU,
