@@ -364,7 +364,7 @@ async function specCodeBlock(label: string, spec?: MechanicCodeBlockSpec): Promi
   }
   const code = extractPatternContext(src, matchPattern, contextLines);
   if (!code) console.warn(`  WARNING: pattern not found in ${galaxyFile}: ${matchPattern}`);
-  return code ? { label, lang: "galaxy", code } : undefined;
+  return code ? { label, lang: galaxyFile.endsWith(".xml") ? "xml" : "galaxy", code } : undefined;
 }
 
 function gamedataXmls(modDir: string): string[] {

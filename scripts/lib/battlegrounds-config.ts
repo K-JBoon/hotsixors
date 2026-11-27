@@ -1580,6 +1580,19 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       {
+        title: "Payload speed",
+        rows: [
+          ["1 Hero", "2.25 (46% of base Hero Movement Speed)"],
+          ["2 Heroes", "2.75 (57%)"],
+          ["3 or more Heroes", "3.25 (67%)"],
+        ],
+        codeBlockSpec: {
+          galaxyFile: "heroesmapmods/battlegroundmapmods/hanamura.stormmod/base.stormdata/gamedata/payload.xml",
+          matchPattern: "<CBehaviorBuff id=\"Payload_AllyMonitor_2\">",
+          contextLines: 10,
+        },
+      },
+      {
         title: "Contested payload",
         intro: "With Heroes from both teams near it, the payload stops.",
         rows: [],
@@ -1609,13 +1622,15 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Routes",
         intro: "Only one team has progress at a time. If the enemy pushed first, you roll it back to the middle along their route before it starts toward your end.",
         rows: [
-          ["Routes", "3 per team. Only the delivering team moves to its next route."],
-          ["After a delivery", "Progress resets for both teams"],
+          ["Route A", "First route. Passes your Vision camp."],
+          ["Route C", "Second route. Passes the enemy Hard camp."],
+          ["Route B", "Third route. Passes the enemy Turret camp. The shortest route."],
+          ["After a delivery", "Progress resets for both teams. Only the delivering team moves to its next route. After Route B it goes back to Route A."],
         ],
         codeBlockSpec: {
-          galaxyFile: NPLD,
-          matchPattern: "void libNPLD_gf_Payload_MoveToTeamDestination",
-          contextLines: 40,
+          galaxyFile: MHMU,
+          matchPattern: "libMHmu_gv_payloadPaths[libGame_gv_teamOrderIndex_C][3]",
+          contextLines: 6,
         },
       },
       {
