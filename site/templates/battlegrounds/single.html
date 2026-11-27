@@ -119,7 +119,7 @@
 
       <div class="bg-scaled">
         {% set scaled = bg.summons | default(value=[]) | json_encode ~ bg.camps | default(value=[]) | json_encode ~ bg.effects | default(value=[]) | json_encode ~ bg.structures | default(value=[]) | json_encode %}
-        {% if "perMinute" in scaled %}
+        {% if "perMinute" in scaled or "factor" in scaled %}
         <div class="hero-level bg-time" data-time-control>
           <label class="hero-level__label" for="bg-time-slider">Minute</label>
           <output class="hero-level__value" data-time-display>0</output>

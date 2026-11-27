@@ -1,6 +1,6 @@
 // Ability names and descriptions for battleground-spawned units.
 
-import type { Gamestrings, ScalingBracket, UnitAbilityText } from "../types.ts";
+import type { AmountBracket, Gamestrings, UnitAbilityText } from "../types.ts";
 import type { MapGamestringPatch } from "./heroes-data.ts";
 import { applyJsonPatch } from "./json-patch.ts";
 import { escapeHtml, renderGameStringMarkup, stripMarkup } from "./gamestrings.ts";
@@ -163,7 +163,7 @@ export function fillRefs(raw: string, text: string, value: (ref: string) => stri
 }
 
 /** Game text as HTML. Marked damage numbers become slider targets when `brackets` returns any. */
-export function descHtml(text: string, brackets: (base: number, effect?: string) => ScalingBracket[]): string {
+export function descHtml(text: string, brackets: (base: number, effect?: string) => AmountBracket[]): string {
   return renderGameStringMarkup(text).replace(DAMAGE, (_, value: string, effect?: string) => {
     const b = brackets(parseFloat(value), effect);
     return b.length

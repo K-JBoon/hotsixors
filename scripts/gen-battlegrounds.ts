@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import * as path from "node:path";
-import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundWeapon, AbilityNote, AbilityStats, AbilityStatSource, UnitAbilityText, ScaledNumber, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
+import type { BattlegroundData, BattlegroundTimer, BattlegroundCodeBlock, BattlegroundEffectCard, BattlegroundEffectRow, BattlegroundMechanic, BattlegroundSummon, BattlegroundSummonVariant, BattlegroundAbility, BattlegroundWeapon, AbilityNote, AbilityStats, AbilityStatSource, UnitAbilityText, ScaledNumber, BattlegroundXmlFile, BattlegroundObjective, ScalingBracket, AmountBracket, BattlegroundPlate, BattlegroundUnitImage, Gamestrings } from "./types.ts";
 import { BATTLEGROUNDS, type AffixConfig, type BattlegroundConfig, type CatalogFieldConfig, type CoreConfig, type EffectCardConfig, type MechanicCodeBlockSpec, type SummonConfig, type SummonVariantConfig } from "./lib/battlegrounds-config.ts";
 import { DATA_ROOT, GAMEDATA_DIR, HEROES_IMAGES_DIR, SITE_CONTENT_BATTLEGROUNDS, SITE_DATA, SITE_DATA_BATTLEGROUNDS, SITE_STATIC_IMAGES, SITE_STATIC_REPLAY, slugify } from "./lib/paths.ts";
 import { modDirs, type Camp } from "./lib/merc-camps.ts";
@@ -30,7 +30,7 @@ import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
 import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, behaviorWeapons, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain, unitPassives, areaCountValidator } from "./lib/battleground-xml.ts";
 import { passiveRows } from "./lib/battleground-passives.ts";
-import { type ConstEntry, buildConstBlock, extractGalaxyConstsTracked, galaxyValue, scriptAmountIncrements, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
+import { type ConstEntry, type ScriptAmountScaling, buildConstBlock, extractGalaxyConstsTracked, galaxyValue, scriptAmountScaling, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
 const LOADING_SCREENS: Record<string, string> = {
@@ -428,7 +428,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   const xmlFiles: BattlegroundXmlFile[] = [];
   // Track header files for later code blocks.
   const headerFiles: Array<{ absPath: string; name: string; src: string }> = [];
-  const amountIncrements = new Map<string, { name: string; src: string }>();
+  const amountScaling = new Map<string, ScriptAmountScaling & { src: string }>();
 
   const sharedHeaderPath = path.join(
     GAMEDATA_DIR,
@@ -462,7 +462,10 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         }
       } else if (entry.endsWith(".galaxy")) {
         const src = await readFileSafe(path.join(baseDir, entry));
-        if (src) for (const [effect, name] of scriptAmountIncrements(src)) amountIncrements.set(effect, { name, src });
+        if (src) for (const [effect, scaling] of scriptAmountScaling(src)) {
+          if (scaling.unknownGuards.length) console.warn(`  WARNING: ${effect}: unrecognized scaling guard ${scaling.unknownGuards.join(", ")} in ${entry}, using minute 1+`);
+          amountScaling.set(effect, { ...scaling, src });
+        }
         if (shouldIncludeGamedataPath(relPath)) xmlFiles.push({ label: entry, path: sanitizeGamedataUrl(relPath) });
       }
     }
@@ -477,10 +480,12 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     }
   }
 
-  const scriptBrackets = (effect: string): ScalingBracket[] => {
-    const inc = amountIncrements.get(effect);
-    const rate = inc && (allConsts.get(inc.name)?.value ?? galaxyValue(inc.src, inc.name));
-    return rate ? [{ fromMinute: 1, toMinute: null, perMinute: rate }] : [];
+  const scriptBrackets = (effect: string): AmountBracket[] => {
+    const s = amountScaling.get(effect);
+    const value = s && (allConsts.get(s.name)?.value ?? galaxyValue(s.src, s.name));
+    if (!s || !value) return [];
+    const span = { fromMinute: s.fromMinute, toMinute: s.toMinute };
+    return [s.op === "*" ? { ...span, factor: +(1 + value).toFixed(6) } : { ...span, perMinute: value }];
   };
 
   const timers: BattlegroundTimer[] = [];
@@ -736,7 +741,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const passives = !withPassives || vc.seat ? [] : passiveRows(
       unitPassives(blocks, catalogSources, constMap).filter(p => !affixIds.has(p.behaviorId)),
       id => areaCountValidator(catalogSources, id, constMap),
-      effect => scriptBrackets(effect).reduce((sum, b) => sum + b.perMinute, 0),
+      effect => scriptBrackets(effect).reduce((sum, b) => sum + ("perMinute" in b ? b.perMinute : 0), 0),
     );
     const visible = (face: string) => !HERO_BUTTONS.has(face)
       && Boolean(vc.abilityText?.[face] || abilityIndex.get(face)?.full || strings.some(s => s.has(`Button/SimpleDisplayText/${face}`)));

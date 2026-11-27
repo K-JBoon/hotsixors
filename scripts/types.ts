@@ -354,7 +354,7 @@ export type UnitXml = AbilityStatSource & { unit: string };
 
 export interface ScaledNumber {
   value: number;
-  brackets: ScalingBracket[];
+  brackets: AmountBracket[];
 }
 
 export interface BattlegroundSummonVariant {
@@ -507,6 +507,15 @@ export interface ScalingBracket {
   toMinute: number | null;
   perMinute: number;
 }
+
+/** Compounding: each active minute multiplies the value by `factor`, truncated to an integer. */
+export interface FactorBracket {
+  fromMinute: number;
+  toMinute: number | null;
+  factor: number;
+}
+
+export type AmountBracket = ScalingBracket | FactorBracket;
 
 export type ScalingStat = "life" | "basic" | "ability" | "abilityFraction";
 

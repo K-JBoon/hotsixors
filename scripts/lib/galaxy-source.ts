@@ -39,10 +39,71 @@ export function galaxyValueIn(src: string, fnName: string, name: string): number
   return /^-?[\d.]+$/.test(m[1]) ? parseFloat(m[1]) : galaxyValue(src, m[1]);
 }
 
-/** Effect id to the constant the script adds to its `Amount` on each call, from `CatalogFieldValueSet` self-increments. */
-export function scriptAmountIncrements(src: string): Map<string, string> {
-  const re = /CatalogFieldValueSet\(c_gameCatalogEffect, "(\w+)", "Amount", [^,]+, IntToString\((?:FixedToInt\()?\(CatalogFieldValueGetAsInt\(c_gameCatalogEffect, "\1", "Amount", [^)]+\) \+ (\w+)\)/g;
-  return new Map([...src.matchAll(re)].map(m => [m[1], m[2]]));
+export type ScriptAmountScaling = {
+  op: "+" | "*";
+  /** Constant added, or for `*` the constant in `lv_<x>Modifier = (1.0 + <const>)`. */
+  name: string;
+  fromMinute: number;
+  toMinute: number | null;
+  unknownGuards: string[];
+};
+
+type IfBlock = { cond: string; start: number; end: number; text: string };
+
+const AMOUNT_SET = /CatalogFieldValueSet\(c_gameCatalogEffect, "(\w+)", "Amount", [^,]+, IntToString\((?:FixedToInt\()?\(CatalogFieldValueGetAsInt\(c_gameCatalogEffect, "\1", "Amount", [^)]+\) ([+*]) (\w+)\)/;
+
+const bare = (cond: string): string => /^\(.*\)$/.test(cond) ? bare(cond.slice(1, -1)) : cond;
+
+const threshold = (re: RegExp) => (cond: string): number | null => {
+  const m = re.exec(cond);
+  return m ? Number(m[1]) : null;
+};
+const below = threshold(/^\w+ < (\d+)$/);
+const atLeast = threshold(/^\w+ >= (\d+)$/);
+
+function ifBlocks(lines: string[]): IfBlock[] {
+  const stack: Array<{ cond: string | null; start: number }> = [];
+  const blocks: IfBlock[] = [];
+  lines.forEach((line, i) => {
+    for (const _ of line.match(/}/g) ?? []) {
+      const open = stack.pop();
+      if (open?.cond) blocks.push({ cond: open.cond, start: open.start, end: i, text: lines.slice(open.start, i + 1).join("\n") });
+    }
+    const cond = /^\s*if \((.*)\) \{\s*$/.exec(line)?.[1];
+    for (const _ of line.match(/{/g) ?? []) stack.push({ cond: cond ? bare(cond) : null, start: i });
+  });
+  return blocks.filter(b => !/runActions|testConds/.test(b.cond));
+}
+
+/** Tick window of the set at `line`: early `if (t < N) return` or wrapping `if (c >= N)` starts at N, a later `if (t >= N) StopTimer` ends at N. */
+function guardWindow(blocks: IfBlock[], line: number): Pick<ScriptAmountScaling, "fromMinute" | "toMinute" | "unknownGuards"> {
+  const starts = [
+    ...blocks.filter(b => b.end < line && /\breturn\b/.test(b.text)).map(b => [b.cond, below(b.cond)] as const),
+    ...blocks.filter(b => b.start < line && line < b.end).map(b => [b.cond, atLeast(b.cond)] as const),
+  ];
+  const stops = blocks.filter(b => b.start > line && /StopTimer/.test(b.text)).map(b => [b.cond, atLeast(b.cond)] as const);
+  const unknownGuards = [...starts, ...stops].filter(([, n]) => n === null).map(([cond]) => cond);
+  if (unknownGuards.length) return { fromMinute: 1, toMinute: null, unknownGuards };
+  const known = (gs: ReadonlyArray<readonly [string, number | null]>) => gs.map(([, n]) => n as number);
+  const ends = known(stops);
+  return { fromMinute: Math.max(1, ...known(starts)), toMinute: ends.length ? Math.min(...ends) : null, unknownGuards };
+}
+
+/** Effect id to the first `Amount` self-update (`+ <const>` or `* lv_<x>Modifier`) and its tick window, per Galaxy function. */
+export function scriptAmountScaling(src: string): Map<string, ScriptAmountScaling> {
+  const found = new Map<string, ScriptAmountScaling>();
+  for (const fn of src.split(/^}$/m)) {
+    const lines = fn.split("\n");
+    const blocks = ifBlocks(lines);
+    lines.forEach((line, i) => {
+      const m = AMOUNT_SET.exec(line);
+      if (!m || found.has(m[1])) return;
+      const op = m[2] as "+" | "*";
+      const name = op === "*" ? new RegExp(`\\b${m[3]} = \\(1\\.0 \\+ (\\w+)\\);`).exec(fn)?.[1] ?? m[3] : m[3];
+      found.set(m[1], { op, name, ...guardWindow(blocks, i) });
+    });
+  }
+  return found;
 }
 
 // Track the source header file for each const.
