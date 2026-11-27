@@ -1374,7 +1374,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       notes: [
         "Cast at the closest enemy Hero in range",
         "Channels for {Behavior:WarheadCoreCallingDownNuke.Duration}s, then the Warhead lands 4s later",
-        "Heroes hit take {Effect:MapMechanicKingsCoreNukeOuterImpactHeroDamage.VitalFractionMax%}% of their max Health",
+        "Heroes hit take {Effect:MapMechanicKingsCoreNukeOuterImpactHeroDamage.VitalFractionMax%}% of their max Health. Armor does not reduce it",
         "Only hits Heroes",
       ],
     },
@@ -1385,6 +1385,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         rows: [
           ["Scaling", "+70 per minute since gates open, set at pickup, no cap"],
           ["Forts, Keeps, Core", "×1.25, plus a burn of 120 per tick, +4.8 per scaling step"],
+          ["Burn", "{Behavior:NukeStructureBurnDamage.Duration}s, one tick every {Behavior:NukeStructureBurnDamage.Period}s. A Hero basic attack on the Structure pauses it for {Behavior:NukeStructureHaltDecay.Duration}s"],
         ],
         codeBlockSpec: {
           galaxyFile: MSC2,
