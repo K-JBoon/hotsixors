@@ -177,6 +177,9 @@ function passiveName(p: UnitPassive): string {
     case "unstoppable": return "Unstoppable";
     case "debuffImmunity": return "Debuff immunity";
     case "truesight": return "Truesight";
+    case "attributeBonus": return "Damage bonus";
+    case "onHitArmor": return "Armor reduction";
+    case "armor": return "Armor";
     case "lifeOverTime": return (p.fractionPerSecond ?? p.perSecond ?? 0) < 0 ? "Health decay" : "Regeneration";
     case "moveSpeed": return p.endsNear.length ? "Spawn rush" : "Movement Speed";
   }
@@ -191,6 +194,9 @@ function passiveText(p: UnitPassive, nameOf: (id: string) => string | undefined,
     case "unstoppable": return "Immune to crowd control.";
     case "debuffImmunity": return debuffImmunity(p);
     case "truesight": return `Reveals Stealthed enemies within ${num(p.radius)}.`;
+    case "attributeBonus": return `${Object.entries(p.factors).map(([a, f]) => `${signed(f)} damage to ${DAMAGE_SOURCES[a] ?? a}`).join(", ")}.`;
+    case "onHitArmor": return `Basic Attacks: ${p.armor < 0 ? "-" : "+"}${num(Math.abs(p.armor))} Armor per hit, up to ${num(p.stacks)} stacks${p.duration ? `, ${num(p.duration)}s` : ""}.`;
+    case "armor": return `${num(p.value)} ${p.table} Armor against ${DAMAGE_SOURCES[p.armorSet] ?? p.armorSet}.`;
     case "lifeOverTime": return lifeOverTime(p, nameOf, counted, amountGrowth);
     case "moveSpeed": return moveSpeed(p, counted);
   }

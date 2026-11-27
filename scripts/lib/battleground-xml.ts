@@ -509,6 +509,9 @@ export type PassiveValues =
   | { kind: "unstoppable" }
   | { kind: "debuffImmunity"; categories: string[] }
   | { kind: "truesight"; radius: number }
+  | { kind: "attributeBonus"; factors: Record<string, number> }
+  | { kind: "onHitArmor"; armor: number; stacks: number; duration: number | null }
+  | { kind: "armor"; armorSet: string; table: string; value: number }
   | { kind: "lifeOverTime"; perSecond: number | null; fractionPerSecond: number | null; period: number; damageEffects: string[]; validators: string[]; disabledBy: string[] }
   | { kind: "moveSpeed"; factor: number | null; minimum: number | null; maximum: number | null; bonus: number | null; invulnerable: boolean; weaponsDisabled: boolean; validators: string[]; endsNear: AreaSearch[] };
 
@@ -735,6 +738,32 @@ function unstoppableFlag(unitBlocks: string[]): UnitPassive | null {
   return unitId && !structure && flagOn([holder!], "FlagArray", "Unstoppable") ? { behaviorId: unitId, name: "Unstoppable", kind: "unstoppable" } : null;
 }
 
+function weaponPassives(unitBlocks: string[], sources: CatalogSource[], consts: Map<string, string>): UnitPassive[] {
+  const roots = arrayLinks(unitBlocks, "WeaponArray").flatMap(w => valuesOf(defChain(sources, "CWeapon", w), /<Effect\b[^>]*\bvalue="([^"]+)"/g));
+  return reachableEffects(sources, roots).flatMap((defs): UnitPassive[] => {
+    const id = defs[0].block.match(/\bid="([^"]+)"/)![1];
+    if (defs[0].tag === "CEffectDamage") {
+      if (!defs.some(d => /^<\w+\b[^>]*\bparent="StormWeapon"/.test(d.block))) return [];
+      const factors = nonZero(indexedNumbers(blocksOf(defs), "AttributeFactor", consts));
+      return Object.keys(factors).join() === "Structure" ? [{ behaviorId: id, name: id, kind: "attributeBonus", factors }] : [];
+    }
+    if (defs[0].tag !== "CEffectApplyBehavior") return [];
+    const behaviorId = defs.map(d => d.block.match(/<Behavior\b[^>]*\bvalue="([^"]+)"/)?.[1]).find(Boolean);
+    const behavior = behaviorId ? blocksOf(defChain(sources, "CBehavior", behaviorId)) : [];
+    const armor = numberIn(behavior.flatMap(b => b.match(/<ArmorModification\b[\s\S]*?<\/ArmorModification>/g) ?? []), "AllArmorBonus", consts);
+    return behaviorId && armor ? [{ behaviorId, name: behaviorId, kind: "onHitArmor", armor, stacks: numberIn(behavior, "MaxStackCount", consts) ?? 1, duration: numberIn(behavior, "Duration", consts) }] : [];
+  });
+}
+
+function armorPassives(unitBlocks: string[], sources: CatalogSource[], consts: Map<string, string>): UnitPassive[] {
+  const unitId = unitBlocks[0]?.match(/\bid="([^"]+)"/)?.[1];
+  const armorId = unitBlocks.filter(b => b.match(/\bid="([^"]+)"/)?.[1] === unitId).map(b => b.match(/<ArmorLink\b[^>]*\bvalue="([^"]+)"/)?.[1]).find(Boolean);
+  if (!unitId || !armorId) return [];
+  return blocksOf(catalogDefs(sources, "CArmor", armorId).slice(0, 1)).flatMap(b => [...b.matchAll(/<ArmorSet\b[^>]*\bindex="([^"]+)"[^>]*>([\s\S]*?)<\/ArmorSet>/g)])
+    .flatMap(([, armorSet, body]) => Object.entries(nonZero(indexedNumbers([body], "ArmorMitigationTable", consts)))
+      .map(([table, value]): UnitPassive => ({ behaviorId: unitId, name: unitId, kind: "armor", armorSet, table, value })));
+}
+
 export interface UnitCount { count: number; compare: string; radius: number; filters: string | null }
 
 /** Unit count that a `CValidatorLocationEnumArea` checks around its location. */
@@ -752,6 +781,7 @@ export function areaCountValidator(sources: CatalogSource[], id: string, consts:
  * One entry per passive kind on each behavior in the unit's `BehaviorArray`.
  * Timed behaviors (`Duration`) are not passives.
  * `nameOf` maps a button face to its name; the face, then the behavior id, are fallbacks.
+ * Weapon effects add a Structure-only damage bonus and on-hit Armor debuffs; the unit's own `ArmorLink` adds Armor rows.
  * A non-structure unit's `Unstoppable` flag adds an entry keyed by its CUnit id when no behavior grants it.
  */
 export function unitPassives(unitBlocks: string[], sources: CatalogSource[], consts: Map<string, string> = new Map(), nameOf: (face: string) => string | undefined = () => undefined): UnitPassive[] {
@@ -780,5 +810,6 @@ export function unitPassives(unitBlocks: string[], sources: CatalogSource[], con
       .map((p): UnitPassive => ({ behaviorId, name, ...p }));
   });
   const flag = unstoppableFlag(unitBlocks);
-  return flag && !passives.some(p => p.kind === "unstoppable") ? [...passives, flag] : passives;
+  const all = [...passives, ...weaponPassives(unitBlocks, sources, consts), ...armorPassives(unitBlocks, sources, consts)];
+  return flag && !passives.some(p => p.kind === "unstoppable") ? [...all, flag] : all;
 }
