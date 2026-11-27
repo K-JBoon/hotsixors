@@ -1107,9 +1107,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         intro: "You can't attack the enemy Core. Only Altars, Sappers and the Headless Horseman damage it. If your team holds all 6 Bell Towers, your Core also shoots theirs.",
         rows: [
           ["Altar capture", "1 + 1 per Bell Tower held"],
-          ["Headless Horseman", "4"],
-          ["Sapper", "1 per Sapper that reaches the enemy base"],
-          ["All 6 Bell Towers", "Every 6s, every 3s after 6 shots, until you lose a Tower"],
+          ["Headless Horseman", "4. Bell Towers don't add to it"],
+          ["Sapper", "1 per Sapper that reaches the enemy base. Bell Towers don't add to it"],
+          ["6-cap", "Hold all 6 Bell Towers. Your Core shoots theirs 2s later, then every 6s, every 3s after 6 shots, until you lose a Tower"],
           ["Core Health", "40"],
           ["Core defense", "Shells enemies in its base for 150 damage, +25 per minute until minute 30"],
         ],
@@ -1117,6 +1117,20 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           galaxyFile: MTOD,
           matchPattern: "void libMTOD_gf_MMToDAltarFireCannons",
           contextLines: 14,
+        },
+      },
+      {
+        title: "Bell Tower capture",
+        intro: "Destroy an enemy Bell Tower to take it.",
+        rows: [
+          ["Flip", "The Bell Tower rebuilds for your team 2s after it falls"],
+          ["Healing Fountain", "Lost. Other buildings in the town die and only come back if the original team retakes it"],
+          ["New Bell Tower", "Invulnerable and can't attack for 20s while it repairs. It counts for Altar shots at once"],
+        ],
+        codeBlockSpec: {
+          galaxyFile: MTOD,
+          matchPattern: "void libMTOD_gf_MMToDRespawnTown (",
+          contextLines: 96,
         },
       },
       {
