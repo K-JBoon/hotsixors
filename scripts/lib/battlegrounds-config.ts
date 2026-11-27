@@ -333,7 +333,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Immortal (duel)",
-        intro: "An Immortal can't die in the duel. At 0 Health it falls and the other Immortal wins. Both Immortals fight each other and the enemy Heroes near them. Their ability damage grows with game time.",
+        intro: "An Immortal can't die in the duel. At 0 Health it falls and the other Immortal wins. Both Immortals fight each other and the enemy Heroes near them. Only enemy Heroes damage an Immortal. Their ability damage grows with game time.",
         rows: [],
       },
       {
@@ -485,7 +485,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Tribute spawns",
-        intro: "6 spots in a 2×3 grid. The first Tribute uses one of 2 fixed spots. After that a Tribute never uses the same spot twice in a row, 3 in a row never share a row, and no two in a set of 3 share a column.",
+        intro: "6 spots in a 2×3 grid. The first Tribute spawns in the middle column, top or bottom. After that a Tribute never uses the same spot twice in a row, 3 in a row never share a row, and no two in a set of 3 share a column.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: MAPM,
@@ -1585,7 +1585,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Devastate Enemy Forts", description: "Use the Dragon's immense power to level enemy Forts!", image: "dragon-shire-3.jpg" },
     ],
     loop: {
-      summary: "Hold the Sun Shrine (top) and Moon Shrine (bottom). While your team holds both, channel the Dragon Knight statue for 3s to take control of the Dragon Knight. It lasts 55s, +1s per full 30s of game time. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
+      summary: "Hold the Sun Shrine (top) and Moon Shrine (bottom). While your team holds both, channel the Dragon Knight statue at the Dragon Altar for 3s to take control of the Dragon Knight. It lasts 55s, +2s per minute of game time. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
     },
     modPaths: ["dragonshire.stormmod"],
     timers: [
@@ -1593,7 +1593,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         label: "Dragon Knight",
         galaxyConst: "libMapM_gv_mMGardensDragonDragonKnightStartingTime_C",
-        note: "+1s per full 30s of game time. 75s at 10:00, 76s at 10:30",
+        note: "+2s per minute of game time. 75s at 10:00",
         codeBlockSpec: {
           galaxyFile: MAPM,
           matchPattern: "IntToFixed((FixedToInt(libMapM_gv_mMGardensDragonDragonKnightStartingTime_C)+2*FixedToInt(TimerGetElapsed(libGame_gv_gameTimer))/60))",
