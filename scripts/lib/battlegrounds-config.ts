@@ -1285,8 +1285,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       summary: "Channel the enemy Prison Camp for 3s to capture it, then hold it until your objective timer runs out. The first team to finish frees one Cavalry per lane, 15s later. They push toward the enemy General, which loses Armor for each lane your team clears. Merc camps disappear during the objective and come back after it ends. A camp in combat disappears after its defenders leash.",
     },
     modPaths: ["alteracpass.stormmod"],
-    coreLede: "The Core is a General. Its stats are below.",
+    coreLede: "The Core is a General. You can attack it once the Fort and Keep in one lane are down. Its stats are below.",
     timers: [
+      { label: "First Prison Camp", galaxyConst: "libMMAP_gv_eventTimerDurationStartDuration_C" },
       { label: "Hero channel", galaxyConst: "libMMAP_gv_heroTimeToCap_C" },
       {
         label: "Objective timer",
@@ -1298,7 +1299,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { label: "Guards retake", galaxyConst: "libMMAP_gv_minionTimeToCap_C", note: "Channel" },
       { label: "Guard respawn", galaxyConst: "libMMAP_gv_defenderRespawnTime_C" },
       { label: "Cavalry", seconds: 15, note: "After the objective timer ends" },
-      { label: "Prison Camp respawn", galaxyConst: "libMMAP_gv_eventRespawnDurationMin_C", max: 150, note: "-2s per minute of game time" },
+      { label: "Prison Camp respawn", galaxyConst: "libMMAP_gv_eventRespawnDurationMin_C", max: 150, note: "-2s per minute of game time, up to -60s" },
     ],
     summons: [
       {
@@ -1359,7 +1360,9 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       {
         title: "Prison Camp capture",
         intro: "Channel the enemy Prison Camp to start the objective timer. Channel your own camp back to stop the enemy timer.",
-        rows: [],
+        rows: [
+          ["Regen Globes", "1 at 50% progress, 1 at capture"],
+        ],
         codeBlockSpec: {
           galaxyFile: MMAP,
           matchPattern: "lv_victoryProgress -= libMMAP_gv_captureFlagCheckPeriod_C",
