@@ -1055,6 +1055,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     structures,
     core,
     coreLede: cfg.coreLede ? fillCatalogText(cfg.coreLede, "coreLede") : null,
+    timeNote: cfg.timeNote ?? null,
     camps: campTable.summons,
     summonAbilities: summonTable.cards,
     campAbilities: campTable.cards,

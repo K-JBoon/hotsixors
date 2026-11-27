@@ -167,6 +167,8 @@ export interface BattlegroundConfig {
   core?: CoreConfig;
   /** Core section lede for a Core that differs from the Structures page. Same placeholders as `AffixConfig.text`, plus `{Unit:Id.Field}`. */
   coreLede?: string;
+  /** Shown next to the Minute slider. */
+  timeNote?: string;
   /** Units shown in the Core section. */
   structures?: SummonConfig[];
   /** Capture rewards of camps that send no laner, keyed by camp type. */
@@ -632,6 +634,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["hauntedmines.stormmod"],
     campNames: { SiegeCamp1: "Sapper" },
+    coreLede: "The Core has no ability on this map. Its stats are on the Structures page.",
+    timeNote: "Grave Golems use the minute their scaling locks, not the current minute",
     timers: [
       { label: "Mines open", sum: ["libMHtM_gv_mMUnderworldStartTime_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], note: "Warning at 2:30" },
       { label: "Lane Golems", galaxyConst: "libMHtM_gv_mMUnderworldSummonedBossDuration_C", note: "After the mines objective ends" },
@@ -706,6 +710,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         rows: [
           ["Skull stacks", "floor(−0.0054n² + 1.2913n) for n skulls, e.g. 51 stacks at 50 skulls, 54 at 55"],
           ["Per stack", "+7% max Health and +7% damage"],
+          ["Lane", "Round 1: the left team's Golem goes top, the right team's goes bottom. The lanes swap each round"],
+          ["Time scaling", "Locks once both teams have 60 skulls combined and the mines have been open 4:00. Otherwise it locks when the Golems spawn"],
         ],
         codeBlockSpec: {
           galaxyFile: MHTM,
@@ -715,7 +721,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Grave Golem (mines)",
-        intro: "The Grave Golem in the mines is a neutral boss. It drops 8 skulls each time it falls below 75%, 50% and 25% Health, and 14 when it dies.",
+        intro: "The Grave Golem in the mines is a neutral boss. It drops 8 skulls each time it falls below 75%, 50% and 25% Health, and 14 when it dies. It drops a Regen Globe at 70% and 30% Health. A globe it skipped drops when it dies.",
         rows: [],
       },
     ],

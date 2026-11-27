@@ -123,6 +123,7 @@
         <div class="hero-level bg-time" data-time-control>
           <label class="hero-level__label" for="bg-time-slider">Minute</label>
           <output class="hero-level__value" data-time-display>0</output>
+          {% if bg.timeNote %}<span class="bg-timer-note">{{ bg.timeNote }}</span>{% endif %}
           <input id="bg-time-slider" class="hero-level__slider" type="range" min="0" max="30" value="0" step="1" data-time-slider>
         </div>
         {% endif %}

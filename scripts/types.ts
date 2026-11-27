@@ -477,6 +477,7 @@ export interface BattlegroundData {
   /** The Core's map ability. */
   core: BattlegroundAbility | null;
   coreLede: string | null;
+  timeNote: string | null;
   camps: BattlegroundSummon[];
   /** Distinct abilities across `summons` and `camps`. */
   summonAbilities: BattlegroundAbility[];
