@@ -392,6 +392,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           ["Firing rhythm", "Volleys of 3 shots, 0.75s apart, with 6s between volleys"],
           ["In a town", "Outer Structures, then inner, then the town hall"],
           ["Core", "Only when nothing else is left"],
+          ["After the last shot", "Blackheart goes neutral. If a team already paid for the next bombardment, he fires for them 5s later."],
         ],
         codeBlockSpec: {
           galaxyFile: BBAY,
