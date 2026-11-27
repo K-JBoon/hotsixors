@@ -28,6 +28,8 @@ const STRUCTURE_EFFECTS: Record<string, string | null> = {
   TownHallL3WeaponDamage: "Keeps",
 };
 
+const TARGET_FILTERS: Record<string, string> = { "Tower;-": "Towers" };
+
 const BUFF_TARGETS: Record<string, string> = { TargetIsHero: "Heroes", IsMinion: "minions" };
 
 const CONDITIONS: Record<string, string | null> = {
@@ -78,7 +80,8 @@ function structureSources(p: Passive<"damageTaken">): string[] {
 
 function damageTaken(p: Passive<"damageTaken">): string {
   if (p.kinds.length || p.excludedEffects.length) warn(p.behaviorId, "kinds and excluded effects are not shown");
-  const sources = p.effects.length ? structureSources(p)
+  const sources = p.targetFilters ? [TARGET_FILTERS[p.targetFilters]]
+    : p.effects.length ? structureSources(p)
     : p.damageTypes.length < Object.keys(DAMAGE_SOURCES).length ? p.damageTypes.map(t => DAMAGE_SOURCES[t] ?? t)
     : [];
   const amount = p.fraction < 1 ? `Takes ${pct(1 - p.fraction)} less damage` : `Takes ${num(p.fraction)}x damage`;
@@ -176,7 +179,7 @@ const withoutCoveredSlows = (passives: UnitPassive[]): UnitPassive[] =>
     : passives;
 
 const worded = (p: UnitPassive): boolean =>
-  p.kind !== "damageTaken" || !p.targetFilters || (warn(p.behaviorId, `no text for target filters ${p.targetFilters}`), false);
+  p.kind !== "damageTaken" || !p.targetFilters || p.targetFilters in TARGET_FILTERS || (warn(p.behaviorId, `no text for target filters ${p.targetFilters}`), false);
 
 /** One row per passive name; rows that share a name join into one. `counted` reads unit-count validators. */
 export function passiveRows(all: UnitPassive[], counted: (validator: string) => UnitCount | null = () => null): PassiveRow[] {
