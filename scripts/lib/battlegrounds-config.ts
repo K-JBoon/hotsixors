@@ -283,7 +283,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "The duel",
-        intro: "The Immortals fight in a small arena in the middle. When one drops to 50% Health, both stop, become untargetable and fly to new spots. The fight starts again 11s later. The first duel starts south and north, then moves east and west. In later duels both sets of spots are random. The winning team gets 2 Regen Globes in the middle.",
+        intro: "The angel Ilarian fights for the team with the Heaven base. The demon Beleth fights for the team with the Hell base. They fight in a small arena in the middle. When one drops to 50% Health, both stop, become untargetable and fly to new spots. The fight starts again 11s later. The first duel starts south and north, then moves east and west. In later duels both sets of spots are random, but the second set is never the same as the first. The winning team gets 2 Regen Globes in the middle.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: BOE,
