@@ -947,7 +947,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Webweaver",
-        intro: "A Webweaver is untargetable until it gets near enemy minions or Structures, and for 4s after. Its Basic Attack does not target Heroes. Death Wave hits Heroes.",
+        intro: "A Webweaver is untargetable until it gets near enemy minions or Structures, and for 4s after. Death Wave hits Heroes.",
         rows: [
           ["Basic Attack", "Double damage to minions, mercs and Structures. Doesn't attack Heroes or summons."],
         ],
