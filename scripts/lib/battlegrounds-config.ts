@@ -967,9 +967,26 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["tombofthespiderqueen.stormmod"],
     timers: [
-      { label: "Altars", galaxyConst: "libMSOC_gv_mMTombSpiderQueenTreasureChestEventDelay_C" },
+      {
+        label: "Altars",
+        galaxyConst: "libMSOC_gv_mMTombSpiderQueenSpawnTimer_C",
+        codeBlockSpec: { galaxyFile: MSOC, matchPattern: "auto27E28056_n = FixedToInt((libMSOC_gv_mMTombSpiderQueenSpawnTimer_C - 4.0));", contextLines: 14 },
+      },
       { label: "Webweavers", galaxyConst: "libMSOC_gv_mMTombSpiderQueenSoulEaterSummonTime", note: "After the turn-in" },
       { label: "Altars reopen", galaxyConst: "libMSOC_gv_mMTombSpiderQueenPostAuraWaitTime_C", note: "After the last Webweaver dies" },
+      {
+        label: "Sand Golem",
+        sum: ["libMapM_gv_genericMercBossCampInitialSpawnDelay_C"],
+        chain: [{ file: MAPM, fn: "libMapM_gt_StartJungleCampTimers_Func" }],
+        note: "After the gates open. The throne room door opens at 2:54",
+        codeBlockSpec: { galaxyFile: MAPM, matchPattern: "lv_initialSpawnDelay = libMapM_gv_genericMercBossCampInitialSpawnDelay_C;", contextLines: 2 },
+      },
+      {
+        label: "Sand Golem respawn",
+        seconds: 300,
+        note: "After it dies. The door opens 10s before",
+        codeBlockSpec: { galaxyFile: MSOC, matchPattern: "TimerStart(libMSOC_gv_mMTombSpiderQueenSandGolemDeathTimer, libMSOC_gv_mMTombSpiderQueenSandGolemDeathTimerDuration_C", contextLines: 4 },
+      },
     ],
     summons: [
       {
@@ -1014,6 +1031,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           matchPattern: "libMSOC_gv_mMTombSpiderQueenActivationAmountStart_C = 50",
           contextLines: 8,
         },
+      },
+      {
+        title: "Gem turn-in",
+        rows: [],
+        channel: "CaptureMacGuffin",
       },
       {
         title: "Webweaver wave",
