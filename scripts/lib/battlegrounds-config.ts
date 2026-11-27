@@ -1316,6 +1316,16 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           },
         ],
       },
+      {
+        label: "Reaver",
+        variants: [
+          {
+            unitId: "ReaverMinion",
+            label: "Reaver",
+            unitXmlRelPath: "heroesmapmods/battlegroundmapmods/alteracpass.stormmod/base.stormdata/gamedata/reaver.xml",
+          },
+        ],
+      },
     ],
     structures: [
       {
@@ -1376,6 +1386,28 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           matchPattern: "libMMAP_gv_aVMechanics[lp_team].lv_cavalryUnitType",
           contextLines: 10,
         },
+      },
+      {
+        title: "Reavers",
+        intro: "Reavers take the place of catapults. Your team spawns them in a lane once the enemy loses a Fort or Keep there.",
+        rows: [
+          ["1 town lost", "1 Reaver every 3rd wave"],
+          ["Both towns lost", "1 Reaver every wave"],
+        ],
+        codeBlockSpec: {
+          galaxyFile: MMAP,
+          matchPattern: "libCore_gv_dataMinionData[libCore_ge_MinionTypes_Catapult].lv_unitType",
+          contextLines: 4,
+        },
+      },
+      {
+        title: "Mud Pits",
+        intro: "Mud Pits slow every unit that stands in them, on both teams. The slow grows the longer you stay and ends when you leave.",
+        rows: [
+          ["Slow per stack", "1.24%, one stack every 0.0625s"],
+          ["Max slow", "59.52% at 48 stacks"],
+          ["Recovery", "All stacks drop within 0.125s of leaving"],
+        ],
       },
     ],
   },
