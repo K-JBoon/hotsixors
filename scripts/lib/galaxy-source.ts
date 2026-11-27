@@ -46,11 +46,13 @@ export type ScriptAmountScaling = {
   fromMinute: number;
   toMinute: number | null;
   unknownGuards: string[];
+  /** Player arguments of every set of this effect. */
+  players: string[];
 };
 
 type IfBlock = { cond: string; start: number; end: number; text: string };
 
-const AMOUNT_SET = /CatalogFieldValueSet\(c_gameCatalogEffect, "(\w+)", "Amount", [^,]+, IntToString\((?:FixedToInt\()?\(CatalogFieldValueGetAsInt\(c_gameCatalogEffect, "\1", "Amount", [^)]+\) ([+*]) (\w+)\)/;
+const AMOUNT_SET = /CatalogFieldValueSet\(c_gameCatalogEffect, "(\w+)", "Amount", ([^,]+), IntToString\((?:FixedToInt\()?\(CatalogFieldValueGetAsInt\(c_gameCatalogEffect, "\1", "Amount", [^)]+\) ([+*]) (\w+)\)/;
 
 const bare = (cond: string): string => /^\(.*\)$/.test(cond) ? bare(cond.slice(1, -1)) : cond;
 
@@ -100,7 +102,7 @@ function guardWindow(blocks: IfBlock[], line: number, gatesOpen: boolean): Pick<
   return { fromMinute: Math.max(1, ...known(starts)), toMinute: ends.length ? Math.min(...ends) : null, unknownGuards };
 }
 
-/** Effect id to the first `Amount` self-update (`+ <const>` or `* lv_<x>Modifier`) and its tick window, per Galaxy function. */
+/** Effect id to the first `Amount` self-update (`+ <const>` or `* lv_<x>Modifier`), its tick window, and the players of all its self-updates. */
 export function scriptAmountScaling(src: string): Map<string, ScriptAmountScaling> {
   const found = new Map<string, ScriptAmountScaling>();
   for (const fn of src.split(/^}$/m)) {
@@ -108,10 +110,13 @@ export function scriptAmountScaling(src: string): Map<string, ScriptAmountScalin
     const blocks = ifBlocks(lines);
     lines.forEach((line, i) => {
       const m = AMOUNT_SET.exec(line);
-      if (!m || found.has(m[1])) return;
-      const op = m[2] as "+" | "*";
-      const name = op === "*" ? new RegExp(`\\b${m[3]} = \\(1\\.0 \\+ (\\w+)\\);`).exec(fn)?.[1] ?? m[3] : m[3];
-      found.set(m[1], { op, name, ...guardWindow(blocks, i, opensWithGates(src, fn)) });
+      if (!m) return;
+      const [, effect, player, sign, operand] = m;
+      const op = sign as "+" | "*";
+      const prior = found.get(effect);
+      if (prior) return void found.set(effect, { ...prior, players: [...new Set([...prior.players, player])] });
+      const name = op === "*" ? new RegExp(`\\b${operand} = \\(1\\.0 \\+ (\\w+)\\);`).exec(fn)?.[1] ?? operand : operand;
+      found.set(effect, { op, name, ...guardWindow(blocks, i, opensWithGates(src, fn)), players: [player] });
     });
   }
   return found;

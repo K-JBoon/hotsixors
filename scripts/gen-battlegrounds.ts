@@ -279,6 +279,12 @@ const cardIds = (abilities: BattlegroundAbility[]): ((ab: BattlegroundAbility) =
   return ab => first.get(passiveKey(ab) ?? "") ?? ab.id;
 };
 
+type CampSide = "Defender" | "Laner";
+const SIDE_PLAYERS: Record<CampSide, string[]> = {
+  Defender: ["libCore_gv_cOMPUTER_Hostile"],
+  Laner: ["libCore_gv_cOMPUTER_TeamOrder", "libCore_gv_cOMPUTER_TeamChaos"],
+};
+
 /** One card per card id; values that differ between units show per unit. */
 const abilityCards = (summons: BattlegroundSummon[], taken: Set<string>): { summons: BattlegroundSummon[]; cards: BattlegroundAbility[] } => {
   const merged = summons.map(s => ({ ...s, variants: s.variants.map(v => ({ ...v, abilities: sameNameMerged(v.abilities) })) }));
@@ -442,6 +448,23 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     console.warn("  WARNING: mapmechanicslib_h.galaxy not found");
   }
 
+  const readScaling = (src: string, entry: string) => {
+    for (const [effect, scaling] of scriptAmountScaling(src)) {
+      if (scaling.unknownGuards.length) console.warn(`  WARNING: ${effect}: unrecognized scaling guard ${scaling.unknownGuards.join(", ")} in ${entry}, using minute 1+`);
+      amountScaling.set(effect, { ...scaling, src });
+    }
+  };
+  const own = new Set(cfg.modPaths.map(m => m.toLowerCase()));
+  const dependencies = closureOf(cfg.modPaths).filter(dir => path.dirname(dir) === BATTLEGROUND_MODS_DIR && !own.has(path.basename(dir).toLowerCase()));
+  for (const dir of dependencies) {
+    const baseDir = path.join(dir, "base.stormdata");
+    const entries = await readdir(baseDir).catch(() => [] as string[]);
+    for (const entry of entries.filter(e => e.endsWith(".galaxy") && !e.endsWith("_h.galaxy"))) {
+      const src = await readFileSafe(path.join(baseDir, entry));
+      if (src) readScaling(src, entry);
+    }
+  }
+
   for (const modPath of cfg.modPaths) {
     const modDir = path.join(BATTLEGROUND_MODS_DIR, modPath);
     const gamedataDir = path.join(modDir, "base.stormdata/gamedata");
@@ -462,10 +485,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         }
       } else if (entry.endsWith(".galaxy")) {
         const src = await readFileSafe(path.join(baseDir, entry));
-        if (src) for (const [effect, scaling] of scriptAmountScaling(src)) {
-          if (scaling.unknownGuards.length) console.warn(`  WARNING: ${effect}: unrecognized scaling guard ${scaling.unknownGuards.join(", ")} in ${entry}, using minute 1+`);
-          amountScaling.set(effect, { ...scaling, src });
-        }
+        if (src) readScaling(src, entry);
         if (shouldIncludeGamedataPath(relPath)) xmlFiles.push({ label: entry, path: sanitizeGamedataUrl(relPath) });
       }
     }
@@ -480,10 +500,10 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     }
   }
 
-  const scriptBrackets = (effect: string): AmountBracket[] => {
+  const scriptBrackets = (effect: string, side?: CampSide): AmountBracket[] => {
     const s = amountScaling.get(effect);
     const value = s && (allConsts.get(s.name)?.value ?? galaxyValue(s.src, s.name));
-    if (!s || !value) return [];
+    if (!s || !value || (side && !s.players.some(p => SIDE_PLAYERS[side].includes(p)))) return [];
     const span = { fromMinute: s.fromMinute, toMinute: s.toMinute };
     return [s.op === "*" ? { ...span, factor: +(1 + value).toFixed(6) } : { ...span, perMinute: value }];
   };
@@ -665,7 +685,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     parentModPaths: string[] | undefined,
     extraXmls: string[] = [],
     catalogXmls: string[] = [],
-    { picks, passives: withPassives = false }: { picks?: string[]; passives?: boolean } = {},
+    { picks, passives: withPassives = false, side }: { picks?: string[]; passives?: boolean; side?: CampSide } = {},
   ): Promise<BattlegroundSummonVariant> => {
     let directBlock: string | null = null;
     let unitXmlPath: string | null = null;
@@ -720,11 +740,12 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       return damage === null ? null : String(damage);
     };
     const scalesEffect = (effect: string) => Boolean(scaling.ability || scaling.abilityFraction) && damageKind(abilSources, effect) === "Ability";
-    const scalesRef = (abil: string | undefined) => (ref: string): boolean => {
+    const marksEffect = (effect: string) => scalesEffect(effect) || scriptBrackets(effect, side).length > 0;
+    const scalesRef = (abil: string | undefined) => (ref: string): string | null => {
       const effect = ref.match(/^Effect,(\w+),Amount(?:\[0\])?$/)?.[1];
-      if (!effect) return false;
+      if (!effect) return null;
       const source = catalogHas(abilSources, "CEffect", effect) ? effect : abil && abilityDamageEffect(abilSources, abil, caster, constMap);
-      return Boolean(source && scalesEffect(source));
+      return source && marksEffect(source) ? source : null;
     };
     const button = (field: string, face: string) => strings.map(s => s.get(`Button/${field}/${face}`)).find(Boolean);
     const placeholder = (ab: UnitAbilityText) => PLACEHOLDER_TEXT.test(stripMarkup(ab.fullDesc ?? ""));
@@ -734,14 +755,13 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       const value = abil ? deadRefValue(abil) : () => null;
       return raw && ab.fullDesc ? { ...ab, fullDesc: fillRefs(raw, ab.fullDesc, value, scalesRef(abil)) } : ab;
     };
-    const marksEffect = (effect: string) => scalesEffect(effect) || scriptBrackets(effect).length > 0;
     const affixes = await Promise.all((vc.affixes ?? []).map(a => affixAbility(a, searchPaths, marksEffect)));
     const catalogSources = [...extraXmls, ...modClosure.flatMap(gamedataXmls).map(fileText), ...behaviorXmls, ...effectXmls, ...validatorXmls].map(xml => ({ relPath: "", xml }));
     const affixIds = new Set((vc.affixes ?? []).map(a => a.behaviorId));
     const passives = !withPassives || vc.seat ? [] : passiveRows(
       unitPassives(blocks, catalogSources, constMap).filter(p => !affixIds.has(p.behaviorId)),
       id => areaCountValidator(catalogSources, id, constMap),
-      effect => scriptBrackets(effect).reduce((sum, b) => sum + ("perMinute" in b ? b.perMinute : 0), 0),
+      effect => scriptBrackets(effect, side).reduce((sum, b) => sum + ("perMinute" in b ? b.perMinute : 0), 0),
     );
     const visible = (face: string) => !HERO_BUTTONS.has(face)
       && Boolean(vc.abilityText?.[face] || abilityIndex.get(face)?.full || strings.some(s => s.has(`Button/SimpleDisplayText/${face}`)));
@@ -750,7 +770,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         ...scaling.ability ?? [],
         ...(scaling.abilityFraction ?? []).map(b => ({ ...b, perMinute: +(b.perMinute * base).toFixed(4) })),
       ] : []),
-      ...effect ? scriptBrackets(effect) : [],
+      ...effect ? scriptBrackets(effect, side) : [],
     ];
     const abilOf = (face: string) => abils.get(face) ?? face;
     const abilityDetails = (face: string) => {
@@ -867,7 +887,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const cards: BattlegroundSummon[] = [];
     for (const [type, group] of byType) {
       const camp = group[0];
-      const sides: Array<[string, string[]]> = [["Defender", camp.defenders.map(d => d.type)], ["Laner", camp.laners]];
+      const sides: Array<[CampSide, string[]]> = [["Defender", camp.defenders.map(d => d.type)], ["Laner", camp.laners]];
       const variants: BattlegroundSummonVariant[] = [];
       for (const [side, ids] of sides) {
         const firstId = new Map<string, string>();
@@ -879,7 +899,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
           const label = `${side}${counts.length > 1 ? `: ${name}` : ""}`;
           const relPaths = sources.map(f => path.relative(GAMEDATA_DIR, f));
           const linkable = relPaths.find(r => shouldIncludeGamedataPath(`mods/${r}`));
-          const variant = await processVariant({ unitId, label, unitXmlRelPath: linkable ?? relPaths[0], abilityText: cfg.campAbilityText }, undefined, sources.map(fileText), catalogXmls, { passives: true });
+          const variant = await processVariant({ unitId, label, unitXmlRelPath: linkable ?? relPaths[0], abilityText: cfg.campAbilityText }, undefined, sources.map(fileText), catalogXmls, { passives: true, side });
           variants.push({ ...variant, ...(n > 1 && { count: n }), ...(!linkable && { xmlPath: null }) });
         }
       }

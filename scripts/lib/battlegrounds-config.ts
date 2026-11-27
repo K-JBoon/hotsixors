@@ -1009,7 +1009,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           ["Sapper", "1 per Sapper that reaches the enemy base"],
           ["All 6 Bell Towers", "Every 6s, every 3s after 6 shots, until you lose a Tower"],
           ["Core Health", "40"],
-          ["Core defense", "Shells enemies in its base for 150 damage, +25 per minute"],
+          ["Core defense", "Shells enemies in its base for 150 damage, +25 per minute until minute 30"],
         ],
         codeBlockSpec: {
           galaxyFile: MTOD,
@@ -1046,7 +1046,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         intro: "The Headless Horseman is the boss camp. Capture it to fire 4 shots at the enemy Core for 1 damage each. The camp respawns 5 minutes later.",
         rows: [
           ["Basic Attack", "180 damage to every enemy in a sweep in front of him, once per second. Double damage to summons."],
-          ["Flying Head", "When a non-minion enemy is within 11 range, he throws his head. It flies for up to 6s and spits one fireball at an enemy within 8 range: 108 damage in 2.25 range, then 27 every 0.5s for 3s. 3s cooldown after the head returns."],
+          ["Flying Head", "When a non-minion enemy is within 11 range, he throws his head. It flies for up to 6s and spits one fireball at an enemy within 8 range: 108 damage in 2.25 range, then 27 every 0.5s for 3s. Fireball damage ×1.1 per minute from minute 2 to 30. 3s cooldown after the head returns."],
         ],
       },
       {
@@ -1055,7 +1055,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         rows: [
           ["Basic Attack", "45 damage every 1s at 4 range. Enemies within 1 range of the impact take 75%. Double damage to minions, mercs and summons."],
           ["Charge", "When an enemy Structure is within 12 range, it stops for 0.375s, then charges. Gains Movement Speed as it runs and takes no damage from Structures."],
-          ["Explosion", "1,750 damage to Structures, 187 to other units in 2.25 range. Heroes take no damage."],
+          ["Explosion", "1,750 damage to Structures. 187 damage to other units in 2.25 range, ×1.11 per minute until minute 30. Heroes take no damage."],
         ],
       },
     ],

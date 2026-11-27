@@ -137,14 +137,14 @@ function plainView(text: string): { plain: string; edit: (edits: PlainEdit[]) =>
 /**
  * HDP renders a `<d ref>` to an undefined catalog entry as 0. Replaces each
  * such 0 in `text` with `value(ref)`, locating it through the raw tooltip,
- * and wraps the values of refs that `scales` accepts in `markDamage`.
+ * and wraps the values of refs that `scales` names an effect for in `markDamage`.
  * Keeps the game markup of `text` unless a value crosses it.
  */
-export function fillRefs(raw: string, text: string, value: (ref: string) => string | null, scales: (ref: string) => boolean = () => false): string {
+export function fillRefs(raw: string, text: string, value: (ref: string) => string | null, scales: (ref: string) => string | null = () => null): string {
   const refs = [...raw.matchAll(D_REF)].map(m => m[1]);
   const values = refs.map(value);
   const marks = refs.map(scales);
-  if (values.every(v => v === null) && !marks.some(Boolean)) return text;
+  if (values.every(v => v === null) && marks.every(m => m === null)) return text;
   const literals = raw.split(/<d\s+ref="[^"]+"[^>]*\/>/).map(stripMarkup);
   const { plain, edit } = plainView(text);
   const m = plain.match(new RegExp(`^${literals.map(esc).join("(.*?)")}$`, "sd"));
@@ -154,7 +154,8 @@ export function fillRefs(raw: string, text: string, value: (ref: string) => stri
   }
   const filled = (i: number) => {
     const v = m[i] === "0" ? values[i - 1] ?? m[i] : m[i];
-    return marks[i - 1] && /^\d+(\.\d+)?$/.test(v) && parseFloat(v) > 0 ? markDamage(v) : v;
+    const effect = marks[i - 1];
+    return effect && /^\d+(\.\d+)?$/.test(v) && parseFloat(v) > 0 ? markDamage(v, effect) : v;
   };
   const edits = refs
     .map((_, k) => ({ start: m.indices![k + 1][0], end: m.indices![k + 1][1], value: filled(k + 1) }))
