@@ -1540,7 +1540,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     campRewards: { SiegeCamp1: TURRET_ITEM },
     timers: [
       { label: "First payload", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "Warning at 2:30" },
-      { label: "Next payload", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "After a delivery. Warning 30s before" },
+      { label: "Next payload", galaxyConst: "libMHmu_gv_mapMechanic_CooldownTimer_Duration", note: "Starts when the payload arrives, before its shots. Warning 30s before" },
     ],
     summons: [
       {
@@ -1585,11 +1585,22 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           ["1 Hero", "2.25 (46% of base Hero Movement Speed)"],
           ["2 Heroes", "2.75 (57%)"],
           ["3 or more Heroes", "3.25 (67%)"],
+          ["Who counts", "Heroes within 8 range. Cho'gall counts as 1 Hero. Misha and each Lost Viking count as 1 Hero each."],
         ],
         codeBlockSpec: {
           galaxyFile: "heroesmapmods/battlegroundmapmods/hanamura.stormmod/base.stormdata/gamedata/payload.xml",
           matchPattern: "<CBehaviorBuff id=\"Payload_AllyMonitor_2\">",
           contextLines: 10,
+        },
+      },
+      {
+        title: "Payload blockers",
+        intro: "Blockers in front of the payload stop it. A Nydus Worm in its way dies. Force Wall, Devouring Maw, Arreat Crater, Concussive Blast scrap, El'Druin's Might and Entomb stop it until they expire.",
+        rows: [],
+        codeBlockSpec: {
+          galaxyFile: "heroesmapmods/battlegroundmapmods/hanamura.stormmod/base.stormdata/gamedata/effectdata.xml",
+          matchPattern: "<CEffectSet id=\"PayloadBlockedObstacleFoundSet\">",
+          contextLines: 6,
         },
       },
       {
