@@ -1396,13 +1396,36 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Warhead waves",
         intro: "If you die with a Nuke, you drop it. Either team can pick it up. Dropped Warheads don't expire.",
         rows: [
-          ["Most waves", "2 Warheads in 2 different lanes. The empty lane never repeats twice in a row."],
-          ["Waves 1 and 4", "2 Warheads in one lane, plus middle Warheads in other lanes."],
+          ["Wave 1", "2 Warheads in one random lane, plus 1 in the middle lane if that lane is not the middle. 2 or 3 in total."],
+          ["Waves 2 and 3", "1 Warhead in each of 2 lanes. The empty lane never repeats twice in a row."],
+          ["Wave 4", "2 Warheads in one lane, never the wave 1 lane. Plus 1 in the top and bottom lanes, except the lane with 2. 3 or 4 in total."],
+          ["Wave 5 and later", "1 Warhead in each of 2 lanes. The empty lane never repeats twice in a row."],
         ],
         codeBlockSpec: {
           galaxyFile: MSC2,
           matchPattern: "void libMSC2_gf_MMSC2SpawnNukeCanisters",
           contextLines: 40,
+        },
+      },
+      {
+        title: "Warhead pickup",
+        intro: "When a Hero picks up a Warhead, a Regeneration Globe for their team spawns where the Warhead was.",
+        rows: [],
+        codeBlockSpec: {
+          galaxyFile: MSC2,
+          matchPattern: "\"RegenGlobe\"",
+          contextLines: 3,
+        },
+      },
+      {
+        title: "Sewage Tunnel",
+        intro: "One Sewage Tunnel links the middle of the map on the top side to the middle on the bottom side. It works both ways for both teams. It opens a few seconds after the gates open.",
+        rows: [],
+        channel: "CaptureMacGuffinTwo",
+        codeBlockSpec: {
+          galaxyFile: MSC2,
+          matchPattern: "if (auto6BD862A7_val == libMSC2_gv_mMToDWaygates[lv_itWaygate].lv_topWaygate)",
+          contextLines: 6,
         },
       },
     ],
