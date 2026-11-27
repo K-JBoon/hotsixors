@@ -1,15 +1,25 @@
+interface TimerChainStep {
+  file: string;
+  fn: string;
+  /** Last line of the step, by substring. Omit for the whole function. */
+  until?: string;
+}
+
 interface TimerConfig {
   label: string;
   /** Galaxy header constant name. Omit when using `seconds` directly. */
   galaxyConst?: string;
   /** Hardcoded seconds value used when the galaxy value is not a const. */
   seconds?: number;
-  /** Galaxy constants summed into the value, plus `offset`. */
+  /** Galaxy constants or chain-file variables summed into the value, plus the `chain` delays. */
   sum?: string[];
-  offset?: number;
+  /** Script steps whose literal delays add to `sum` and `maxSum`. */
+  chain?: TimerChainStep[];
+  /** Variable whose value widens the value to a `-spread` to `+spread` range. */
+  spread?: string;
   /** Upper bound in seconds; `seconds` is the lower bound. */
   max?: number;
-  /** Galaxy constants summed into the upper bound, plus `offset`. */
+  /** Galaxy constants summed into the upper bound, plus the `chain` delays. */
   maxSum?: string[];
   /** Optional annotation shown below the label. */
   note?: string;
@@ -168,6 +178,7 @@ export interface BattlegroundConfig {
 
 const BOE = "heroesmapmods/battlegroundmapmods/battlefieldofeternity.stormmod/base.stormdata/libmlbd.galaxy";
 const BBAY = "heroesmapmods/battlegroundmapmods/blackheartsbay.stormmod/base.stormdata/libbbay.galaxy";
+const MLBD = "heroesmapmods/battlegroundmapmods/battlefieldofeternity.stormmod/base.stormdata/libmlbd.galaxy";
 const MAPM = "heroesdata.stormmod/base.stormdata/triggerlibs/mapmechanicslib.galaxy";
 const GRDN = "heroesmapmods/battlegroundmapmods/gardenofterror.stormmod/base.stormdata/libgrdn.galaxy";
 const MHTM = "heroesmapmods/battlegroundmapmods/hauntedmines.stormmod/base.stormdata/libmhtm.galaxy";
@@ -183,6 +194,9 @@ const MMAP = "heroesmapmods/battlegroundmapmods/alteracpass.stormmod/base.stormd
 const MHMU = "heroesmapmods/battlegroundmapmods/hanamura.stormmod/base.stormdata/libmhmu.galaxy";
 const NPLD = "heroesmapmods/battlegroundmapmods/hanamura.stormmod/base.stormdata/libnpld.galaxy";
 const SCHO = "heroesmapmods/battlegroundmapmods/braxisholdout.stormmod/base.stormdata/libscho.galaxy";
+
+const IMMORTAL_WARNING: TimerChainStep[] = [{ file: MLBD, fn: "auto_libMLBD_gf_MMBOEDuelWarningStart_TriggerFunc", until: "WaitForTimer" }];
+const TRIBUTE_SPAWN: TimerChainStep = { file: MAPM, fn: "libMapM_gt_MMRavenSpawnTribute_Func", until: "TimerStart(libMapM_gv_mMRavenTributeSpawnTimer" };
 
 export const BATTLEGROUNDS: BattlegroundConfig[] = [
   {
@@ -200,8 +214,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["battlefieldofeternity.stormmod", "heavenhell.stormmod"],
     timers: [
-      { label: "Immortals", sum: ["libMLBD_gv_mMBossDuelInitialDelay_C"], offset: -1, consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "Warning at 2:30" },
-      { label: "Next Immortals", sum: ["libMLBD_gv_mMBossDuelEventCooldown_C"], consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "After the pushing Immortal dies. Warning 29s before" },
+      { label: "Immortals", sum: ["libMLBD_gv_mMBossDuelInitialDelay_C"], chain: IMMORTAL_WARNING, consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "Warning at 2:30" },
+      { label: "Next Immortals", sum: ["libMLBD_gv_mMBossDuelEventCooldown_C"], chain: [{ file: MLBD, fn: "libMLBD_gt_MMBOEBossLaningKilled_Func", until: "TimerStart(libMLBD_gv_mMBOEEventCooldownTimer" }, ...IMMORTAL_WARNING], consts: ["libMLBD_gv_mMBossDuelWarningDelayLong_C"], note: "After the pushing Immortal dies. Warning 29s before" },
       { label: "Immortal push", galaxyConst: "libMLBD_gv_mMBossDuelLaningPrepDelay_C", note: "After the winning Immortal appears in the middle" },
     ],
     summons: [
@@ -412,12 +426,12 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["cursedhollow.stormmod"],
     timers: [
-      { label: "First Tribute", seconds: 182, consts: ["libMapM_gv_mMRavenSpawnWarningTimerTime_C"], note: "Spot shown at 0:30. Tribute appears at 2:32" },
+      { label: "First Tribute", sum: ["libMapM_gv_mMRavenStartTime", "libMapM_gv_mMRavenSpawnWarningTimerTime_C"], chain: [{ file: MAPM, fn: "libMapM_gt_MMRavenStartSpawning_Func" }, TRIBUTE_SPAWN], consts: ["libMapM_gv_mMRavenSpawnWarningTimerTime_C"], note: "Spot shown at 0:30. Tribute appears at 2:32" },
       {
         label: "Next Tribute",
-        galaxyConst: "libMapM_gv_mMRavenTributeSpawnTime_C",
-        seconds: 52,
-        max: 92,
+        sum: ["libMapM_gv_mMRavenTributeSpawnTime_C"],
+        chain: [TRIBUTE_SPAWN],
+        spread: "libMapM_gv_mMRavenTributeSpawnTimeVariance",
         note: "After a pickup. Spot shown 15s after. Tribute appears 30s before",
         codeBlockSpec: {
           galaxyFile: MAPM,
@@ -426,7 +440,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         },
       },
       { label: "Curse", galaxyConst: "libMapM_gv_mMRavenCurseDuration_C" },
-      { label: "Tribute after Curse", seconds: 122, max: 162, note: "After the Curse ends. Spot shown 30s after. Tribute appears 30s before" },
+      { label: "Tribute after Curse", sum: ["libMapM_gv_mMRavenTributePostCurseWaitTime", "libMapM_gv_mMRavenTributeSpawnTime_C"], chain: [TRIBUTE_SPAWN], spread: "libMapM_gv_mMRavenTributeSpawnTimeVariance", note: "After the Curse ends. Spot shown 30s after. Tribute appears 30s before" },
     ],
     summons: [],
     core: {
@@ -584,7 +598,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     timers: [
       { label: "Mines open", sum: ["libMHtM_gv_mMUnderworldStartTime_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], note: "Warning at 2:30" },
       { label: "Lane Golems", galaxyConst: "libMHtM_gv_mMUnderworldSummonedBossDuration_C", note: "After the mines objective ends" },
-      { label: "Next mines", sum: ["libMHtM_gv_mMUnderworldEventCooldown_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], offset: -12, note: "After both lane Golems die. Warning 30s before" },
+      { label: "Next mines", sum: ["libMHtM_gv_mMUnderworldEventCooldown_C", "libMHtM_gv_mMUnderworldPrepDuration_C"], chain: [{ file: MHTM, fn: "libMHtM_gt_MMHMSummonedBossDies_Func", until: "TimerStart(libMHtM_gv_mMHM_EventCooldownTimer" }, { file: MHTM, fn: "libMHtM_gt_MMHMEventCooldownTimerExpires_Func" }], note: "After both lane Golems die. Warning 30s before" },
     ],
     summons: [
       {

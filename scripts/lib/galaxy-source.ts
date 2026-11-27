@@ -204,3 +204,24 @@ export function extractPatternContext(src: string, pattern: string, contextLines
 export function headerToImpl(headerAbsPath: string): string {
   return headerAbsPath.replace(/_h\.galaxy$/, '.galaxy');
 }
+
+const CHAIN_DELAYS: Array<[RegExp, number]> = [
+  [/\bWait\((-?[\d.]+),/, 1],
+  [/\bTimerStart\(\w+, ([\d.]+),/, 1],
+  [/\bTimerStart\(\w+, \(\w+ - ([\d.]+)\),/, -1],
+  [/WaitForTimer\([^,]+, ([\d.]+),/, -1],
+];
+
+/** Net literal delay of `fnName` up to and including the first line containing `until`: Waits and literal timer starts add, timer start reductions and WaitForTimer remainders subtract. */
+export function galaxyChainDelay(src: string, fnName: string, until?: string): number | null {
+  const body = galaxyFunctionBody(src, fnName);
+  if (body === null) return null;
+  const lines = body.split("\n");
+  const end = until ? lines.findIndex(l => l.includes(until)) : lines.length - 1;
+  if (end === -1) return null;
+  return lines.slice(0, end + 1).reduce((total, line) =>
+    total + CHAIN_DELAYS.reduce((a, [re, sign]) => {
+      const m = re.exec(line);
+      return m ? a + sign * parseFloat(m[1]) : a;
+    }, 0), 0);
+}

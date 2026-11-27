@@ -30,7 +30,7 @@ import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
 import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, behaviorWeapons, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain, unitPassives, areaCountValidator } from "./lib/battleground-xml.ts";
 import { passiveRows } from "./lib/battleground-passives.ts";
-import { type ConstEntry, type ScriptAmountScaling, buildConstBlock, extractGalaxyConstsTracked, galaxyValue, scriptAmountScaling, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
+import { type ConstEntry, type ScriptAmountScaling, buildConstBlock, extractGalaxyConstsTracked, galaxyChainDelay, galaxyValue, scriptAmountScaling, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
 const LOADING_SCREENS: Record<string, string> = {
@@ -510,19 +510,28 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
 
   const timers: BattlegroundTimer[] = [];
   for (const tc of cfg.timers) {
-    const constValue = (c: string) => allConsts.get(c)?.value;
+    const chainSrcs = await Promise.all((tc.chain ?? []).map(step => readFileSafe(path.join(GAMEDATA_DIR, step.file))));
+    const constValue = (c: string) => allConsts.get(c)?.value ?? chainSrcs.map(src => src && galaxyValue(src, c)).find(v => typeof v === "number");
+    const delays = (tc.chain ?? []).map((step, i) => {
+      const d = chainSrcs[i] ? galaxyChainDelay(chainSrcs[i], step.fn, step.until) : null;
+      if (d === null) console.warn(`  WARNING: timer "${tc.label}": chain step ${step.fn} not found`);
+      return d ?? 0;
+    });
+    const delay = delays.reduce((a, d) => a + d, 0);
     const total = (names?: string[]) => {
       const vals = names?.map(constValue).filter((v): v is number => v !== undefined);
-      return vals && vals.length === names?.length ? vals.reduce((a, v) => a + v, tc.offset ?? 0) : undefined;
+      return vals && vals.length === names?.length ? vals.reduce((a, v) => a + v, delay) : undefined;
     };
-    const val = tc.seconds ?? total(tc.sum) ?? (tc.galaxyConst ? constValue(tc.galaxyConst) : undefined);
-    const max = tc.max ?? total(tc.maxSum);
+    const spread = tc.spread ? constValue(tc.spread) ?? 0 : 0;
+    const base = tc.seconds ?? total(tc.sum) ?? (tc.galaxyConst ? constValue(tc.galaxyConst) : undefined);
+    const val = base === undefined ? undefined : base - spread;
+    const max = tc.max ?? total(tc.maxSum) ?? (spread && base !== undefined ? base + spread : undefined);
     if (val === undefined) {
       console.warn(`  WARNING: timer "${tc.label}" has no value`);
       continue;
     }
-    const consts = [...new Set([tc.galaxyConst, ...(tc.sum ?? []), ...(tc.maxSum ?? []), ...(tc.consts ?? [])])].filter((c): c is string => {
-      if (c && !allConsts.has(c)) console.warn(`  WARNING: constant not found: ${c}`);
+    const consts = [...new Set([tc.galaxyConst, ...(tc.sum ?? []), ...(tc.maxSum ?? []), tc.spread, ...(tc.consts ?? [])])].filter((c): c is string => {
+      if (c && constValue(c) === undefined) console.warn(`  WARNING: constant not found: ${c}`);
       return !!c && allConsts.has(c);
     });
     timers.push({
