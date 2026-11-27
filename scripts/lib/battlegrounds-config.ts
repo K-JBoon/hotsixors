@@ -1481,9 +1481,10 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Holding both Shrines",
-        intro: "Shrines don't decay. Your team loses a Shrine only when the enemy captures it. If the enemy takes a Shrine during the channel, the statue locks again.",
+        intro: "Shrines don't decay. Your team loses a Shrine only when the enemy captures it. While an enemy Hero stands on the circle, the bar stops. If the enemy takes a Shrine during the channel, the statue locks again.",
         rows: [
-          ["Capture", "4s"],
+          ["Capture neutral Shrine", "4s"],
+          ["Capture enemy Shrine", "8s"],
           ["Statue channel", "3s"],
           ["Channel cancels on", "Damage taken, or losing a Shrine"],
         ],

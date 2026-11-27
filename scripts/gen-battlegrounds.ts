@@ -766,9 +766,18 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       const damage = abilityDamage(abilSources, abil, caster, constMap);
       return damage === null ? null : String(damage);
     };
+    const upgrade = modClosure.flatMap(gamedataXmls).map(f => catalogBlock(fileText(f), "CUpgrade", `${vc.unitId}Upgrade`)).find(Boolean) ?? "";
+    const upgradeAmounts = new Map([...upgrade.matchAll(/<EffectArray Reference="Effect,(\w+),Amount" Value="([\d.]+)"/g)].map(m => [m[1]!, parseFloat(m[2]!)]));
+    const upgradeBrackets = (base: number, effect: string): AmountBracket[] => {
+      const step = upgradeAmounts.get(effect);
+      const amount = catalogNumber(abilSources, effect, "Amount", "value", "CEffect");
+      return step && amount ? [{ fromMinute: 1, toMinute: null, perMinute: +(step * base / amount).toFixed(4) }] : [];
+    };
     const scalesEffect = (effect: string) => Boolean(scaling.ability || scaling.abilityFraction) && damageKind(abilSources, effect) === "Ability";
-    const marksEffect = (effect: string) => scalesEffect(effect) || scriptBrackets(effect, side).length > 0;
+    const marksEffect = (effect: string) => scalesEffect(effect) || upgradeAmounts.has(effect) || scriptBrackets(effect, side).length > 0;
     const scalesRef = (abil: string | undefined) => (ref: string): string | null => {
+      const total = ref.match(/^Effect,(\w+),Amount \* Effect,\w+,PeriodCount$/)?.[1];
+      if (total && upgradeAmounts.has(total)) return total;
       const effect = ref.match(/^Effect,(\w+),Amount(?:\[0\])?$/)?.[1];
       if (!effect) return null;
       const source = catalogHas(abilSources, "CEffect", effect) ? effect : abil && abilityDamageEffect(abilSources, abil, caster, constMap);
@@ -797,7 +806,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         ...scaling.ability ?? [],
         ...(scaling.abilityFraction ?? []).map(b => ({ ...b, perMinute: +(b.perMinute * base).toFixed(4) })),
       ] : []),
-      ...effect ? scriptBrackets(effect, side) : [],
+      ...effect ? [...upgradeBrackets(base, effect), ...scriptBrackets(effect, side)] : [],
     ];
     const abilOf = (face: string) => abils.get(face) ?? face;
     const abilityDetails = (face: string) => {
