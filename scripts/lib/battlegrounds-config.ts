@@ -132,6 +132,8 @@ interface MechanicSpec {
   intro?: string;
   /** [label, value] fact rows. */
   rows: [string, string][];
+  /** CEffectCreatePersistent of a map channel; adds time and interrupt rows. */
+  channel?: string;
   codeBlockSpec?: MechanicCodeBlockSpec;
 }
 
@@ -374,6 +376,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Turn-in and cost",
         intro: "A bombardment costs 8 doubloons, +2 after each of your team's bombardments. You can turn in over several trips. The ship takes only what is still needed, and you keep the rest. You can't turn in while the ship fires.",
         rows: [],
+        channel: "CaptureMacGuffin",
         codeBlockSpec: {
           galaxyFile: BBAY,
           matchPattern: "libBBAY_gv_mMBBCannonballsBallsSubmitMaxCurrent[lp_team] += libBBAY_gv_mMBBCannonballsBallsSubmitMaxInc_C",
@@ -455,6 +458,11 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       ],
     },
     mechanics: [
+      {
+        title: "Tribute channel",
+        rows: [],
+        channel: "CaptureMacGuffin",
+      },
       {
         title: "Tribute spawns",
         intro: "6 spots in a 2×3 grid. The first Tribute uses one of 2 fixed spots. After that a Tribute never uses the same spot twice in a row, 3 in a row never share a row, and no two in a set of 3 share a column.",

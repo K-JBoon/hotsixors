@@ -658,6 +658,23 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     return count && period ? String(+(parseFloat(count) * parseFloat(period)).toFixed(4)) : null;
   };
 
+  const validatorLeaves = (id: string): Array<{ id: string; kind: string | null }> => {
+    const re = new RegExp(`<(CValidator\\w+)\\b[^>]*\\bid="${id}"[^>]*?(?:/>|>([\\s\\S]*?)</\\1>)`);
+    const m = validatorXmls.map(x => x.match(re)).find(Boolean);
+    if (m?.[1] !== "CValidatorCombine") return [{ id, kind: m?.[1] ?? null }];
+    return [...(m[2] ?? "").matchAll(/<CombineArray value="([^"]+)"/g)].flatMap(c => validatorLeaves(c[1]));
+  };
+
+  const channelRows = (effect: string): [string, string][] => {
+    const leaves = validatorLeaves(catalogValue(effectXmls, "CEffect", effect, "PeriodicValidator") ?? "");
+    const breaks = (yes: boolean) => yes ? "Interrupts it" : "Does not interrupt it";
+    return [
+      ["Channel", `{Persistent:${effect}}s`],
+      ["Taking damage", breaks(leaves.some(l => l.kind === "CValidatorUnitCompareDamageTakenTime"))],
+      ["Moving", breaks(leaves.some(l => l.id === "CasterIsStationary"))],
+    ];
+  };
+
   // Values print as magnitudes; a trailing % prints a factor as a percent.
   const fillCatalogText = (text: string, where: string, scales: (effect: string) => boolean = () => false, xmls?: string[]): string =>
     text.replace(/\{(\w+):(\w+)(?:\.(\w+)(?:@(\w+))?)?(%?)\}/g, (whole, cat: string, id: string, tag?: string, at?: string, pct?: string) => {
@@ -984,7 +1001,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       title: ms.title,
       id: `mechanic-${slugify(ms.title)}`,
       intro: ms.intro,
-      rows: ms.rows.map(([label, value]) => ({ label, value: fillCatalogText(value, ms.title) })),
+      rows: [...ms.rows, ...(ms.channel ? channelRows(ms.channel) : [])].map(([label, value]) => ({ label, value: fillCatalogText(value, ms.title) })),
       codeBlock,
     });
   }
