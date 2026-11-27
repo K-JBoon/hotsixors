@@ -1089,6 +1089,33 @@ interface BattlegroundObjects {
   camps: Camp[];
   objectives: Array<{ kind: string; x: number; y: number }>;
   spawns: Array<{ kind: string; x: number; y: number }>;
+  watchtowers: Array<{ x: number; y: number }>;
+}
+
+const WATCHTOWER_HEADERS = ["heroeslib_h.galaxy", "gamelib_h.galaxy"];
+
+async function watchtowerMechanic(): Promise<BattlegroundMechanic> {
+  const consts = new Map<string, ConstEntry>();
+  for (const name of WATCHTOWER_HEADERS) {
+    const file = path.join(GAMEDATA_DIR, "heroesdata.stormmod/base.stormdata/triggerlibs", name);
+    extractGalaxyConstsTracked(await readFileSafe(file) ?? "", file, name, consts);
+  }
+  const v = (name: string) => {
+    const entry = consts.get(name);
+    if (!entry) throw new Error(`constant not found: ${name}`);
+    return entry.value;
+  };
+  const start = v("libGame_gv_TimeToStartDecay_C");
+  const decay = v("libGame_gv_TimeToDecay_C2");
+  return {
+    title: "Watchtowers",
+    id: "mechanic-watchtowers",
+    intro: "Stand next to a Watchtower to capture it.",
+    rows: [
+      { label: "Capture", value: `${v("libCore_gv_data_WatchTower_CaptureTime_C")}s within radius ${v("libCore_gv_data_WatchTower_CaptureRadius_C")}` },
+      { label: "Turns neutral", value: `${start + decay}s after capture (starts at ${start}s, takes ${decay}s)` },
+    ],
+  };
 }
 
 function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: { mapWidth: number; mapHeight: number }): BattlegroundPlate {
@@ -1125,11 +1152,12 @@ function buildPlate(data: BattlegroundData, objects: BattlegroundObjects, size: 
     if (!m) console.warn(`  WARNING: no mechanic for ${s.kind} spawns`);
     return { label: s.kind[0]!.toUpperCase() + s.kind.slice(1), ...at(s.x, s.y), spawn: true as const, ...(m ? { href: `#${m.id}` } : {}) };
   });
+  const towers = objects.watchtowers.map(t => ({ label: "Watchtower", ...at(t.x, t.y), href: "#mechanic-watchtowers" }));
   return {
     src: `/images/battlegrounds/plates/${data.slug}.webp`,
     width: cropW * PLATE_SCALE,
     height: cropH * PLATE_SCALE,
-    markers: separateMarkers(data.slug, [...spawns, ...objectives], camps, cropH / cropW),
+    markers: separateMarkers(data.slug, [...spawns, ...objectives, ...towers], camps, cropH / cropW),
   };
 }
 
@@ -1227,8 +1255,10 @@ async function main() {
       .map(m => [m.slug, m]),
   );
 
+  const towerMechanic = await watchtowerMechanic();
   for (const cfg of BATTLEGROUNDS) {
-    const mapData = withUnitImages(await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? [], contextFor));
+    const processed = withUnitImages(await processMap(cfg, abilityIndex, objects[cfg.slug]?.camps ?? [], contextFor));
+    const mapData = objects[cfg.slug]?.watchtowers.length ? { ...processed, mechanics: [...processed.mechanics, towerMechanic] } : processed;
     const size = mapSizes.get(cfg.slug);
     const data = existsSync(path.join(SITE_STATIC_IMAGES, "battlegrounds/plates", `${cfg.slug}.webp`)) && size && objects[cfg.slug] ? { ...mapData, plate: buildPlate(mapData, objects[cfg.slug]!, size) } : mapData;
 
