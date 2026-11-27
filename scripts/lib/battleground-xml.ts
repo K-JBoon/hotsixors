@@ -498,10 +498,11 @@ export interface PassiveBuff {
   damageDealt: Record<string, number>;
   moveSpeed: number | null;
   moveSpeedMinimum: number | null;
+  spellArmor: number | null;
 }
 
 export type PassiveValues =
-  | { kind: "allyAura"; radius: number; buffs: PassiveBuff[] }
+  | { kind: "allyAura"; radius: number; buffs: PassiveBuff[]; filters: string | null; validators: string[] }
   | { kind: "damageTaken"; fraction: number; damageTypes: string[]; kinds: string[]; effects: string[]; excludedEffects: string[]; targetFilters: string | null }
   | { kind: "damageDealt"; damageDealt: Record<string, number> }
   | { kind: "ccReduction"; fraction: number }
@@ -546,22 +547,25 @@ function reachableEffects(sources: CatalogSource[], roots: string[], follow: (de
 
 function readBuff(sources: CatalogSource[], apply: CatalogDef[], consts: Map<string, string>): PassiveBuff | null {
   const behaviorId = apply.map(d => d.block.match(/<Behavior\b[^>]*\bvalue="([^"]+)"/)?.[1]).find(Boolean);
-  const mods = behaviorId ? modifications(defChain(sources, "CBehavior", behaviorId)) : [];
-  if (!behaviorId || !mods.length) return null;
+  if (!behaviorId) return null;
+  const behavior = defChain(sources, "CBehavior", behaviorId);
+  const mods = modifications(behavior);
   const buff = {
     behaviorId,
     validators: valuesOf(apply, /<ValidatorArray\b[^>]*\bvalue="([^"]+)"/g),
     damageDealt: nonZero(indexedNumbers(mods, "DamageDealtFraction", consts)),
     moveSpeed: numberIn(mods, "UnifiedMoveSpeedFactor", consts),
     moveSpeedMinimum: numberIn(mods, "MoveSpeedMinimum", consts),
+    spellArmor: numberIn(blocksOf(behavior).flatMap(b => b.match(/<ArmorMitigationTable\b[^>]*\bindex="Ability"[^>]*>/g) ?? []), "ArmorMitigationTable", consts),
   };
-  return Object.keys(buff.damageDealt).length || buff.moveSpeed || buff.moveSpeedMinimum ? buff : null;
+  return Object.keys(buff.damageDealt).length || buff.moveSpeed || buff.moveSpeedMinimum || buff.spellArmor ? buff : null;
 }
 
 const periodicRoots = (defs: CatalogDef[]) => valuesOf(defs, /<PeriodicEffect\b[^>]*\bvalue="([^"]+)"/g);
 
-const excludesEnemies = (area: CatalogDef[]) =>
-  /;[^"]*\bEnemy\b/.test(area.map(d => d.block.match(/<SearchFilters\b[^>]*\bvalue="([^"]*)"/)?.[1]).find(Boolean) ?? "");
+const searchFilters = (area: CatalogDef[]) => area.map(d => d.block.match(/<SearchFilters\b[^>]*\bvalue="([^"]*)"/)?.[1]).find(Boolean) ?? null;
+
+const excludesEnemies = (area: CatalogDef[]) => /;[^"]*\bEnemy\b/.test(searchFilters(area) ?? "");
 
 function allyAura(sources: CatalogSource[], defs: CatalogDef[], unitRadius: number, consts: Map<string, string>): PassiveValues | null {
   const areas = reachableEffects(sources, periodicRoots(defs))
@@ -573,7 +577,7 @@ function allyAura(sources: CatalogSource[], defs: CatalogDef[], unitRadius: numb
       .filter((b): b is PassiveBuff => b !== null);
     const radius = areaRadius(area, unitRadius, consts);
     if (!buffs.length || radius === null) continue;
-    return { kind: "allyAura", radius, buffs };
+    return { kind: "allyAura", radius, buffs, filters: searchFilters(area), validators: disableValidators(defs) };
   }
   return null;
 }

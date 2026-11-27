@@ -32,6 +32,10 @@ const TARGET_FILTERS: Record<string, string> = { "Tower;-": "Towers" };
 
 const BUFF_TARGETS: Record<string, string> = { TargetIsHero: "Heroes", IsMinion: "minions" };
 
+const BUFF_EXCLUDES: Record<string, string> = { TargetIsNotABossUnitCombine: "bosses" };
+
+const AURA_CONDITIONS: Record<string, string> = { CasterNotPassive: "in combat" };
+
 const CONDITIONS: Record<string, string | null> = {
   HasJunglePassive: "out of combat",
   CasterNotHasJungleSoftLeashing: "not leashing",
@@ -67,14 +71,25 @@ const buffParts = (b: PassiveBuff): string[] => [
   ...damageParts(b.damageDealt),
   ...(b.moveSpeed ? [`${signed(b.moveSpeed)} Movement Speed`] : []),
   ...(b.moveSpeedMinimum ? [`Movement Speed at least ${num(b.moveSpeedMinimum)}`] : []),
+  ...(b.spellArmor ? [`+${num(b.spellArmor)} Spell Armor`] : []),
 ];
 
 const buffTarget = (b: PassiveBuff) => b.validators.map(v => BUFF_TARGETS[v]).find(Boolean) ?? "units";
 
-const aura = (p: Passive<"allyAura">): string =>
-  groupBy(p.buffs, buffTarget)
-    .map(group => `Allied ${buffTarget(group[0])} within ${num(p.radius)}: ${group.flatMap(buffParts).join(", ")}.`)
+function aura(p: Passive<"allyAura">): string {
+  const [required = "", excluded = ""] = (p.filters ?? "").split(";");
+  const camp = required.split(",").includes("Creep") && excluded.split(",").includes("Ally");
+  const when = p.validators.flatMap(v => AURA_CONDITIONS[v] ?? (warn(p.behaviorId, `no text for validator ${v}`), []));
+  return groupBy(p.buffs, buffTarget)
+    .map(group => {
+      const except = group.flatMap(b => b.validators.flatMap(v => BUFF_EXCLUDES[v] ?? []));
+      const skipped = except.length ? [...(excluded.split(",").includes("Structure") ? ["Structures"] : []), ...except] : [];
+      const who = camp ? "Camp units" : `Allied ${buffTarget(group[0])}`;
+      const scope = `${who} within ${num(p.radius)}${skipped.length ? ` except ${list(skipped)}` : ""}`;
+      return `${scope}: ${group.flatMap(buffParts).join(", ")}${when.length ? ` while ${list(when)}` : ""}.`;
+    })
     .join(" ");
+}
 
 function structureSources(p: Passive<"damageTaken">): string[] {
   const labels = p.effects.flatMap(e => {
