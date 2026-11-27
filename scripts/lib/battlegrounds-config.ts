@@ -824,7 +824,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Punisher",
-        intro: "The Punisher pushes the lane closest to its Shrine. Its Basic Attack does not hit Heroes. Punish leaps at a Hero. After Punish it chases one Hero for up to 4s, then returns to its lane.",
+        intro: "The Punisher pushes the lane closest to its Shrine. Its Basic Attack does not hit Heroes. Punish leaps to the nearest Hero or Town Gate. After Punish it chases one Hero for up to 4s, then returns to its lane.",
         rows: [
           ["Basic Attack", "320 damage to minions, mercs, summons and Structures. Each hit kills lane minions and summons within 1 range of the target."],
         ],
@@ -997,7 +997,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
           unitId: "SoulEater",
           label: "Webweaver",
           abilityText: { SoulEaterSpawnMinions: "Spawns {Effect:SoulEaterSpawnMinionsPersistent.PeriodCount} Spiders." },
-          abilityNotes: { SoulEaterDeathWave: ["Targets Structures first, then Heroes", "The wave travels {Effect:SoulEaterDeathWaveLaunchPersistent.PeriodicOffsetArray@Y} range", "+{Effect:SoulEaterDeathWaveDamage.AttributeFactor%}% damage to minions and mercs"] },
+          abilityNotes: { SoulEaterDeathWave: ["Targets Structures first, then Heroes", "Cast range {Abil:SoulEaterDeathWave.Range}", "The wave travels {Effect:SoulEaterDeathWaveLaunchPersistent.PeriodicOffsetArray@Y} range", "+{Effect:SoulEaterDeathWaveDamage.AttributeFactor%}% damage to minions and mercs"] },
         }],
       },
       {
@@ -1057,7 +1057,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Spiders",
-        intro: "Spiders fight in lane for 60s. They attack minions, mercs and Structures, never Heroes.",
+        intro: "Spiders, also called Cryptcrawlers, fight in lane for 60s. They attack minions, mercs and Structures, never Heroes.",
         rows: [
           ["Basic Attack", "Double damage to minions, mercs and Structures."],
         ],
