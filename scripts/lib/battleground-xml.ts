@@ -814,3 +814,43 @@ export function unitPassives(unitBlocks: string[], sources: CatalogSource[], con
   const all = [...passives, ...weaponPassives(unitBlocks, sources, consts), ...armorPassives(unitBlocks, sources, consts)];
   return flag && !passives.some(p => p.kind === "unstoppable") ? [...all, flag] : all;
 }
+
+const validatorBlocks = (xmls: string[], id: string): Array<{ kind: string; body: string }> => {
+  const re = new RegExp(`<(CValidator\\w+)\\b[^>]*\\bid="${esc(id)}"[^>]*?(?:/>|>([\\s\\S]*?)</\\1>)`, "g");
+  return xmls.flatMap(x => [...x.matchAll(re)].map(m => ({ kind: m[1]!, body: m[2] ?? "" })));
+};
+
+const firstValue = (bodies: string[], tag: string): string | undefined =>
+  bodies.map(b => b.match(new RegExp(`<${tag}\\b[^>]*\\bvalue="([^"]*)"`))?.[1]).find(v => v !== undefined);
+
+// Evaluates a target validator against a unit. Map catalogs append to a base
+// CValidatorCombine, so CombineArray entries merge across all definitions.
+// Kinds not modeled, and required unit filters, pass.
+export function unitPassesValidator(id: string, unitId: string, chain: string[], xmls: string[]): boolean {
+  const defs = validatorBlocks(xmls, id);
+  const kind = defs[0]?.kind;
+  const bodies = defs.map(d => d.body);
+  const attr = (name: string) => firstValue(chain, `Attributes index="${name}"`) === "1";
+  switch (kind) {
+    case "CValidatorCombine": {
+      const parts = [...new Set(bodies.flatMap(b => [...b.matchAll(/<CombineArray\b[^>]*\bvalue="([^"]+)"/g)].map(m => m[1]!)))];
+      const results = parts.map(p => unitPassesValidator(p, unitId, chain, xmls));
+      return firstValue(bodies, "Type") === "Or" ? results.some(Boolean) : results.every(Boolean);
+    }
+    case "CValidatorUnitType":
+      return (firstValue(bodies, "Value") === unitId) === (firstValue(bodies, "Find") !== "0");
+    case "CValidatorUnitFilters": {
+      const exclude = (firstValue(bodies, "Filters") ?? "").split(";")[1] ?? "";
+      return !exclude.split(",").filter(Boolean).some(attr);
+    }
+    case "CValidatorUnitCompareBehaviorCount": {
+      const behavior = firstValue(bodies, "Behavior");
+      const count = behavior && collectLinks(chain, "BehaviorArray").includes(behavior) ? 1 : 0;
+      const value = Number(firstValue(bodies, "Value") ?? 0);
+      const cmp = firstValue(bodies, "Compare") ?? "EQ";
+      return { EQ: count === value, NE: count !== value, GT: count > value, GE: count >= value, LT: count < value, LE: count <= value }[cmp] ?? true;
+    }
+    default:
+      return true;
+  }
+}

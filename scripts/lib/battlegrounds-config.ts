@@ -742,8 +742,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     },
     modPaths: ["infernalshrines.stormmod", "infernalshrinesdata.stormmod"],
     timers: [
-      { label: "First Shrine", sum: ["libMSHE_gv_mMDiabloShrinesShrineTimerDuration_C", "libMSHE_gv_mMDiabloShrineWarningTimerLong_C"], note: "Warning at 2:30" },
-      { label: "Next Shrine", sum: ["libMSHE_gv_mMDiabloShrinesShrineTimerDuration_C", "libMSHE_gv_mMDiabloShrineWarningTimerLong_C"], note: "After the Punisher dies. Warning 30s before" },
+      { label: "First Shrine", sum: ["libMSHE_gv_mMDiabloShrinesShrineTimerDuration_C", "libMSHE_gv_mMDiabloShrineWarningTimerLong_C"], note: "Preview at 0:30, warning at 2:30" },
+      { label: "Next Shrine", sum: ["libMSHE_gv_mMDiabloShrinesShrineTimerDuration_C", "libMSHE_gv_mMDiabloShrineWarningTimerLong_C"], note: "After the Punisher dies. Preview after 30s, warning 30s before" },
     ],
     summons: [
       {
@@ -798,7 +798,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Shrine and Punisher order",
         intro: "Each round almost always uses a different Shrine and Punisher type than the round before. Each Punisher type appears once before any type repeats.",
         rows: [
-          ["Preview", "The minimap shows the next Shrine and its Punisher type 2:30 before it activates"],
+          ["Preview", "The minimap shows the next Shrine and its Punisher type 30s after the gates open or the Punisher dies, 2:30 before it activates"],
           ["Rerolls", "Up to 15 tries for a new Shrine and type. After that a repeat can stay"],
         ],
         codeBlockSpec: {
@@ -1763,10 +1763,10 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Routes",
         intro: "Only one team has progress at a time. If the enemy pushed first, you roll it back to the middle along their route before it starts toward your end.",
         rows: [
-          ["Route A", "First route. Passes your Vision camp."],
-          ["Route C", "Second route. Passes the enemy Hard camp."],
-          ["Route B", "Third route. Passes the enemy Turret camp. The shortest route."],
-          ["After a delivery", "Progress resets for both teams. Only the delivering team moves to its next route. After Route B it goes back to Route A."],
+          ["Route A", "First route. Passes the top Recon camp for the left side and the bottom Recon camp for the right side."],
+          ["Route B", "Second route. Passes the enemy Hard camp."],
+          ["Route C", "Third route. Passes the enemy Turret camp. The shortest route."],
+          ["After a delivery", "Progress resets for both teams. Only the delivering team moves to its next route. After Route C it goes back to Route A."],
         ],
         codeBlockSpec: {
           galaxyFile: MHMU,

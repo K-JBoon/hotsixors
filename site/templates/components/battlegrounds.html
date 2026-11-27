@@ -57,7 +57,7 @@
       <td>Spawn</td>
       <td colspan="6" class="bg-unit-note bg-unit-facts">
         {%- if g.firstSpawn %}<span>First spawn {{ g.firstSpawn }}</span>{% endif -%}
-        {%- if g.respawn %}<span>Respawn {{ g.respawn }} (half if fully bribed)</span>{% endif -%}
+        {%- if g.respawn %}<span>Respawn {{ g.respawn }}{% if g.bribable %} (half if fully bribed){% endif %}</span>{% endif -%}
       </td>
     </tr>
     {% endif %}

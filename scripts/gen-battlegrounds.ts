@@ -28,7 +28,7 @@ import { stripMarkup } from "./lib/gamestrings.ts";
 import { valueAt } from "../site/static/js/scaling.js";
 import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
-import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, behaviorWeapons, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain, unitPassives, areaCountValidator } from "./lib/battleground-xml.ts";
+import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, behaviorWeapons, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain, unitPassesValidator, unitPassives, areaCountValidator } from "./lib/battleground-xml.ts";
 import { passiveRows } from "./lib/battleground-passives.ts";
 import { type ConstEntry, type ScriptAmountScaling, buildConstBlock, extractGalaxyConstsTracked, galaxyChainDelay, galaxyValue, scriptAmountScaling, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
@@ -935,6 +935,8 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const files = specificFirst.flatMap(gamedataXmls);
     const catalogXmls = files.filter(f => /\/(weapon|effect)data\.xml$/.test(f)).map(fileText);
     const defining = (id: string) => files.filter(f => fileText(f).includes(`id="${id}"`) && extractUnit(fileText(f), id));
+    const texts = files.map(fileText);
+    const bribable = (id: string) => unitPassesValidator("TargetisBribable", id, unitChain(id, texts), texts);
     const rewardTypes = Object.keys(cfg.campRewards ?? {});
     const rewards = await buildEffectCards(Object.values(cfg.campRewards ?? {}), uniqueModPaths, allConsts);
 
@@ -974,6 +976,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         ...(rewardIndex >= 0 ? { reward: rewards[rewardIndex] } : {}),
         ...(camp.firstSpawn !== undefined ? { firstSpawn: clock(camp.firstSpawn) } : {}),
         ...(camp.respawn !== undefined ? { respawn: clock(camp.respawn) } : {}),
+        ...(camp.respawn !== undefined && camp.defenders.every(d => bribable(d.type)) && { bribable: true }),
         ...(xpParts.some(p => p.value || p.brackets.length) && { xp: sumScaled(xpParts) }),
       });
     }
