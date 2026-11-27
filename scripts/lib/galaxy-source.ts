@@ -61,6 +61,16 @@ const threshold = (re: RegExp) => (cond: string): number | null => {
 const below = threshold(/^\w+ < (\d+)$/);
 const atLeast = threshold(/^\w+ >= (\d+)$/);
 
+const firstRunSkip = (b: IfBlock): boolean => {
+  const flag = /^(\w+) == false$/.exec(b.cond)?.[1];
+  return !!flag && new RegExp(`\\b${flag} = true;`).test(b.text);
+};
+
+const opensWithGates = (src: string, fn: string): boolean => {
+  const trigger = /^bool (\w+)_Func \(/m.exec(fn)?.[1];
+  return !!trigger && new RegExp(`TriggerAddEventTimer\\(${trigger}, libGame_gv_openTheGatesTimer\\)`).test(src);
+};
+
 function ifBlocks(lines: string[]): IfBlock[] {
   const stack: Array<{ cond: string | null; start: number }> = [];
   const blocks: IfBlock[] = [];
@@ -75,10 +85,11 @@ function ifBlocks(lines: string[]): IfBlock[] {
   return blocks.filter(b => !/runActions|testConds/.test(b.cond));
 }
 
-/** Tick window of the set at `line`: early `if (t < N) return` or wrapping `if (c >= N)` starts at N, a later `if (t >= N) StopTimer` ends at N. */
-function guardWindow(blocks: IfBlock[], line: number): Pick<ScriptAmountScaling, "fromMinute" | "toMinute" | "unknownGuards"> {
+/** Tick window of the set at `line`: early `if (t < N) return` or wrapping `if (c >= N)` starts at N, a later `if (t >= N) StopTimer` ends at N. A first-run flag skip starts at 1 when the trigger also fires at gates open. */
+function guardWindow(blocks: IfBlock[], line: number, gatesOpen: boolean): Pick<ScriptAmountScaling, "fromMinute" | "toMinute" | "unknownGuards"> {
+  const early = (b: IfBlock): number | null => below(b.cond) ?? (gatesOpen && firstRunSkip(b) ? 1 : null);
   const starts = [
-    ...blocks.filter(b => b.end < line && /\breturn\b/.test(b.text)).map(b => [b.cond, below(b.cond)] as const),
+    ...blocks.filter(b => b.end < line && /\breturn\b/.test(b.text)).map(b => [b.cond, early(b)] as const),
     ...blocks.filter(b => b.start < line && line < b.end).map(b => [b.cond, atLeast(b.cond)] as const),
   ];
   const stops = blocks.filter(b => b.start > line && /StopTimer/.test(b.text)).map(b => [b.cond, atLeast(b.cond)] as const);
@@ -100,7 +111,7 @@ export function scriptAmountScaling(src: string): Map<string, ScriptAmountScalin
       if (!m || found.has(m[1])) return;
       const op = m[2] as "+" | "*";
       const name = op === "*" ? new RegExp(`\\b${m[3]} = \\(1\\.0 \\+ (\\w+)\\);`).exec(fn)?.[1] ?? m[3] : m[3];
-      found.set(m[1], { op, name, ...guardWindow(blocks, i) });
+      found.set(m[1], { op, name, ...guardWindow(blocks, i, opensWithGates(src, fn)) });
     });
   }
   return found;
