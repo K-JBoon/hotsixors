@@ -58,7 +58,7 @@ interface BattlegroundData {
   franchise: string;
   description: string;
   objectives: Array<{ title: string; description: string }>;
-  loop: { summary: string };
+  loop: { intro: string };
   mechanics: Array<{ title: string; intro?: string; rows: Array<{ label: string; value: string }> }>;
   timers: Array<{ label: string }>;
 }
@@ -227,7 +227,7 @@ async function battlegroundEntries(entries: SearchEntry[]): Promise<void> {
       text: [
         bg.franchise,
         ...bg.objectives.map((objective) => `${objective.title} ${objective.description}`),
-        bg.loop.summary,
+        bg.loop.intro,
         ...bg.mechanics.map((mechanic) =>
           [mechanic.title, mechanic.intro ?? "", ...mechanic.rows.map((row) => `${row.label} ${row.value}`)].join(" "),
         ),

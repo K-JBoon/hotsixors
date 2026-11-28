@@ -31,7 +31,6 @@
     <aside class="panel guide-sidebar" aria-label="Battleground navigation">
       <nav class="guide-sidebar__toc" aria-label="Table of contents">
         <ul>
-          <li><a href="#objective">Objective</a></li>
           {% if bg.mechanics %}
           <li><a href="#mechanics">Mechanics</a>
             <ul>
@@ -58,10 +57,7 @@
     <div class="bg-body">
       <div class="bg-top">
         <div class="bg-top__main">
-          <section class="bg-group" id="objective">
-            <h2>Objective</h2>
-            <p class="bg-summary">{{<prose.lines text={bg.loop.summary} />}}</p>
-          </section>
+          <p class="bg-summary">{{<prose.lines text={bg.loop.intro} />}}</p>
 
           {% if bg.mechanics %}
           <section class="bg-group" id="mechanics">
@@ -138,6 +134,7 @@
         {% if bg.camps %}
         <section class="bg-group" id="camps">
           <h2>Mercenary camps</h2>
+          <p class="bg-mechanic-desc">{{ bg.loop.camps }}</p>
           {{<battlegrounds.unit_table groups={bg.camps} abilities={bg.campAbilities} sc={bg.abilityXml} />}}
         </section>
         {% endif %}

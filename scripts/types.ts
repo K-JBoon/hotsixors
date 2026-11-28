@@ -452,7 +452,8 @@ export interface BattlegroundMechanic {
 }
 
 export interface BattlegroundLoop {
-  summary: string;
+  intro: string;
+  camps: string;
 }
 
 export interface BattlegroundObjective {
