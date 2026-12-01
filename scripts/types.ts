@@ -403,7 +403,7 @@ export interface BattlegroundSummon {
   /** m:ss after the gates open. */
   firstSpawn?: string;
   respawn?: string;
-  bribable?: boolean;
+  respawnBribed?: string;
   /** Summed defender KillXP. */
   xp?: ScaledNumber;
 }

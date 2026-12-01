@@ -976,7 +976,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         ...(rewardIndex >= 0 ? { reward: rewards[rewardIndex] } : {}),
         ...(camp.firstSpawn !== undefined ? { firstSpawn: clock(camp.firstSpawn) } : {}),
         ...(camp.respawn !== undefined ? { respawn: clock(camp.respawn) } : {}),
-        ...(camp.respawn !== undefined && camp.defenders.every(d => bribable(d.type)) && { bribable: true }),
+        ...(camp.respawn !== undefined && camp.defenders.every(d => bribable(d.type)) && { respawnBribed: clock(camp.respawn / 2) }),
         ...(xpParts.some(p => p.value || p.brackets.length) && { xp: sumScaled(xpParts) }),
       });
     }
@@ -1151,10 +1151,10 @@ async function watchtowerMechanic(): Promise<BattlegroundMechanic> {
   return {
     title: "Watchtowers",
     id: "mechanic-watchtowers",
-    intro: "Stand next to a Watchtower to capture it.",
+    intro: "Stand on a Watchtower to capture it.",
     rows: [
       { label: "Capture", value: `${v("libCore_gv_data_WatchTower_CaptureTime_C")}s within radius ${v("libCore_gv_data_WatchTower_CaptureRadius_C")}` },
-      { label: "Turns neutral", value: `${start + decay}s after capture (starts at ${start}s, takes ${decay}s)` },
+      { label: "Turns neutral", value: `${start + decay}s after capture` },
     ],
   };
 }

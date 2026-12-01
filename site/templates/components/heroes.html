@@ -291,10 +291,10 @@
 {% endif %}
 {% endcomponent heroes.ability_chips %}
 
-{% component heroes.ability_card(ab, sc, show_stats=false) %}
+{% component heroes.ability_card(ab, sc, show_stats=false, anchor="") %}
 {% set st = ab.stats | default(value=false) %}
 {% set sc_entry = sc | get(key=ab.nameId, default=false) %}
-<div class="card ability-card ability-card--hero" id="ability-{{ ab.nameId }}">
+<div class="card ability-card ability-card--hero" id="{% if anchor %}{{ anchor }}{% else %}ability-{{ ab.nameId }}{% endif %}">
   <div class="ability-card__header">
     {{<images.optimized path={'images/abilitytalents/' ~ ab.icon} class="ability-card__icon" alt="" width={44} height={44} op="fill" display_width={44} display_height={44} loading="lazy" />}}
     <div class="ability-card__title">

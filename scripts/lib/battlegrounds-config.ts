@@ -233,7 +233,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Devastate Forts", description: "Rally to your immortal as he wreaks havoc on the enemy's forts!", image: "battlefield-of-eternity-3.jpg" },
     ],
     loop: {
-      intro: "On Battlefield of Eternity, the angel Ilarian and the demon Beleth fight in the middle of the map, between the two lanes. Each team sides with one of them.\n\nWhen the Immortals spawn, both teams try to kill the enemy Immortal first. The one left standing pushes a lane, with its leftover Health as a Shield.",
+      intro: "On Battlefield of Eternity, the angel Ilarian and the demon Beleth duel in the middle of the map. Each team has one of them on its side.\n\nWhen the Immortals spawn, both teams race to kill the enemy Immortal. The winner pushes a lane, and its leftover Health becomes a Shield.",
       camps: CAMPS_GONE,
     },
     modPaths: ["battlefieldofeternity.stormmod", "heavenhell.stormmod"],
@@ -305,7 +305,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "The duel",
-        intro: "The angel Ilarian fights for the team with the Heaven base. The demon Beleth fights for the team with the Hell base. They fight in a small arena in the middle. When one drops to 50% Health, both stop, become untargetable and fly to new spots. The fight starts again 11s later. The first duel starts south and north, then moves east and west. In later duels both sets of spots are random, but the second set is never the same as the first. The winning team gets 2 Regen Globes in the middle.",
+        intro: "Ilarian (angel) fights for the Heaven base team, Beleth (demon) for the Hell base team. They duel in a small arena in the middle. When one drops to 50% Health, both stop, become untargetable and fly to new spots. The fight starts again 11s later. The first duel starts south and north, then moves east and west. In later duels both sets of spots are random, but the second set is never the same as the first. The winning team gets 2 Regen Globes in the middle.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: BOE,
@@ -315,7 +315,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Leftover Health becomes a Shield",
-        intro: "The pushing Immortal has full Health and a Shield. The Shield is the winner's Health % at the end of the duel, times the pusher's max Health. A winner at 60% Health gives a Shield of 60% of the pusher's max Health.",
+        intro: "The pushing Immortal has full Health and a Shield. The Shield is the winner's Health % at the end of the duel, times the pusher's max Health. E.g. a winner at 60% Health gives a 60% Shield.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: BOE,
@@ -328,8 +328,8 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         intro: "Both teams get the same total duel XP. The losing team gets it in two parts.",
         rows: [
           ["Total", "750 + 35 per minute of game time"],
-          ["Winning team", "All of it when the losing Immortal dies, to Heroes nearby"],
-          ["Losing team", "The % Health the winning Immortal lost, right away. The rest when they kill the pusher."],
+          ["Winning team", "All of it when the losing Immortal dies"],
+          ["Losing team", "The % Health the winning Immortal lost, right away. The rest when they kill the pushing Immortal."],
         ],
         codeBlockSpec: {
           galaxyFile: BOE,
@@ -360,7 +360,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Bombard your Enemies", description: "After receiving enough Doubloons from your Team, Blackheart will bombard your Enemy's forts!", image: "blackhearts-bay-3.jpg" },
     ],
     loop: {
-      intro: "On Blackheart's Bay, the ghost pirate Blackheart fires his cannons at whichever team pays him. Doubloons come from chests, skeleton camps, merc camps and enemy Heroes.\n\nIf you die, you drop half your doubloons and anyone can pick them up. Each bombardment costs a bit more than the last.",
+      intro: "On Blackheart's Bay, you pay the ghost pirate Blackheart in doubloons and he fires his cannons at the enemy team. You get doubloons from chests, skeleton camps, merc camps and enemy Heroes.\n\nIf you die, you drop half your doubloons and either team can pick them up. Each bombardment costs more than the last.",
       camps: CAMPS_STAY,
     },
     modPaths: ["blackheartsbay.stormmod"],
@@ -396,7 +396,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Turn-in and cost",
-        intro: "A bombardment costs 8 doubloons, +2 after each of your team's bombardments. You can turn in over several trips. The ship takes only what is still needed, and you keep the rest. You can't turn in while the ship fires.",
+        intro: "A bombardment costs 8 doubloons, +2 after each of your team's bombardments. You can pay in parts. Blackheart only takes what's still needed, and you keep the rest. You can't turn in while the ship fires.",
         rows: [],
         channel: "CaptureMacGuffin",
         codeBlockSpec: {
@@ -452,7 +452,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Cursed Forts and Minions", description: "Cursed Forts will not attack, and cursed Minions are reduced to 1 Health.", image: "cursed-hollow-3.jpg" },
     ],
     loop: {
-      intro: "On Cursed Hollow, the Raven Lord drops Tributes around the map. Channel a Tribute to collect it for your team.\n\nThe first team to collect three Tributes curses the other team. While the curse lasts, their Towers, Forts and Keeps stop shooting and their lane minions drop to 1 Health.",
+      intro: "On Cursed Hollow, the Raven Lord drops Tributes around the map. Channel a Tribute to collect it for your team.\n\nThe first team to collect three Tributes curses the other team. During the curse, their Towers, Forts and Keeps stop shooting and their lane minions drop to 1 Health.",
       camps: CAMPS_STAY,
     },
     modPaths: ["cursedhollow.stormmod"],
@@ -503,7 +503,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Tribute count",
-        intro: "After a Curse, only the cursing team's count resets. If your team has 2, you need only 1 more next round. Each Tribute also gives your team 1 Regen Globe.",
+        intro: "After a Curse, only the cursing team's count resets, e.g. if your team has 2, you need 1 more next round. Each Tribute also gives your team 1 Regen Globe.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: MAPM,
@@ -524,7 +524,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Garden Terrors", description: "Garden Terrors disable enemy towers and forts, so fight alongside them!", image: "garden-of-terror-3.jpg" },
     ],
     loop: {
-      intro: "On Garden of Terror, Queen Nightshade plants Seeds around the map, each one guarded by Shamblers. Kill the Shamblers and channel the Seed to collect it.\n\nThe first team to collect three Seeds gets three Garden Terrors, one in each lane. They push toward the enemy Core and can disable enemy Structures for a while.",
+      intro: "On Garden of Terror, Queen Nightshade plants Seeds around the map, each guarded by Shamblers. Kill the Shamblers, then channel the Seed to collect it.\n\nThe first team to collect three Seeds gets a Garden Terror in each lane. Terrors push toward the enemy Core and use Overgrowth to disable enemy Structures.",
       camps: CAMPS_GONE,
     },
     modPaths: ["gardenofterror.stormmod", "gardenofterrordata.stormmod"],
@@ -589,7 +589,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Seed spawns",
-        intro: "6 spots. The first Seed spawns in one of the 2 bottom corners. The next Seed always spawns on the opposite side of the last one. A Seed never uses a recent spot, and never spawns in the same half, top or bottom, 3 times in a row.",
+        intro: "6 spots. The first Seed spawns in one of the 2 bottom corners. The next Seed always spawns on the opposite side of the last one. A Seed never uses a recent spot, and never spawns in the same half (top or bottom) 3 times in a row.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: GRDN,
@@ -640,7 +640,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Unleash the Golems", description: "After the Army has been defeated, the Golems will arise for both teams! The more Skulls your team collects, the stronger your Golem!", image: "haunted-mines-3.jpg" },
     ],
     loop: {
-      intro: "On Haunted Mines, the mines under the map open on a timer. They fill with undead, and each one your team kills drops skulls.\n\nWhen the mines close, both teams get a Grave Golem that pushes a lane. The team with more skulls gets the stronger Golem.",
+      intro: "On Haunted Mines, the mines under the map open on a timer. They're full of undead, and each one your team kills drops skulls.\n\nWhen the objective ends, each team gets a Grave Golem that pushes a lane. Each skull your team collected makes your Golem stronger.",
       camps: CAMPS_STAY,
     },
     modPaths: ["hauntedmines.stormmod"],
@@ -748,7 +748,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Beware the Punisher", description: "Punishers have one of three devastating powers. Be careful, they focus on attacking Heroes above all else.", image: "infernal-shrines-3.jpg" },
     ],
     loop: {
-      intro: "On Infernal Shrines, one of three Shrines activates each round. Channel it to start the fight, and Guardians spawn around it.\n\nThe first team to kill enough Guardians summons a Punisher in the lane closest to the Shrine. It comes in three types, Arcane, Frozen and Mortar, and it goes after Heroes as well as Structures.",
+      intro: "On Infernal Shrines, one of three Shrines activates each round. Channel it to start the objective, and Guardians spawn around it.\n\nThe first team to kill enough Guardians summons a Punisher in the lane closest to the Shrine. There are three types (Arcane, Frozen and Mortar). Their abilities also hit Heroes.",
       camps: CAMPS_STAY,
     },
     modPaths: ["infernalshrines.stormmod", "infernalshrinesdata.stormmod"],
@@ -821,7 +821,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Guardians",
-        intro: "Channel the Shrine to start the objective. Then kill Guardians. The first team to 40 kills wins the objective.",
+        intro: "Channel the Shrine to start the objective, then kill Guardians. The first team to 40 kills wins.",
         rows: [
           ["Guardians up at once", "10"],
           ["Spawn", "One every 0.15s until 10 are up"],
@@ -859,7 +859,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Defend the Temples", description: "Guardians will try to wrest control of their Temples from your team. Hold them off to keep the Temple's power for yourselves!", image: "sky-temple-3.jpg" },
     ],
     loop: {
-      intro: "On Sky Temple, one or two Temples activate each round. Stand in a Temple to capture it, and it fires at enemy Structures while your team holds it.\n\nTemple Guardians spawn to take the Temple back.",
+      intro: "On Sky Temple, one or two Temples activate each round. Stand on a Temple to capture it. While your team holds it, it fires at enemy Structures.\n\nTemple Guardians spawn and attack both teams.",
       camps: CAMPS_STAY,
     },
     modPaths: ["skytemple.stormmod", "skytempledata.stormmod"],
@@ -910,7 +910,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Temple capture",
-        intro: "A Temple fires while your team holds it. Stand on an enemy Temple for 2s to turn it neutral. A neutral Temple does not fire. After 40 shots, the last 5 fire on their own. The Temple can't be attacked.",
+        intro: "A Temple fires while your team holds it. Stand on an enemy Temple for 2s to turn it neutral (neutral Temples don't fire). After 40 shots, the last 5 fire on their own. Temples can't be attacked.",
         rows: [
           ["Shot", "Hits one Structure at a time. Only hits Structures. Never targets walls or Healing Fountains."],
           ["Contested", "With Heroes of both teams on it, the Temple turns neutral over 2s. It fires once per second until then."],
@@ -977,7 +977,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Summon Webweavers", description: "Whichever team turns in enough Gems first will unleash the Webweavers to destroy their enemy's defenses.", image: "tomb-of-the-spider-queen-3.jpg" },
     ],
     loop: {
-      intro: "On Tomb of the Spider Queen, enemy ranged minions and Heroes drop Gems when they die. Carried Gems drop when you die, so they only count once you turn them in at an Altar.\n\nWhen your team turns in enough Gems, three Webweavers spawn, one in each lane. Each summon raises the number of Gems your team needs for the next one.",
+      intro: "On Tomb of the Spider Queen, enemy ranged minions and Heroes drop Gems when they die. Gems only count once you turn them in at an Altar. If you die first, you drop them.\n\nWhen your team turns in enough Gems, three Webweavers spawn, one in each lane. Each summon raises the Gem cost of the next one.",
       camps: CAMPS_GONE,
     },
     modPaths: ["tombofthespiderqueen.stormmod"],
@@ -1089,7 +1089,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Claim Bell Towers", description: "Destroy your enemy's Towers to bring them under your team's control. The more Towers you have, the more damage an altar will do.", image: "towers-of-doom-3.jpg" },
     ],
     loop: {
-      intro: "On Towers of Doom, Heroes can't attack the enemy Core. Bell Towers take the place of Forts, and Altars rise around the map. Capture an Altar and your Bell Towers fire at the enemy Core.\n\nDestroy an enemy Bell Tower and it switches to your side, so the more you hold, the harder your Altar shots hit. Sappers and the Headless Horseman can also damage the Core.",
+      intro: "On Towers of Doom, Heroes can't attack the enemy Core. Bell Towers take the place of Forts, and Altars rise around the map. Capture an Altar and your Bell Towers fire at the enemy Core.\n\nDestroy an enemy Bell Tower and it switches to your side. Each Bell Tower you hold adds to your Altar shots. Sappers and the Headless Horseman also damage the Core.",
       camps: CAMPS_STAY,
     },
     modPaths: ["towersofdoom.stormmod"],
@@ -1226,7 +1226,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Destroy Everything", description: "The Protector's abilities deal incredible damage to structures and Heroes alike. Use it to lay waste to your enemy.", image: "volskaya-foundry-3.jpg" },
     ],
     loop: {
-      intro: "On Volskaya Foundry, a Capture Point activates each round. Capture it and your team gets the Triglav Protector, a giant mech with two seats.\n\nOne Hero can drive it alone. With a second Hero inside, one drives and the other shoots.",
+      intro: "On Volskaya Foundry, a Capture Point activates each round. Capture it and your team gets the Triglav Protector, a giant two-seat mech.\n\nOne Hero can drive it alone. If a second Hero gets in, one drives and the other shoots.",
       camps: CAMPS_GONE,
     },
     modPaths: ["volskayamechanics.stormmod", "volskayadata.stormmod"],
@@ -1304,7 +1304,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Capture Point",
-        intro: "Capture progress never goes down. Control of the point can change. If the enemy contests the point at 99%, the capture goes to overtime.",
+        intro: "Capture progress never goes down, but control of the point can change. If the enemy contests the point at 99%, the capture goes to overtime.",
         rows: [
           ["Take control", "Stand on the point alone for 3s"],
           ["Capture", "Hold control for 45s total"],
@@ -1332,7 +1332,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Pilot and gunner",
-        intro: "The first Hero in drives and the second shoots. Swap moves a Hero to the empty seat and has a 10s cooldown. Two Heroes can't trade seats. When the pilot leaves, the next Hero into the empty pilot seat becomes the pilot.",
+        intro: "The first Hero in drives and the second shoots. Swap moves a Hero to the empty seat and has a 10s cooldown. Two Heroes can't trade seats. If the pilot leaves, the next Hero who gets in takes the pilot seat.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: VLSK,
@@ -1371,7 +1371,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Call Down the Thunder", description: "Launch Nukes to devastate the enemy team's fortifications.", image: "warhead-junction-3.jpg" },
     ],
     loop: {
-      intro: "On Warhead Junction, Warheads spawn across the map in waves. Pick one up and you get a Nuke to fire at enemy Structures.\n\nIf you die before you fire it, you drop the Warhead.",
+      intro: "On Warhead Junction, Warheads spawn across the map in waves. Pick one up to get a Nuke you can fire at enemy Structures.\n\nIf you die before you fire it, you drop the Warhead.",
       camps: CAMPS_STAY,
     },
     modPaths: ["warheadjunction.stormmod", "warheadjunctiondata.stormmod"],
@@ -1428,7 +1428,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Warhead pickup",
-        intro: "When a Hero picks up a Warhead, a Regeneration Globe for their team spawns where the Warhead was.",
+        intro: "When a Hero picks up a Warhead, a Regen Globe for their team spawns where the Warhead was.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: MSC2,
@@ -1438,7 +1438,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Sewage Tunnel",
-        intro: "One Sewage Tunnel links the middle of the map on the top side to the middle on the bottom side. It works both ways for both teams. It opens a few seconds after the gates open.",
+        intro: "A Sewage Tunnel links the top middle of the map to the bottom middle. Both teams can use it, in both directions. It opens a few seconds after the gates open.",
         rows: [],
         channel: "CaptureMacGuffinTwo",
         codeBlockSpec: {
@@ -1460,7 +1460,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Generals", description: "Each team’s Core has been replaced by a General who fights against attacking enemies. Destroying a Keep reduces the General’s Armor.", image: "alterac-pass-3.jpg" },
     ],
     loop: {
-      intro: "On Alterac Pass, the teams' Cores have been replaced by Vanndar Stormpike for the Alliance and Drek'Thar for the Horde. Unlike a normal Core, a General fights anyone who comes close, and it has extra Armor for each lane where its team still has a Fort or Keep.\n\nThe objective is the enemy's Prison Camp. Capture it and hold it until your timer runs out, while the enemy tries to take it back. The first team to finish frees three Cavalry, one per lane. They push toward the enemy General and make nearby allied Heroes faster and stronger.",
+      intro: "On Alterac Pass, each team's Core is a General: Vanndar Stormpike for the Alliance, Drek'Thar for the Horde. A General attacks anyone who gets close, and has extra Armor for each lane where its team still has a Fort or Keep.\n\nThe objective is the enemy Prison Camp. Capture it and hold it until your timer runs out. The first team to finish frees three Cavalry, one per lane. They push toward the enemy General and make allied Heroes near them faster and stronger.",
       camps: CAMPS_GONE,
     },
     modPaths: ["alteracpass.stormmod"],
@@ -1605,7 +1605,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Devastate Enemy Forts", description: "Use the Dragon's immense power to level enemy Forts!", image: "dragon-shire-3.jpg" },
     ],
     loop: {
-      intro: "On Dragon Shire, the Dragon Knight sleeps in a statue in the middle of the map. To wake it, your team has to hold both the top and bottom Shrines at the same time. Then one Hero channels the statue and becomes the Dragon Knight.\n\nIt breaks Structures fast and kicks enemy Heroes out of the way. Shrines stay yours until the enemy captures them.",
+      intro: "On Dragon Shire, the Dragon Knight sleeps in a statue in the middle of the map. Hold the top and bottom Shrines at the same time to wake it, then channel the statue to become the Dragon Knight.\n\nIt hits Structures hard and can knock enemy Heroes far back. Shrines stay yours until the enemy captures them.",
       camps: CAMPS_GONE,
     },
     modPaths: ["dragonshire.stormmod"],
@@ -1658,7 +1658,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Holding both Shrines",
-        intro: "Shrines don't decay. Your team loses a Shrine only when the enemy captures it. While an enemy Hero stands on the circle, the bar stops. If the enemy takes a Shrine during the channel, the statue locks again.",
+        intro: "Shrines don't decay. You only lose one when the enemy captures it. The capture bar stops while an enemy Hero stands on the circle. If the enemy takes a Shrine during the channel, the statue locks again.",
         rows: [
           ["Capture neutral Shrine", "4s"],
           ["Capture enemy Shrine", "8s"],
@@ -1684,7 +1684,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Bombard your Enemy", description: "Once a team escorts the payload to its destination, it will fire upon the enemy’s forts!", image: "hanamura-temple-3.jpg" },
     ],
     loop: {
-      intro: "On Hanamura Temple, a payload spawns in the middle of the map. Stand next to it to move it toward your team's destination, while the enemy tries to move it toward theirs.\n\nWhen it arrives, it fires at enemy Structures. Two merc camps work differently: one gives your team a Turret item, the other gives vision.",
+      intro: "On Hanamura Temple, a payload spawns in the middle of the map. Stand next to it to push it toward your team's destination. The enemy pushes it the other way.\n\nWhen it arrives, it fires at enemy Structures. Two merc camps work differently: one gives your team a Turret item, the other gives vision.",
       camps: CAMPS_STAY,
     },
     modPaths: ["hanamura.stormmod"],
@@ -1723,7 +1723,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
     mechanics: [
       {
         title: "Payload escort",
-        intro: "With no allied Heroes near it, the payload stops. The payload can't be attacked.",
+        intro: "The payload stops when no allied Hero is near it. It can't be attacked.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: NPLD,
@@ -1820,7 +1820,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       { title: "Zerg Rush", description: "Hold out against the enemy\u2019s Zerg while helping yours. The Zerg will attack Heroes, so engage cautiously.", image: "braxis-holdout-3.jpg" },
     ],
     loop: {
-      intro: "On Braxis Holdout, two beacons activate, one at the top and one at the bottom. Hold both and your team's Holding Cell fills with Zerg.\n\nWhen one cell is full, both cells open and each team's Zerg attack the other base. A fuller cell sends a bigger wave.",
+      intro: "On Braxis Holdout, two beacons activate, one top and one bottom. Hold both and your team's Holding Cell fills with Zerg.\n\nWhen either cell is full, both cells open and each team's Zerg attack the other base. Wave size depends on how full each cell is.",
       camps: CAMPS_GONE,
     },
     modPaths: ["braxisholdout.stormmod", "braxisholdoutdata.stormmod"],
@@ -1873,7 +1873,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
       },
       {
         title: "Holding Cells",
-        intro: "A cell charges 2% every 0.75s, 37.5s from 0 to 100%. Your charge stays when your team loses the beacons. Both cells open when either reaches 100%. A team at 40% gets a wave sized for 40%.",
+        intro: "A cell charges 2% every 0.75s, 37.5s from 0 to 100%. Your charge stays if your team loses the beacons. Both cells open when either reaches 100%, and each team gets a wave sized to its own charge.",
         rows: [],
         codeBlockSpec: {
           galaxyFile: SCHO,
