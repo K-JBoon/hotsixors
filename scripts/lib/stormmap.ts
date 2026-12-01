@@ -2,8 +2,10 @@
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { inflateSync } from "node:zlib";
 
-import { GAMEDATA_DIR } from "./paths.ts";
+import { MPQArchive as DepotArchive } from "../../site/static/replay/mpq.js";
+import { DEPOTCACHE_DIR, GAMEDATA_DIR, slugify } from "./paths.ts";
 
 export interface MPQArchive {
   readFile(name: string): Uint8Array | null;
@@ -56,6 +58,35 @@ export function depotArchives(dir: string, out: string[] = []): string[] {
   }
   return out;
 }
+
+export function openArchive(file: string): MPQArchive | null {
+  const buf = readFileSync(file);
+  try {
+    return new DepotArchive(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), {
+      inflate: (d: Uint8Array) => inflateSync(d),
+    });
+  } catch {
+    return null;
+  }
+}
+
+let mapsBySlug: Map<string, MPQArchive> | null = null;
+
+/** The packaged battleground map whose English title slugifies to `slug`. */
+export function mapArchive(slug: string): MPQArchive | null {
+  mapsBySlug ??= new Map(
+    depotArchives(DEPOTCACHE_DIR).flatMap((file) => {
+      const archive = openArchive(file);
+      const name = archive && readMember(archive, "MapInfo") ? localizedMapNames(archive)[0] : undefined;
+      return name ? [[slugify(name), archive!] as const] : [];
+    })
+  );
+  return mapsBySlug.get(slug) ?? null;
+}
+
+/** A catalog the map file layers over its mods, e.g. "EffectData.xml". */
+export const mapCatalog = (archive: MPQArchive, file: string) =>
+  readText(archive, `Base.StormData\\GameData\\${file}`);
 
 // ------------------------------------------------------------ map titles
 

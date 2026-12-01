@@ -135,6 +135,8 @@ interface MechanicSpec {
   rows: [string, string][];
   /** CEffectCreatePersistent of a map channel; adds time and interrupt rows. */
   channel?: string;
+  /** Shared-lib function whose CatalogFieldValueSet calls on `channel` apply to this map. */
+  channelScript?: { galaxyFile: string; fn: string };
   codeBlockSpec?: MechanicCodeBlockSpec;
 }
 
@@ -490,6 +492,7 @@ export const BATTLEGROUNDS: BattlegroundConfig[] = [
         title: "Tribute channel",
         rows: [],
         channel: "CaptureMacGuffin",
+        channelScript: { galaxyFile: MAPM, fn: "libMapM_gt_MMRavenCurseInit_Func" },
       },
       {
         title: "Tribute spawns",

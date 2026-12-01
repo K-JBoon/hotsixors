@@ -27,6 +27,15 @@ export function galaxyFunctionBody(src: string, fnName: string): string | null {
   return src.slice(start.index, end === -1 ? undefined : end);
 }
 
+/** Literal per-player CatalogFieldValueSet values on one effect, by field; later calls win. Skips debug-only functions. */
+export function scriptEffectFields(srcs: string[], effect: string): Map<string, string> {
+  const re = new RegExp(`CatalogFieldValueSet\\(c_gameCatalogEffect, "${effect}", "(\\w+)(?:\\[" \\+ IntToString\\(\\d+\\) \\+ "\\])?", [^,]+, "([^"]*)"\\)`, "g");
+  return new Map(srcs
+    .flatMap(src => src.split(/^(?=\w+ \w+ ?\()/m))
+    .filter(fn => !fn.includes("libCore_gv_dEBUGDebuggingEnabled"))
+    .flatMap(fn => [...fn.matchAll(re)].map(m => [m[1], m[2]] as const)));
+}
+
 /**
  * `galaxyValue` scoped to one function body. An assignment whose right side is
  * another variable, as the camp initializers use, resolves against `src`.

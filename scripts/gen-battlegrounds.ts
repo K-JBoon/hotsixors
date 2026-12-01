@@ -30,7 +30,8 @@ import { LOCKOUT_COOLDOWN, copyImageIfExists } from "./lib/hero-entries.ts";
 import { readLocalizedStrings } from "./lib/hero-select-extras.ts";
 import { type CatalogSource, abilityDamage, abilityDamageEffect, arrayLinks, behaviorWeapons, buildConstMap, catalogHas, catalogNumber, catalogValue, collectLinks, damageKind, extractArmor, extractEffectStats, extractScaling, extractUnit, extractWeapons, firstNumberAttr, unitChain, unitPassesValidator, unitPassives, areaCountValidator } from "./lib/battleground-xml.ts";
 import { passiveRows } from "./lib/battleground-passives.ts";
-import { type ConstEntry, type ScriptAmountScaling, buildConstBlock, extractGalaxyConstsTracked, galaxyChainDelay, galaxyValue, scriptAmountScaling, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
+import { mapArchive, mapCatalog, readText } from "./lib/stormmap.ts";
+import { type ConstEntry, type ScriptAmountScaling, buildConstBlock, galaxyFunctionBody, scriptEffectFields, extractGalaxyConstsTracked, galaxyChainDelay, galaxyValue, scriptAmountScaling, extractPatternContext, extractTimerContext, formatSeconds, headerToImpl, sanitizeGamedataUrl } from "./lib/galaxy-source.ts";
 
 // Source filenames in heroes-images/loadingscreens, keyed by battleground slug.
 const LOADING_SCREENS: Record<string, string> = {
@@ -431,6 +432,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
   console.log(`  Processing: ${cfg.name}`);
 
   const allConsts = new Map<string, ConstEntry>();
+  const scriptSrcs: string[] = [];
   const xmlFiles: BattlegroundXmlFile[] = [];
   // Track header files for later code blocks.
   const headerFiles: Array<{ absPath: string; name: string; src: string }> = [];
@@ -485,7 +487,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
         }
       } else if (entry.endsWith(".galaxy")) {
         const src = await readFileSafe(path.join(baseDir, entry));
-        if (src) readScaling(src, entry);
+        if (src) { readScaling(src, entry); scriptSrcs.push(src); }
         if (shouldIncludeGamedataPath(relPath)) xmlFiles.push({ label: entry, path: sanitizeGamedataUrl(relPath) });
       }
     }
@@ -612,6 +614,18 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     const v = await readFileSafe(path.join(dir, "validatordata.xml")); if (v) validatorXmls.push(v);
     const a = await readFileSafe(path.join(dir, "abildata.xml")); if (a) abilXmls.push(a);
   }
+  const mapFile = mapArchive(cfg.slug);
+  if (!mapFile) console.warn(`  WARNING: no packaged map for ${cfg.slug}`);
+  const mapLayer = (file: string, ...into: string[][]) => {
+    const xml = mapFile && mapCatalog(mapFile, file);
+    if (xml) for (const xmls of into) xmls.unshift(xml);
+  };
+  mapLayer("UnitData.xml", unitXmls, armorXmls);
+  mapLayer("WeaponData.xml", weaponXmls);
+  mapLayer("EffectData.xml", effectXmls);
+  mapLayer("BehaviorData.xml", behaviorXmls);
+  mapLayer("ValidatorData.xml", validatorXmls);
+  mapLayer("AbilData.xml", abilXmls);
   const baseUnit = await readFileSafe(path.join(HEROES_GAMEDATA_DIR, "unitdata.xml"));
   if (baseUnit) { unitXmls.push(baseUnit); armorXmls.push(baseUnit); }
   // Some battlegrounds keep their unit definitions in non-standard XMLs
@@ -665,11 +679,16 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
     return [...(m[2] ?? "").matchAll(/<CombineArray value="([^"]+)"/g)].flatMap(c => validatorLeaves(c[1]));
   };
 
-  const channelRows = (effect: string): [string, string][] => {
-    const leaves = validatorLeaves(catalogValue(effectXmls, "CEffect", effect, "PeriodicValidator") ?? "");
+  const mapScript = mapFile && readText(mapFile, "MapScript.galaxy");
+  const channelRows = (effect: string, script?: { galaxyFile: string; fn: string }): [string, string][] => {
+    const shared = script && galaxyFunctionBody(readFileSync(path.join(GAMEDATA_DIR, script.galaxyFile), "utf8"), script.fn);
+    if (script && !shared) console.warn(`  WARNING: ${script.fn} not found in ${script.galaxyFile}`);
+    const sets = scriptEffectFields([...scriptSrcs, mapScript ?? "", shared ?? ""], effect);
+    const field = (tag: string) => sets.get(tag) ?? catalogValue(effectXmls, "CEffect", effect, tag);
+    const leaves = validatorLeaves(field("PeriodicValidator") ?? "");
     const breaks = (yes: boolean) => yes ? "Interrupts it" : "Does not interrupt it";
     return [
-      ["Channel", `{Persistent:${effect}}s`],
+      ["Channel", `${+(Number(field("PeriodCount")) * Number(field("PeriodicPeriodArray"))).toFixed(4)}s`],
       ["Taking damage", breaks(leaves.some(l => l.kind === "CValidatorUnitCompareDamageTakenTime"))],
       ["Moving", breaks(leaves.some(l => l.id === "CasterIsStationary"))],
     ];
@@ -1024,7 +1043,7 @@ async function processMap(cfg: BattlegroundConfig, abilityIndex: Map<string, { n
       title: ms.title,
       id: `mechanic-${slugify(ms.title)}`,
       intro: ms.intro,
-      rows: [...ms.rows, ...(ms.channel ? channelRows(ms.channel) : [])].map(([label, value]) => ({ label, value: fillCatalogText(value, ms.title) })),
+      rows: [...ms.rows, ...(ms.channel ? channelRows(ms.channel, ms.channelScript) : [])].map(([label, value]) => ({ label, value: fillCatalogText(value, ms.title) })),
       codeBlock,
     });
   }
