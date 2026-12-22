@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from '/nexus-vendor/postprocessing/Pass.js';
 
-// The game's bloom: a 4x4 box downscale, a bright pass that keeps what lies
-// above the threshold, a separable gaussian, all added back onto the HDR frame
-// ahead of the tone map.
+// The game's bloom: box downscales, a hue-preserving bright pass above the
+// threshold, and two separable gaussian scales (1/4 and 1/8) added back onto
+// the HDR frame ahead of the tone map.
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -26,14 +26,18 @@ const shrink = () => new THREE.ShaderMaterial({
         texture2D( source, vUv + texel * vec2( 1.0, -1.0 ) ).rgb +
         texture2D( source, vUv + texel * vec2( -1.0, 1.0 ) ).rgb +
         texture2D( source, vUv + texel * vec2( 1.0, 1.0 ) ).rgb );
-      gl_FragColor = vec4( max( c - threshold, 0.0 ), 1.0 );
+      if ( threshold > 0.0 ) {
+        float peak = max( c.r, max( c.g, c.b ) );
+        c *= max( peak - threshold, 0.0 ) / max( peak, 1e-4 );
+      }
+      gl_FragColor = vec4( c, 1.0 );
     }
   `,
   depthTest: false,
   depthWrite: false,
 });
 
-// Nine taps along one axis, sigma of two texels at quarter size.
+// Nine taps along one axis, sigma of two texels.
 const WEIGHTS = [0.2042, 0.1802, 0.1238, 0.0663, 0.0276];
 
 const blur = () => new THREE.ShaderMaterial({
@@ -58,13 +62,15 @@ const blur = () => new THREE.ShaderMaterial({
 });
 
 const add = () => new THREE.ShaderMaterial({
-  uniforms: { source: { value: null } },
+  uniforms: { source: { value: null }, wide: { value: null } },
   vertexShader: VERTEX,
   fragmentShader: /* glsl */ `
     uniform sampler2D source;
+    uniform sampler2D wide;
     varying vec2 vUv;
     void main() {
-      gl_FragColor = vec4( texture2D( source, vUv ).rgb, 1.0 );
+      vec3 glow = texture2D( source, vUv ).rgb * 0.65 + texture2D( wide, vUv ).rgb * 0.5;
+      gl_FragColor = vec4( glow, 1.0 );
     }
   `,
   // Adds colour only, so a transparent frame keeps its alpha.
@@ -87,6 +93,8 @@ export class BloomPass extends Pass {
     this.half = target();
     this.quarter = target();
     this.spare = target();
+    this.eighth = target();
+    this.spareEighth = target();
     this.shrink = shrink();
     this.blur = blur();
     this.add = add();
@@ -97,6 +105,8 @@ export class BloomPass extends Pass {
     this.half.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1));
     this.quarter.setSize(Math.max(1, width >> 2), Math.max(1, height >> 2));
     this.spare.setSize(Math.max(1, width >> 2), Math.max(1, height >> 2));
+    this.eighth.setSize(Math.max(1, width >> 3), Math.max(1, height >> 3));
+    this.spareEighth.setSize(Math.max(1, width >> 3), Math.max(1, height >> 3));
   }
 
   draw(renderer, material, target) {
@@ -105,9 +115,19 @@ export class BloomPass extends Pass {
     this.quad.render(renderer);
   }
 
+  blurTarget(renderer, src, scratch) {
+    const b = this.blur;
+    b.uniforms.source.value = src.texture;
+    b.uniforms.step.value.set(1 / src.width, 0);
+    this.draw(renderer, b, scratch);
+    b.uniforms.source.value = scratch.texture;
+    b.uniforms.step.value.set(0, 1 / src.height);
+    this.draw(renderer, b, src);
+  }
+
   // `readBuffer` holds the HDR frame; the bloom lands back on it.
   render(renderer, writeBuffer, readBuffer) {
-    const { shrink: s, blur: b } = this;
+    const s = this.shrink;
     const autoClear = renderer.autoClear;
     renderer.autoClear = false;
 
@@ -121,20 +141,23 @@ export class BloomPass extends Pass {
     s.uniforms.threshold.value = this.threshold;
     this.draw(renderer, s, this.quarter);
 
-    b.uniforms.source.value = this.quarter.texture;
-    b.uniforms.step.value.set(1 / this.quarter.width, 0);
-    this.draw(renderer, b, this.spare);
-    b.uniforms.source.value = this.spare.texture;
-    b.uniforms.step.value.set(0, 1 / this.quarter.height);
-    this.draw(renderer, b, this.quarter);
+    this.blurTarget(renderer, this.quarter, this.spare);
+
+    s.uniforms.source.value = this.quarter.texture;
+    s.uniforms.texel.value.set(0.5 / this.quarter.width, 0.5 / this.quarter.height);
+    s.uniforms.threshold.value = 0;
+    this.draw(renderer, s, this.eighth);
+
+    this.blurTarget(renderer, this.eighth, this.spareEighth);
 
     this.add.uniforms.source.value = this.quarter.texture;
+    this.add.uniforms.wide.value = this.eighth.texture;
     this.draw(renderer, this.add, readBuffer);
     renderer.autoClear = autoClear;
   }
 
   dispose() {
-    for (const t of [this.half, this.quarter, this.spare]) t.dispose();
+    for (const t of [this.half, this.quarter, this.spare, this.eighth, this.spareEighth]) t.dispose();
     for (const m of [this.shrink, this.blur, this.add]) m.dispose();
     this.quad.dispose();
   }

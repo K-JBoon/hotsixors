@@ -564,7 +564,11 @@ export function createBoardScene(nexus) {
   }
 
   function disposeVfxItem(item, group) {
-    if (item.node) group.remove(item.node);
+    if (item.node) {
+      item.vfx.mixer?.stopAllAction();
+      item.vfx.mixer?.uncacheRoot(item.node);
+      group.remove(item.node);
+    }
     for (const mesh of [...item.particles, ...item.ribbons.map((r) => r.mesh), ...item.decals]) {
       group.remove(mesh);
       mesh.geometry.dispose();
@@ -572,17 +576,23 @@ export function createBoardScene(nexus) {
     }
   }
 
-  function placeParticles(item, cast, at, travel = null) {
+  function placeParticles(item, cast, at, travel = null, local = false) {
     for (const mesh of item.particles) {
       cast.group.remove(mesh);
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
-    item.particles = item.vfx.particles({ x: at[0], y: at[1], z: at[2], r: item.pose.r }, travel);
+    const placement = local ? { x: 0, y: 0, z: 0, r: 0 } : { x: at[0], y: at[1], z: at[2], r: item.pose.r };
+    item.particles = item.vfx.particles(placement, travel);
+    item.localParticles = local;
     for (const mesh of item.particles) {
       mesh.userData.vfx = true;
       mesh.userData.particles.value = item.clock;
       mesh.frustumCulled = false;
+      if (local) {
+        mesh.position.set(at[0], at[2], -at[1]);
+        mesh.rotation.y = item.pose.r;
+      }
       cast.group.add(mesh);
     }
     onMoving(cast.group);
@@ -609,18 +619,117 @@ export function createBoardScene(nexus) {
     onMoving(cast.group);
   }
 
+  const RIBBON_VERTEX = /* glsl */ `
+    attribute float aAlong;
+    varying vec2 vUv;
+    varying float vAlong;
+    void main() {
+      vUv = uv;
+      vAlong = aAlong;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+    }
+  `;
+
+  const RIBBON_FRAGMENT = /* glsl */ `
+    uniform sampler2D uMap;
+    uniform sampler2D uAlphaMap;
+    uniform float uHasAlphaMap;
+    uniform vec3 uColour[3];
+    uniform vec3 uAlpha;
+    uniform float uMid;
+    uniform float uGain;
+    uniform vec2 uScroll;
+    uniform float uTime;
+    uniform float uPremultiply;
+    varying vec2 vUv;
+    varying float vAlong;
+
+    void main() {
+      vec2 scrolled = vUv + uScroll * uTime;
+      vec4 art = texture2D( uMap, scrolled );
+      float k = vAlong < uMid
+        ? 0.5 * vAlong / max( uMid, 1e-4 )
+        : 0.5 + 0.5 * ( vAlong - uMid ) / max( 1.0 - uMid, 1e-4 );
+      vec3 tint = k < 0.5
+        ? mix( uColour[0], uColour[1], k * 2.0 )
+        : mix( uColour[1], uColour[2], k * 2.0 - 1.0 );
+      float a = k < 0.5
+        ? mix( uAlpha.x, uAlpha.y, k * 2.0 )
+        : mix( uAlpha.y, uAlpha.z, k * 2.0 - 1.0 );
+      float mask = uHasAlphaMap > 0.5 ? texture2D( uAlphaMap, scrolled ).r : art.a;
+      float alpha = mask * a;
+      if ( alpha < 0.004 ) discard;
+      vec3 rgb = art.rgb * tint * uGain;
+      gl_FragColor = vec4( uPremultiply > 0.5 ? rgb * alpha : rgb, alpha );
+    }
+  `;
+
+  function ribbonKeys(colour) {
+    if (!Array.isArray(colour) || !colour.length) {
+      return {
+        colours: [new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1)],
+        alpha: new THREE.Vector3(1, 1, 1),
+      };
+    }
+    const keys = Array.isArray(colour[0]?.[0]) ? colour[0] : colour;
+    const at = (i) => keys[Math.min(i, keys.length - 1)] || [255, 255, 255, 255];
+    const [a, b, c] = [at(0), at(1), at(2)];
+    return {
+      colours: [a, b, c].map((k) => new THREE.Vector3(k[0] / 255, k[1] / 255, k[2] / 255)),
+      alpha: new THREE.Vector3((a[3] ?? 255) / 255, (b[3] ?? 255) / 255, (c[3] ?? 255) / 255),
+    };
+  }
+
+  function ribbonRadiusAt(radius, k) {
+    if (!Array.isArray(radius) || !radius.length) return RIBBON_WIDTH;
+    if (radius.length === 1) return radius[0] * RIBBON_WIDTH;
+    if (radius.length === 2) return (radius[0] + (radius[1] - radius[0]) * k) * RIBBON_WIDTH;
+    const v = k < 0.5
+      ? radius[0] + (radius[1] - radius[0]) * (k * 2)
+      : radius[1] + (radius[2] - radius[1]) * (k * 2 - 1);
+    return v * RIBBON_WIDTH;
+  }
+
   function ribbonMesh(spec) {
     const geometry = new THREE.BufferGeometry();
     const count = (RIBBON_STEPS + 1) * 2;
+    const along = new Float32Array(count);
+    for (let i = 0; i <= RIBBON_STEPS; i++) {
+      along[i * 2] = i / RIBBON_STEPS;
+      along[i * 2 + 1] = i / RIBBON_STEPS;
+    }
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+    geometry.setAttribute('aAlong', new THREE.BufferAttribute(along, 1));
     const index = [];
     for (let i = 0; i < RIBBON_STEPS; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     geometry.setIndex(index);
     for (const map of [spec.map, spec.alphaMap]) if (map) map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    const material = new THREE.MeshBasicMaterial({
-      map: spec.map, alphaMap: spec.alphaMap, transparent: true, depthWrite: false, toneMapped: false,
-      side: THREE.DoubleSide, blending: spec.blend >= 2 ? THREE.AdditiveBlending : THREE.NormalBlending,
+    const { colours, alpha } = ribbonKeys(spec.colour);
+    const blendAdd = spec.blend === 7;
+    const additive = spec.blend >= 2 && !blendAdd;
+    const scroll = Array.isArray(spec.scroll) ? spec.scroll : [0, 0];
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: spec.map },
+        uAlphaMap: { value: spec.alphaMap },
+        uHasAlphaMap: { value: spec.alphaMap ? 1 : 0 },
+        uColour: { value: colours },
+        uAlpha: { value: alpha },
+        uMid: { value: Array.isArray(spec.mid) ? (spec.mid[0] ?? 0.5) : (spec.mid ?? 0.5) },
+        uGain: { value: spec.gain ?? 1 },
+        uScroll: { value: new THREE.Vector2(scroll[0] || 0, scroll[1] || 0) },
+        uTime: { value: 0 },
+        uPremultiply: { value: blendAdd ? 1 : 0 },
+      },
+      vertexShader: RIBBON_VERTEX,
+      fragmentShader: RIBBON_FRAGMENT,
+      transparent: true,
+      premultipliedAlpha: blendAdd,
+      depthWrite: false,
+      toneMapped: false,
+      side: THREE.DoubleSide,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
@@ -628,35 +737,67 @@ export function createBoardScene(nexus) {
     return mesh;
   }
 
-  // A camera-facing strip from the ribbon's bone to its last end point.
-  function drawRibbon(ribbon, node) {
-    const from = node.getObjectByName(sanitize(ribbon.spec.bone));
-    const to = node.getObjectByName(sanitize(ribbon.spec.ends.at(-1)));
-    if (!from || !to) return;
-    const a = castGroup.worldToLocal(from.getWorldPosition(new THREE.Vector3()));
-    const b = castGroup.worldToLocal(to.getWorldPosition(new THREE.Vector3()));
-    const along = b.clone().sub(a);
-    const length = along.length();
-    const eye = castGroup.worldToLocal(nexus.getCamera().position.clone());
-    const side = along.clone().cross(eye.sub(a.clone().lerp(b, 0.5))).normalize();
+  const ribEye = new THREE.Vector3();
+  const ribTangent = new THREE.Vector3();
+  const ribToEye = new THREE.Vector3();
+  const ribSide = new THREE.Vector3();
+  const ribPos = new THREE.Vector3();
+
+  // A camera-facing strip along the ribbon's bones with width taper, colour ramp, and UV scroll.
+  function drawRibbon(ribbon, node, time = 0) {
+    const names = [ribbon.spec.bone, ...(ribbon.spec.ends || [])];
+    const pts = [];
+    for (const name of names) {
+      const bone = node.getObjectByName(sanitize(name));
+      if (!bone) continue;
+      pts.push(castGroup.worldToLocal(bone.getWorldPosition(new THREE.Vector3())));
+    }
+    if (pts.length < 2) {
+      ribbon.mesh.visible = false;
+      return;
+    }
+    const segLengths = [0];
+    for (let i = 1; i < pts.length; i++) {
+      segLengths.push(segLengths[i - 1] + pts[i].distanceTo(pts[i - 1]));
+    }
+    const totalLength = segLengths[segLengths.length - 1];
+    ribbon.mesh.visible = node.visible && totalLength > 1e-3;
+    if (!ribbon.mesh.visible) return;
+
+    castGroup.worldToLocal(ribEye.copy(nexus.getCamera().position));
     const position = ribbon.mesh.geometry.attributes.position;
     const uv = ribbon.mesh.geometry.attributes.uv;
-    const half = ribbon.spec.radius[0] * RIBBON_WIDTH;
+    const baseHalf = Math.max(ribbonRadiusAt(ribbon.spec.radius, 0), 1e-3);
     // Ribbon art runs along v and keeps its own aspect as it tiles.
     const image = ribbon.spec.map?.image;
     const aspect = image?.width && image?.height ? image.height / image.width : 1;
-    const repeat = length / (half * 2 * aspect || 1);
+    const repeat = totalLength / (baseHalf * 2 * aspect || 1);
+
+    let seg = 0;
     for (let i = 0; i <= RIBBON_STEPS; i++) {
       const k = i / RIBBON_STEPS;
-      const p = a.clone().addScaledVector(along, k);
-      position.setXYZ(i * 2, p.x + side.x * half, p.y + side.y * half, p.z + side.z * half);
-      position.setXYZ(i * 2 + 1, p.x - side.x * half, p.y - side.y * half, p.z - side.z * half);
+      const dist = k * totalLength;
+      while (seg < segLengths.length - 2 && segLengths[seg + 1] < dist) seg++;
+      const segSpan = segLengths[seg + 1] - segLengths[seg];
+      const f = segSpan > 1e-5 ? (dist - segLengths[seg]) / segSpan : 0;
+      ribPos.lerpVectors(pts[seg], pts[seg + 1], f);
+      ribTangent.subVectors(pts[seg + 1], pts[seg]);
+      ribToEye.subVectors(ribEye, ribPos);
+      ribSide.crossVectors(ribTangent, ribToEye);
+      if (ribSide.lengthSq() < 1e-8) {
+        ribSide.set(-ribTangent.z, 0, ribTangent.x);
+        if (ribSide.lengthSq() < 1e-8) ribSide.set(1, 0, 0);
+      }
+      ribSide.normalize();
+      const half = ribbonRadiusAt(ribbon.spec.radius, k);
+      position.setXYZ(i * 2, ribPos.x + ribSide.x * half, ribPos.y + ribSide.y * half, ribPos.z + ribSide.z * half);
+      position.setXYZ(i * 2 + 1, ribPos.x - ribSide.x * half, ribPos.y - ribSide.y * half, ribPos.z - ribSide.z * half);
       uv.setXY(i * 2, 0, k * repeat);
       uv.setXY(i * 2 + 1, 1, k * repeat);
     }
     position.needsUpdate = true;
     uv.needsUpdate = true;
-    ribbon.mesh.visible = node.visible && length > 1e-3;
+    ribbon.mesh.material.uniforms.uTime.value = time;
   }
 
   // Positions every effect of a cast at time t since the cast; past its end it
@@ -689,26 +830,38 @@ export function createBoardScene(nexus) {
         item.node.rotation.y = item.pose.r;
         if (item.action) {
           const duration = item.clip.duration;
-          item.action.time = row.loop ? local % duration : Math.min(local, (hold ?? duration) - 1e-3);
+          item.action.time = duration > 0
+            ? (row.loop ? local % duration : Math.min(local, Math.max(0, (hold ?? duration) - 1e-3)))
+            : 0;
           vfx.mixer.update(0);
         }
         if (item.hosted) {
           const reach = host ? [path.to[0], path.to[1], path.to[2] + MISSILE_HEIGHT] : head;
           placeBone(item.hosted, at.map((v, i) => v + (reach[i] - v) * k));
         }
-        for (const ribbon of item.ribbons) drawRibbon(ribbon, item.node);
+        item.node.updateMatrixWorld(true);
+        for (const ribbon of item.ribbons) drawRibbon(ribbon, item.node, local);
       }
       const flies = moving && !row.hosted && !host;
       const runFor = row.loop ? Infinity : hold ?? (vfx.peak || (item.clip ? item.clip.duration : STILL_PARTICLES)) + (flies ? travel : 0);
       item.clock = visible ? Math.min(local, runFor) : 0;
       const origin = flies ? [path.from[0], path.from[1], path.from[2] + MISSILE_HEIGHT] : at;
-      const key = [...origin, ...(flies ? path.to : [])].map((v) => v.toFixed(1)).join(',');
+      if (host && !flies && vfx.particles) {
+        // Hosted emitters follow an animated bone via mesh transform rather than
+        // rebuilding GPU particle buffers every frame.
+        if (!item.localParticles || !item.particles.length) placeParticles(item, cast, origin, null, true);
+        for (const mesh of item.particles) {
+          mesh.position.set(origin[0], origin[2], -origin[1]);
+          mesh.rotation.y = item.pose.r;
+        }
+      }
+      const key = [...origin, item.pose.r, ...(flies ? path.to : [])].map((v) => v.toFixed(2)).join(',');
       if (key !== item.placedAt && (flies || k === 1 || !item.particles.length)) {
         item.placedAt = key;
         const reach = [path.to[0] - path.from[0], path.to[2] - path.from[2], -(path.to[1] - path.from[1])];
         const length = Math.hypot(...reach);
         const flight = flies && length > 1e-3 ? { dir: reach.map((v) => v / length), speed, distance: length } : null;
-        if (vfx.particles) placeParticles(item, cast, origin, flight);
+        if (vfx.particles && !(host && !flies)) placeParticles(item, cast, origin, flight, false);
         if (vfx.decals.length) placeDecals(item, cast, at);
       }
       for (const mesh of item.particles) {

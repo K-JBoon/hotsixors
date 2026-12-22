@@ -38,10 +38,11 @@ function fetchJson(url) {
          #ifdef GAME_SPECULAR
            if ( UNROLLED_LOOP_INDEX == 0 ) {
              float r2 = material.roughness * material.roughness;
-             float power = 2.0 / ( r2 * r2 ) - 2.0;
+             float power = max( 2.0 / max( r2 * r2, 1e-4 ) - 2.0, 1.0 );
              float blinn = pow( max( dot( geometryNormal, normalize( directLight.direction + geometryViewDir ) ), 1e-4 ), power );
              float shadow = dot( directLight.color, vec3( 1.0 ) ) / max( dot( directionalLight.color, vec3( 1.0 ) ), 1e-4 );
-             reflectedLight.directSpecular += saturate( blinn * sign( gameNL ) ) * shadow * keySpecular * material.specularColor;
+             float matteFade = smoothstep( 1.0, 0.92, material.roughness );
+             reflectedLight.directSpecular += blinn * smoothstep( 0.0, 0.05, gameNL ) * matteFade * shadow * keySpecular * material.specularColor;
            }
          #endif
        }
@@ -257,6 +258,17 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     scene.environment = environment.texture;
   }
 
+  const particleFog = { color: new THREE.Color(), params: new THREE.Vector3(0, 0, 0) };
+
+  function syncParticleFog() {
+    if (scene.fog) {
+      particleFog.color.copy(scene.fog.color);
+      particleFog.params.set(scene.fog.near, scene.fog.far, 1);
+    } else {
+      particleFog.params.set(0, 0, 0);
+    }
+  }
+
   function setLighting(light = DEFAULT_LIGHT) {
     setEnvironment(light);
     ambient.color.setRGB(...light.ambient);
@@ -276,6 +288,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     scene.fog = fog
       ? new THREE.Fog(new THREE.Color(...fog.colour), fog.density * Math.exp(fog.height * fog.falloff), fog.falloff)
       : null;
+    syncParticleFog();
     specularBase.copy(keySpecular.value);
     specularScale = 1;
     frameBase = {};
@@ -343,10 +356,11 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
   function sharedTexture(url) {
     const texture = new THREE.Texture();
     texture.flipY = false;
-    art(url).then((base) => {
+    texture.userData.ready = art(url).then((base) => {
       texture.source = base.source;
       texture.needsUpdate = true;
-    }, () => {});
+      return base.image;
+    }, () => null);
     return texture;
   }
 
@@ -358,6 +372,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
   const loader = new GLTFLoader(artManager).setMeshoptDecoder(MeshoptDecoder);
   const mixers = [];
   const scrollers = [];
+  const persistentScrollers = [];
   const emitters = [];  // the particle systems of the loaded map
   let particlesWanted = false;
   let emitterSource = null;  // what addEmitters needs to build them on demand
@@ -384,7 +399,9 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
   // the gate's ward — is emissive and mostly drawn additively, which glTF has no
   // mode for, so the converter tags the material and the blend is set here. A
   // few of those layers scroll, which is the only motion their geometry has.
-  function applyGlow(source) {
+  function applyGlow(source, { persistent = false } = {}) {
+    const scrollList = persistent ? persistentScrollers : scrollers;
+    const flipList = persistent ? persistentFlipbooks : flipbooks;
     gammaArt(source);
     source.traverse((node) => {
       for (const material of [node.material].flat()) {
@@ -399,10 +416,18 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
         // A mask that could not be baked — it scrolls, or it reads the other
         // unwrap — is the material's transparency, glow art or not.
         if (material?.userData?.teamLight) applyTeamLight(material, material.userData.teamLight);
-        if (material?.userData?.mask) applyMask(material, material.userData.mask);
-        if (material?.userData?.flipbook) applyFlipbook(material, material.userData.flipbook);
+        if (material?.userData?.mask) applyMask(material, material.userData.mask, scrollList);
+        if (material?.userData?.flipbook) applyFlipbook(material, material.userData.flipbook, flipList);
         if (material?.userData?.roughnessInSpecularAlpha) applySpecularRoughness(material);
         if (material?.userData?.envio) applyEnvio(material, material.userData.envio);
+        const scroll = material?.userData?.scroll;
+        if (scroll && !material.userData.scrolled) {
+          material.userData.scrolled = true;
+          if (material.map) scrollList.push({ map: material.map, scroll });
+          if (material.emissiveMap && material.emissiveMap !== material.map) {
+            scrollList.push({ map: material.emissiveMap, scroll });
+          }
+        }
         const glow = material?.userData?.glow;
         if (!glow) {
           gameShading(material);
@@ -420,8 +445,6 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
           // double-sided draw also marks the material dirty twice per frame.
           material.forceSinglePass = true;
         }
-        const scroll = material.userData.scroll;
-        if (scroll && material.map) scrollers.push({ map: material.map, scroll });
         if (material.userData.fresnel) applyFresnel(material, material.userData.fresnel);
       }
     });
@@ -433,7 +456,9 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
   // UVs rather than being baked into the art's alpha.
   const textures = new THREE.TextureLoader();
 
-  function applyMask(material, { uri, tiling, scroll, offset = [0, 0], uv = 0 }) {
+  function applyMask(material, { uri, tiling, scroll, offset = [0, 0], uv = 0 }, scrollList = scrollers) {
+    if (material.userData.masked) return;
+    material.userData.masked = true;
     const map = sharedTexture(asset('/lost-in-the-nexus/models/' + uri));
     map.wrapS = THREE.RepeatWrapping;
     map.wrapT = THREE.RepeatWrapping;
@@ -444,7 +469,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     material.alphaMap = map;
     material.transparent = true;
     material.needsUpdate = true;
-    if (scroll[0] || scroll[1]) scrollers.push({ map, scroll });
+    if (scroll[0] || scroll[1]) scrollList.push({ map, scroll });
   }
 
   // A flipbook layer plays a sprite sheet, one cell per frame, row-major from
@@ -452,6 +477,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
   // tile all 64 frames over the surface. Frames crossfade, and the gradients
   // come from the unwrapped uv so the cell's own wrap leaves no mip seam.
   const flipbooks = [];
+  const persistentFlipbooks = [];
   const FLIPBOOK_SLOTS = {
     map: ['map_fragment', 'vMapUv'],
     alphaMap: ['alphamap_fragment', 'vAlphaMapUv'],
@@ -480,11 +506,11 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     }
   `;
 
-  function applyFlipbook(material, { grid: [columns, rows], fps, first, maps }) {
+  function applyFlipbook(material, { grid: [columns, rows], fps, first, maps }, flipList = flipbooks) {
     if (material.userData.flipping) return;
     material.userData.flipping = true;
     const frame = { value: first };
-    if (fps) flipbooks.push({ frame, fps, count: columns * rows });
+    if (fps) flipList.push({ frame, fps, count: columns * rows });
     keyProgram(material, `flipbook:${columns}x${rows}:${maps}`);
     const before = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {
@@ -536,10 +562,14 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
         varying vec3 vGlowEye;
         ${shader.vertexShader}`.replace(
         '#include <project_vertex>',
-        // An unlit material only defines `objectNormal` when something else
-        // wants normals, so this reads the attribute itself.
+        // Skinned/envmapped basic materials already compute skinned transformedNormal;
+        // static unlit materials only have the raw normal attribute.
         `#include <project_vertex>
-         vGlowNormal = normalize( normalMatrix * normal );
+         #if defined( USE_ENVMAP ) || defined( USE_SKINNING )
+           vGlowNormal = normalize( transformedNormal );
+         #else
+           vGlowNormal = normalize( normalMatrix * normal );
+         #endif
          vGlowEye = normalize( -mvPosition.xyz );`
       );
       shader.fragmentShader = `varying vec3 vGlowNormal;
@@ -630,8 +660,9 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
       maskMap.wrapS = maskMap.wrapT = THREE.RepeatWrapping;
       uniforms.envioMask.value = maskMap;
     }
+    const useSpecMask = !mask && Boolean(material.specularColorMap);
     envioUniforms.set(material, uniforms);
-    keyProgram(material, `envio:${lookup}:${Boolean(mask)}`);
+    keyProgram(material, `envio:${lookup}:${Boolean(mask)}:${useSpecMask}`);
     const before = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {
       before?.call(material, shader, renderer);
@@ -649,6 +680,11 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
         ? `vec3 envio = texture2D( envioMap, ( ${ray} ).xy * 0.5 + 0.5 ).rgb;`
         : `vec3 v = ${ray};
            vec3 envio = envioCube( envioMap, vec3( v.x, -v.z, v.y ) );`;
+      const maskLine = mask
+        ? 'envioAmount *= texture2D( envioMask, vEnvioUv * envioMaskTiling ).rgb;'
+        : useSpecMask
+          ? '#ifdef USE_SPECULAR_COLORMAP\n             envioAmount *= texture2D( specularColorMap, vSpecularColorMapUv ).rgb;\n           #endif'
+          : '';
       shader.fragmentShader = `varying vec2 vEnvioUv;
         uniform sampler2D envioMap;
         uniform float envioBright;
@@ -658,11 +694,13 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
         ${shader.fragmentShader}`.replace(
         '#include <lights_fragment_end>',
         // The layer's brightness scales its alpha too, and the mask is
-        // multiplied by that alpha.
+        // multiplied by that alpha. When no separate envio mask was exported,
+        // fall back to the specular map so matte wood/stone stays unreflective.
         `#include <lights_fragment_end>
          {
            ${look}
-           vec3 envioAmount = vec3( envioBright * envioBright )${mask ? ' * texture2D( envioMask, vEnvioUv * envioMaskTiling ).rgb' : ''};
+           vec3 envioAmount = vec3( envioBright * envioBright );
+           ${maskLine}
            reflectedLight.indirectSpecular += envio * envioAmount;
          }`
       );
@@ -791,7 +829,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     if (source.userData.teamTint) material.color.multiply(TEAM_COLOURS[team]);
     if (source.userData.team) {
       keyProgram(material, `team:${team}`);
-      const before = source.onBeforeCompile;
+      const before = material.onBeforeCompile;
       material.onBeforeCompile = (shader, renderer) => {
         before?.call(material, shader, renderer);
         shader.uniforms.teamColour = { value: TEAM_COLOURS[team] };
@@ -1064,7 +1102,9 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
       if (gltf) {
         sources[name] = gltf.scene;
         applyGlow(gltf.scene);
-        if (gltf.animations.length) clips[name] = gltf.animations[0];
+        if (gltf.animations.length) {
+          clips[name] = gltf.animations.find((a) => /^Stand\b/i.test(a.name)) ?? gltf.animations[0];
+        }
       }
       if (token === loadToken && ++done % 8 === 0) {
         onStatus(`Loading models ${done}/${wanted.length}…`);
@@ -1090,6 +1130,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
       const parts = [];
       node.traverse((child) => {
         child.layers.set(MOVING);
+        if (child.isSkinnedMesh) child.frustumCulled = false;
         parts.push(child);
       });
       const mixer = new THREE.AnimationMixer(node);
@@ -1099,7 +1140,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
       action.time = Math.random() * clip.duration;
       // Wide enough that a shadow falling into view still moves.
       const reach = new THREE.Box3().setFromObject(node).getBoundingSphere(new THREE.Sphere());
-      reach.radius *= 3;
+      reach.radius = Math.max(reach.radius * 3, 4);
       mixers.push({ node, parts, mixer, reach, idle: 0, awake: true });
     }
 
@@ -1125,7 +1166,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
       if (!wanted.includes(name)) continue;
       for (const spec of models.models[name].particles) {
         const texture = sharedTexture(asset('/lost-in-the-nexus/models/' + spec.uri));
-        const mesh = emitterMesh(spec, texture, list);
+        const mesh = emitterMesh(spec, texture, list, { fog: particleFog });
         if (!mesh) continue;
         world.add(mesh);
         emitters.push(mesh);
@@ -1634,7 +1675,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     if (!entry?.gltf) return null;
     if (!heroSources.has(slug)) {
       heroSources.set(slug, loadGltf(asset(entry.gltf)).then((gltf) => {
-        if (gltf) applyGlow(gltf.scene);
+        if (gltf) applyGlow(gltf.scene, { persistent: true });
         return gltf;
       }));
     }
@@ -1687,7 +1728,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     if (entry.gltf) {
       if (!heroSources.has(slug)) {
         heroSources.set(slug, loadGltf(asset(entry.gltf)).then((gltf) => {
-          if (gltf) applyGlow(gltf.scene);
+          if (gltf) applyGlow(gltf.scene, { persistent: true });
           return gltf;
         }));
       }
@@ -1709,6 +1750,7 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
       .map((spec) => emitterMesh(spec, sharedTexture(asset('/lost-in-the-nexus/models/' + spec.uri)), [placement], {
         oriented: true,
         travel,
+        fog: particleFog,
         masks: [spec.mask, spec.mask2?.uri].map((uri) => (uri ? sharedTexture(asset('/lost-in-the-nexus/models/' + uri)) : null)),
       }))
       .filter(Boolean);
@@ -1948,8 +1990,8 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     if (scene.fog) {
       const { fog } = scene;
       list.push(
-        ['fogDensity', 'Fog density', { max: 4 * (frameBase.fogDensity || fog.near) || 0.02, step: 0.0001, get: () => fog.near, set: (v) => (fog.near = v) }],
-        ['fogFalloff', 'Fog falloff', { max: 4 * (frameBase.fogFalloff || fog.far) || 0.5, step: 0.0001, get: () => fog.far, set: (v) => (fog.far = v) }],
+        ['fogDensity', 'Fog density', { max: 4 * (frameBase.fogDensity || fog.near) || 0.02, step: 0.0001, get: () => fog.near, set: (v) => { fog.near = v; syncParticleFog(); } }],
+        ['fogFalloff', 'Fog falloff', { max: 4 * (frameBase.fogFalloff || fog.far) || 0.5, step: 0.0001, get: () => fog.far, set: (v) => { fog.far = v; syncParticleFog(); } }],
       );
     }
     return list.map(([key, label, spec]) => ({ key, label, min: 0, step: 0.01, ...spec, base: frameBase[key] ?? spec.get() }));
@@ -2137,12 +2179,16 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
     const dt = Math.min(timer.update(timestamp).getDelta(), 0.1);
     fly(dt);
     for (const hook of frameHooks) hook(dt);
-    for (const { map, scroll } of scrollers) {
-      map.offset.set((map.offset.x + scroll[0] * dt) % 1, (map.offset.y + scroll[1] * dt) % 1);
+    for (const list of [scrollers, persistentScrollers]) {
+      for (const { map, scroll } of list) {
+        map.offset.set((map.offset.x + scroll[0] * dt) % 1, (map.offset.y + scroll[1] * dt) % 1);
+      }
     }
     waterClock.value += dt;
-    for (const { frame, fps, count } of flipbooks) {
-      frame.value = (((frame.value + fps * dt) % count) + count) % count;
+    for (const list of [flipbooks, persistentFlipbooks]) {
+      for (const { frame, fps, count } of list) {
+        frame.value = (((frame.value + fps * dt) % count) + count) % count;
+      }
     }
     // Particles run off one clock each; their whole motion is a function of it.
     for (const mesh of emitters) mesh.userData.particles.value += dt;

@@ -46,7 +46,7 @@ const MAPS = [
 
 // Flags the viewer sets on itself, not data from the converter.
 const RUNTIME_FLAGS = new Set([
-  'gamma', 'gameShaded', 'faded', 'emissiveFaded', 'diffuseFaded', 'teamLit', 'flipping', 'roughened', 'reflecting',
+  'gamma', 'gameShaded', 'faded', 'emissiveFaded', 'diffuseFaded', 'teamLit', 'flipping', 'roughened', 'reflecting', 'scrolled', 'masked',
 ]);
 
 const hex = (colour) => `#${colour.getHexString()}`;
