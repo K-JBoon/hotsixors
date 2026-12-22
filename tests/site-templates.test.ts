@@ -328,7 +328,7 @@ test("homepage and /heroes/ are differentiated with distinct headings and struct
   assert.match(base, /"sameAs":\[/);
   assert.match(base, /<nav class="footer-nav" aria-label="Footer">/);
 
-  assert.match(home, /class="panel home-hub"/);
+  assert.match(home, /class="home-intro"/);
   assert.match(home, /heading_tag="h2"/);
   assert.match(heroesList, /heading="Heroes of the Storm Heroes"/);
   assert.match(heroSingle, /\{% block og_title %\}/);

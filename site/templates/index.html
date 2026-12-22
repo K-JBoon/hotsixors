@@ -6,22 +6,11 @@
 {% block content %}
 {% set heroes_section = get_section(path="heroes/_index.md") %}
 {% set build_info = load_data(path="data/build-info.json", required=false) %}
-<section class="panel home-hub">
-  <div class="home-hub__copy">
-    <h1 class="home-hub__title">HotSixors <span class="home-hub__sub">Heroes of the Storm Tools &amp; Reference</span></h1>
-    <p class="home-hub__desc">
-      Free, open-source HotS talent builder, browser replay viewer, mock draft simulator, battleground objective timers, competitive stats, and game data{% if build_info %} (Patch {{ build_info.game_version }}){% endif %}.
-    </p>
-  </div>
-  <nav class="home-hub__tools" aria-label="Featured tools">
-    <a class="home-hub__tool" href="{{ get_url(path='@/replay.md') }}">Replay Viewer</a>
-    <a class="home-hub__tool" href="{{ get_url(path='@/draft.md') }}">Mock Draft</a>
-    <a class="home-hub__tool" href="{{ get_url(path='@/battlegrounds/_index.md') }}">Battlegrounds</a>
-    <a class="home-hub__tool" href="{{ get_url(path='@/stats.md') }}">Competitive Stats</a>
-    <a class="home-hub__tool" href="{{ get_url(path='effect-index') }}">Effect Index</a>
-    <a class="home-hub__tool" href="{{ get_url(path='@/lost-in-the-nexus.md') }}">3D Map Viewer</a>
-    <a class="home-hub__tool" href="{{ get_url(path='library') }}">Mechanics Library</a>
-  </nav>
-</section>
+<header class="home-intro">
+  <h1 class="home-intro__title">HotSixors</h1>
+  <p class="home-intro__desc">
+    Heroes of the Storm talent builder, <a href="{{ get_url(path='@/replay.md') }}">replay viewer</a>, <a href="{{ get_url(path='@/draft.md') }}">mock draft</a>, <a href="{{ get_url(path='@/battlegrounds/_index.md') }}">battleground timers</a>, <a href="{{ get_url(path='@/stats.md') }}">competitive stats</a>, <a href="{{ get_url(path='effect-index') }}">effect index</a>, <a href="{{ get_url(path='@/lost-in-the-nexus.md') }}">3D map viewer</a>, and <a href="{{ get_url(path='library') }}">mechanics library</a>{% if build_info %} (Patch {{ build_info.game_version }}){% endif %}.
+  </p>
+</header>
 {{<heroes.hero_index pages={heroes_section.pages} heading="Heroes" heading_tag="h2" />}}
 {% endblock content %}
