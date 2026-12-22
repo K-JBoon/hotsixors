@@ -234,3 +234,33 @@ test("a talent-gated note goes to the talent card", () => {
   assert.deepEqual(out.SiphonTalent, ["Hits 2 random targets."]);
   assert.ok(!out.Barrage.includes("Hits 2 random targets."));
 });
+
+test("setAbilCooldown defaults omitted CooldownOperation to Set (e.g. D.Va Boosters and Defense Matrix)", () => {
+  const xml = `<Catalog>
+    <CAbilEffectInstant id="DVaBoostersOn"><Cost><Cooldown TimeUse="0.0625" /></Cost></CAbilEffectInstant>
+    <CAbilEffectTarget id="DVaMechDefenseMatrixOn"><Cost><Cooldown TimeUse="0.0625" /></Cost></CAbilEffectTarget>
+    <CEffectModifyUnit id="DVaBoostersApplyCooldown">
+      <Cost Abil="DVaBoostersOn,Execute" CooldownTimeUse="10" />
+    </CEffectModifyUnit>
+    <CEffectModifyUnit id="DVaMechDefenseMatrixApplyCooldown">
+      <Cost Abil="DVaMechDefenseMatrixOn,Execute" CooldownTimeUse="12" />
+    </CEffectModifyUnit>
+    <CEffectModifyUnit id="DVaBoostersRushdownCooldownReduction">
+      <Cost Abil="DVaBoostersOn,Execute" CooldownOperation="Add" CooldownTimeUse="-7" />
+    </CEffectModifyUnit>
+  </Catalog>`;
+  const script = `
+    import { buildEffectGraph } from "./scripts/lib/effect-graph/index.ts";
+    import { setAbilCooldown } from "./scripts/lib/ability-notes.ts";
+    const graph = buildEffectGraph([{ path: "dva.xml", content: ${JSON.stringify(xml)} }]);
+    process.stdout.write(JSON.stringify({
+      boosters: setAbilCooldown(graph, "DVaBoostersOn"),
+      matrix: setAbilCooldown(graph, "DVaMechDefenseMatrixOn"),
+    }));
+  `;
+  const out = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
+    cwd: new URL("..", import.meta.url),
+    encoding: "utf-8",
+  }));
+  assert.deepEqual(out, { boosters: 10, matrix: 12 });
+});

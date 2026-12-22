@@ -417,10 +417,11 @@ function costField(cost: Element, attr: string, cooldownTag: string): string | u
   return cost.attrs[attr] ?? child(cost.children, attr) ?? child(nested, cooldownTag);
 }
 
+// Omitting CooldownOperation defaults to Set in the game engine (e.g. D.Va's Boosters and Defense Matrix).
 function costCooldown(graph: EffectGraph, cost: Element, operation: string): [string, number] | null {
   const abil = costField(cost, "Abil", "Abil")?.split(",")[0];
   const timeUse = costField(cost, "CooldownTimeUse", "TimeUse");
-  if (!abil || !timeUse || costField(cost, "CooldownOperation", "Operation") !== operation) return null;
+  if (!abil || !timeUse || (costField(cost, "CooldownOperation", "Operation") ?? "Set") !== operation) return null;
   const value = resolvedNumber(graph, timeUse);
   return value !== null && value > 0 ? [abil, value] : null;
 }
