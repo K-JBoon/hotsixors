@@ -10,19 +10,18 @@
 //     list in order.
 //  3. A slot is claimed at an id's first *mention*, not its declaration:
 //     <AbilArray Link>, <AbilLinkEnable/DisableArray value>, <ParentAbil value>,
-//     <LayoutButtons AbilCmd>, <EffectArray Reference="Abil,X">, <CActorRange
-//     abil>. Kits scatter as a result: MuradinStormBolt=182, named by
+//     <LayoutButtons AbilCmd>, <SubmenuAbilState>, <EffectArray Reference="Abil,X">,
+//     <CActorRange abil>, and <Abil Link="##abil##"> in default actor templates.
+//     SubmenuAbilState is typed as a CAbilLink rather than CAbilCmd, so values
+//     like "SamuroMirrorImage,Execute" are claimed verbatim without splitting on
+//     commas. Kits scatter as a result: MuradinStormBolt=182, named by
 //     heroesdata/unitdata.xml, while the rest of muradindata sits at ~493.
-//  4. Index 0 is null. Each id-less class default (<CAbilEffectTarget default="1"/>)
-//     reserves one slot per class on first use.
+//  4. Zero-indexed: each id-less class default (<CAbilEffectTarget default="1"/>)
+//     reserves one slot per class on first use (slots 0-16 in core's abildata.xml).
 //  5. Re-declaring an existing id claims nothing.
 //  6. Non-links: <Charge>/<Cooldown>/<Marker> Link="Abil/X" (pool name),
-//     <CActorQuad abil> (area guide visual), dotted Terms="Abil.X.Event".
-//  7. Late-resolved fields (<CActorSplat abil>, SubmenuAbilState) claim nothing
-//     at the reference site; a dangling id named there reserves a slot at the
-//     end of its document.
-//
-// TODO: SAMURO_CLONE_SLOTS should get figured out eventually (see comment below)
+//     <CActorQuad abil> and <CActorSplat abil> (visual guides), dotted
+//     Terms="Abil.X.Event".
 
 import { readFile, readdir, copyFile } from "node:fs/promises";
 import * as path from "node:path";
@@ -105,7 +104,8 @@ async function modOrder(): Promise<string[]> {
 const TAG = /<(\/?)([A-Za-z0-9_]+)((?:\s+[\w:.]+\s*=\s*"[^"]*")*)\s*(\/?)>/g;
 const ATTR = /([\w:.]+)\s*=\s*"([^"]*)"/g;
 const ID_CHARS = /^[A-Za-z0-9_]+$/;
-const LOOKS_LIKE_ID = /^[A-Za-z][A-Za-z0-9_]{2,}$/;
+const LOOKS_LIKE_ID = /^(?:##[A-Za-z][A-Za-z0-9_]*##|[A-Za-z][A-Za-z0-9_]{2,})$/;
+const RAW_LINK_ID = /^[A-Za-z][A-Za-z0-9_]{2,}(?:,[A-Za-z0-9_]+)?$/;
 
 // Ability-link fields. STRICT_LINK reserves for an id nothing declares; the
 // looser ABIL_NAME path takes declared ids only, so <AbilityCategories
@@ -117,24 +117,14 @@ const ABIL_NAME = /Abil/i;
 // <Charge>/<Cooldown>/<Marker> Link="Abil/X" names a shared pool, not an
 // ability: as an attribute or as a nested <Link value="Abil/X"/>. Honouring it
 // claims the slot at the pool's first user rather than the ability's own
-// declaration, scrambling the block. SamuroCriticalStrike is 807, not 800; same
+// declaration, scrambling the block. SamuroCriticalStrike is 808, not 800; same
 // defect hit Abathur, Anub'arak, Auriel and Gall.
 const SHARING_KEY = /^(Charge|Cooldown|Marker)$/;
-
-// Resolved after the document's ability catalog is built: nothing is claimed at
-// the reference site, but a dangling id named there reserves at end of document.
-// butcherdata.xml has exactly two, both naming buttons rather than abilities:
-// CActorSplat abil="LambToTheSlaughter" and SubmenuAbilState="ButcherFreshMeat",
-// which take links 292/293, immediately before ChenStagger=294.
-function isLateField(elName: string, attrName: string): boolean {
-  return (attrName.toLowerCase() === "abil" && elName === "CActorSplat") || attrName === "SubmenuAbilState";
-}
 
 interface Mention {
   kind: "decl" | "ref";
   id: string | null;
   cls?: string;
-  late?: boolean;
 }
 
 function idsInValue(
@@ -160,15 +150,15 @@ function idsInValue(
   if (!sharing) for (const m of value.matchAll(/\bAbil\/([A-Za-z0-9_]+)/g)) push(m[1]);
 
   const comma = value.indexOf(",");
-  // <CActorQuad abil> reserves nothing: its two dangling ids
-  // (SylvanasBlackArrow, TyraelSanctification) would each add a slot and
-  // over-shift Tassadar/Tyrael. <CActorSplat abil> reserves late (isLateField).
-  // <CActorRange abil> reserves in place even when dangling
+  // <CActorQuad abil> and <CActorSplat abil> are visual guides and reserve
+  // nothing; <CActorRange abil> reserves in place even when dangling
   // (ItemShamansBlessing, FaerieDragon*).
-  const actorQuadAbil = attrName === "abil" && elName === "CActorQuad";
-  if (isLateField(elName, attrName)) {
-    pushAny(comma > 0 ? value.slice(0, comma) : value);
-  } else if ((STRICT_LINK.test(elName) || STRICT_LINK.test(attrName)) && !actorQuadAbil) {
+  const actorGuideAbil = attrName === "abil" && (elName === "CActorQuad" || elName === "CActorSplat");
+  // SubmenuAbilState is typed as a CAbilLink (not CAbilCmd), so raw values
+  // including ",Execute" (e.g. in Butcher and Samuro layouts) claim slots verbatim.
+  if (elName === "SubmenuAbilState" || attrName === "SubmenuAbilState") {
+    if (RAW_LINK_ID.test(value)) out.push(value);
+  } else if ((STRICT_LINK.test(elName) || STRICT_LINK.test(attrName)) && !actorGuideAbil) {
     pushAny(value);
     if (comma > 0) pushAny(value.slice(0, comma));
   } else if (ABIL_NAME.test(elName) || ABIL_NAME.test(attrName)) {
@@ -200,8 +190,7 @@ function scanMentions(xml: string, known: Set<string>): Mention[] {
       if (k === "id" && /^CAbil/.test(el)) continue;
       if (k === "parent") continue; // template inheritance, not a game link
       if (k === "index") continue; // array/enum key, never a link
-      const late = isLateField(el, k);
-      for (const id of idsInValue(el, k, v, known, sharing)) out.push({ kind: "ref", id, late });
+      for (const id of idsInValue(el, k, v, known, sharing)) out.push({ kind: "ref", id });
     }
   }
   return out;
@@ -211,20 +200,8 @@ export interface CatalogEntry {
   id: string | null;
   cls: string | null;
   file: string;
-  kind: "null" | "classdefault" | "decl" | "ref" | "placeholder";
+  kind: "classdefault" | "decl" | "ref";
 }
-
-// TODO: Haven't figured this one out yet.
-//
-// samurodata.xml declares 15 CAbil; the live catalog holds 23
-// there. A replayed pinned 15 to 797-811 (IllusionMaster=800,
-// ImageSelfCast=803, MirrorImageTargeted=804, CriticalStrike=807, Windwalk=808)
-// and ChoSurgingFistCast=821 pins Cho'Gall to 820, leaving 812-819: past every
-// samurodata declaration.
-//
-// We reserve 8 slots to line up heroes that come after Samuro again
-const SAMURO_MOD = /samuro\.stormmod/i;
-const SAMURO_CLONE_SLOTS = 8;
 
 // Every gamedata file the engine loads, in load order.
 export async function catalogFiles(): Promise<string[]> {
@@ -233,12 +210,39 @@ export async function catalogFiles(): Promise<string[]> {
   return files;
 }
 
-export async function buildAbilCatalog(): Promise<{ entries: CatalogEntry[]; pos: Map<string, number> }> {
-  const files = await catalogFiles();
-
+export function buildAbilCatalogFromFiles(
+  docs: { file: string; xml: string }[]
+): { entries: CatalogEntry[]; pos: Map<string, number> } {
   // Pass 1: collect declared ids so pass 2 can tell a reference from a literal.
   const known = new Set<string>();
-  const texts = new Map<string, string>();
+  for (const { xml } of docs) {
+    for (const m of xml.matchAll(/<CAbil[A-Za-z]*\b[^>]*?\bid="([^"]+)"/g)) known.add(m[1]);
+  }
+
+  // Pass 2: walk in load order, claiming a slot at each id's first mention.
+  const entries: CatalogEntry[] = [];
+  const pos = new Map<string, number>();
+  const classDefaulted = new Set<string>();
+  for (const { file, xml } of docs) {
+    if (!/Abil/i.test(xml)) continue;
+    for (const men of scanMentions(xml, known)) {
+      if (men.kind === "decl" && !men.id) {
+        if (classDefaulted.has(men.cls!)) continue;
+        classDefaulted.add(men.cls!);
+        entries.push({ id: null, cls: men.cls!, file, kind: "classdefault" });
+        continue;
+      }
+      if (pos.has(men.id!)) continue;
+      pos.set(men.id!, entries.length);
+      entries.push({ id: men.id, cls: men.cls ?? null, file, kind: men.kind });
+    }
+  }
+  return { entries, pos };
+}
+
+export async function buildAbilCatalog(): Promise<{ entries: CatalogEntry[]; pos: Map<string, number> }> {
+  const files = await catalogFiles();
+  const docs: { file: string; xml: string }[] = [];
   for (const f of files) {
     let xml: string;
     try {
@@ -246,52 +250,9 @@ export async function buildAbilCatalog(): Promise<{ entries: CatalogEntry[]; pos
     } catch {
       continue;
     }
-    texts.set(f, xml);
-    for (const m of xml.matchAll(/<CAbil[A-Za-z]*\b[^>]*?\bid="([^"]+)"/g)) known.add(m[1]);
+    docs.push({ file: path.relative(GAMEDATA_DIR, f), xml });
   }
-
-  // Pass 2: walk in load order, claiming a slot at each id's first mention.
-  const entries: CatalogEntry[] = [{ id: null, cls: null, file: "(reserved)", kind: "null" }];
-  const pos = new Map<string, number>();
-  const classDefaulted = new Set<string>();
-  let sawSamuro = false;
-  let clonesEmitted = false;
-  for (const f of files) {
-    const xml = texts.get(f);
-    if (!xml || !/Abil/i.test(xml)) continue;
-    const inSamuro = SAMURO_MOD.test(f);
-    if (inSamuro) sawSamuro = true;
-    // Samuro's underived reservations land at the first ability-bearing file
-    // past the mod, ahead of anything ChoGall claims.
-    if (sawSamuro && !inSamuro && !clonesEmitted) {
-      clonesEmitted = true;
-      for (let i = 0; i < SAMURO_CLONE_SLOTS; i++)
-        entries.push({ id: null, cls: null, file: "(samuro-clone-placeholder)", kind: "placeholder" });
-    }
-    const rel = path.relative(GAMEDATA_DIR, f);
-    const lateDangling: string[] = [];
-    for (const men of scanMentions(xml, known)) {
-      if (men.late && men.kind === "ref" && men.id) {
-        if (!known.has(men.id) && !pos.has(men.id) && !lateDangling.includes(men.id)) lateDangling.push(men.id);
-        continue;
-      }
-      if (men.kind === "decl" && !men.id) {
-        if (classDefaulted.has(men.cls!)) continue;
-        classDefaulted.add(men.cls!);
-        entries.push({ id: null, cls: men.cls!, file: rel, kind: "classdefault" });
-        continue;
-      }
-      if (pos.has(men.id!)) continue;
-      pos.set(men.id!, entries.length);
-      entries.push({ id: men.id, cls: men.cls ?? null, file: rel, kind: men.kind });
-    }
-    for (const id of lateDangling) {
-      if (pos.has(id)) continue;
-      pos.set(id, entries.length);
-      entries.push({ id, cls: null, file: rel, kind: "ref" });
-    }
-  }
-  return { entries, pos };
+  return buildAbilCatalogFromFiles(docs);
 }
 
 async function storedBuilds(): Promise<number[]> {
