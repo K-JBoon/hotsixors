@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Heroes of the Storm Effect Index | {{ config.title }}{% endblock title %}
+{% block og_title %}Heroes of the Storm Effect Index | {{ config.title }}{% endblock og_title %}
 
 {% block content %}
 {% set data = load_data(path="data/cross-references.json") %}

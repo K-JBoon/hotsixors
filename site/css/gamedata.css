@@ -12,6 +12,25 @@
 
 .breadcrumb-current { color: var(--text-primary); }
 
+.gd-dir__intro {
+  margin-bottom: var(--space-md);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--hairline);
+}
+.gd-dir__intro h1 {
+  font-size: var(--text-xl);
+  color: var(--accent-gold);
+  margin: 0 0 var(--space-xs);
+}
+.gd-dir__intro p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  max-width: 72ch;
+  line-height: 1.6;
+}
+.gd-dir__intro a { color: var(--accent-blue); }
+
 .site-main--flush { padding: 0; max-width: none; }
 
 .gd-shell {

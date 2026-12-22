@@ -70,7 +70,10 @@ body:has(#draft-root[data-state="mappick"]) .site-footer { display: none; }
 .draft-page:has(#draft-root[data-state="mappick"]) { max-width: none; padding: 0; height: 100%; }
 .draft-page:has(#draft-root[data-state="drafting"]) > h1,
 .draft-page:has(#draft-root[data-state="result"]) > h1,
-.draft-page:has(#draft-root[data-state="mappick"]) > h1 { display: none; }
+.draft-page:has(#draft-root[data-state="mappick"]) > h1,
+.draft-page:has(#draft-root[data-state="drafting"]) > .tool-about,
+.draft-page:has(#draft-root[data-state="result"]) > .tool-about,
+.draft-page:has(#draft-root[data-state="mappick"]) > .tool-about { display: none; }
 
 #draft-root[data-state="drafting"],
 #draft-root[data-state="result"],

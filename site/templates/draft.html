@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 
 {% block title %}Heroes of the Storm Mock Draft | {{ config.title }}{% endblock title %}
+{% block og_title %}Heroes of the Storm Mock Draft | {{ config.title }}{% endblock og_title %}
 
 {% block head %}
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Heroes of the Storm Mock Draft","url":{{ page.permalink | json_encode() | safe }},"description":{{ page.description | json_encode() | safe }},"applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   {% set bundles = load_data(path="data/bundles.json") %}
   <link rel="stylesheet" href="{{ get_url(path=bundles['draft/draft.css']) }}">
 {% endblock head %}
@@ -11,10 +13,15 @@
 
 {% block content %}
 <div class="draft-page">
-  <h1>Mock Draft</h1>
+  <h1>Heroes of the Storm Mock Draft</h1>
   <div id="draft-root" data-state="loading">
     <p>Loading draft…</p>
   </div>
+  {% if page.content %}
+  <section class="tool-about">
+    {{ page.content | safe }}
+  </section>
+  {% endif %}
 </div>
 {% endblock content %}
 

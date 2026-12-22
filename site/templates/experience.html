@@ -1,16 +1,23 @@
 {% extends "base.html" %}
 
 {% block title %}Heroes of the Storm XP per Level and Kill XP Calculator | {{ config.title }}{% endblock title %}
+{% block og_title %}Heroes of the Storm XP per Level and Kill XP Calculator | {{ config.title }}{% endblock og_title %}
+
+{% block head %}
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Heroes of the Storm Kill XP & Underdog Calculator","url":{{ page.permalink | json_encode() | safe }},"description":{{ page.description | json_encode() | safe }},"applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+{% endblock head %}
 
 {% block content %}
 {% set data = load_data(path="data/experience.json") %}
 
 <div class="mechanics-page">
-  <h1>Experience</h1>
+  <h1>Heroes of the Storm Experience &amp; XP Calculator</h1>
 
   <p>
-    The wiki already explains Experience well, so I won't repeat it here: <a href="https://heroesofthestorm.fandom.com/wiki/Experience" target="_blank" rel="noopener">Experience on the Heroes of the Storm wiki</a>.
-    Below you'll find the XP needed per level, and a kill XP calculator.
+    Experience in Heroes of the Storm is shared across the whole team and unlocks new talent tiers at levels 4, 7, 10, 13, 16, and 20. Teams earn XP passively over time, by soaking <a href="{{ get_url(path='minions-and-mercs') }}">lane minions and mercenary camps</a> (last-hits grant XP immediately; otherwise minions drop XP globes), by destroying <a href="{{ get_url(path='structures') }}">Forts, Keeps, and towers</a>, and from hero takedowns scaled by the level gap between teams.
+  </p>
+  <p>
+    Below you'll find the exact XP required per level extracted from the game files, the underdog bounty modifier table, and an interactive kill XP calculator. For full historical notes, see the <a href="https://heroesofthestorm.fandom.com/wiki/Experience" target="_blank" rel="noopener">Heroes of the Storm wiki</a>.
   </p>
 
   <br>
@@ -41,11 +48,11 @@
     </div>
     <ul class="mechanics-source-list" data-datamining>
       <li>
-        <a href="{{ get_url(path='gamedata/mods/heroesdata.stormmod/base.stormdata/gamedata/behaviordata-xml') }}#HeroXPCurve">behaviordata.xml — HeroXPCurve</a>
+        <a rel="nofollow" href="{{ get_url(path='gamedata/mods/heroesdata.stormmod/base.stormdata/gamedata/behaviordata-xml') }}#HeroXPCurve">behaviordata.xml — HeroXPCurve</a>
         <span>per-level XP entries</span>
       </li>
       <li>
-        <a href="{{ get_url(path='gamedata/mods/heroesdata.stormmod/base.stormdata/triggerlibs/heroeslib-galaxy') }}#libCore_gt_DataXPInitializeLevelXPValues_Func">heroeslib.galaxy — DataXPInitializeLevelXPValues</a>
+        <a rel="nofollow" href="{{ get_url(path='gamedata/mods/heroesdata.stormmod/base.stormdata/triggerlibs/heroeslib-galaxy') }}#libCore_gt_DataXPInitializeLevelXPValues_Func">heroeslib.galaxy — DataXPInitializeLevelXPValues</a>
         <span>adds up the entries per level</span>
       </li>
     </ul>
@@ -106,11 +113,11 @@
       data-underdog-table='{{ data.underdogTable | json_encode() }}'></div>
     <ul class="mechanics-source-list" data-datamining>
       <li>
-        <a href="{{ get_url(path='gamedata/mods/heroesdata.stormmod/base.stormdata/triggerlibs/heroeslib-galaxy') }}#libCore_gf_DataXPXPForHero">heroeslib.galaxy — DataXPXPForHero</a>
+        <a rel="nofollow" href="{{ get_url(path='gamedata/mods/heroesdata.stormmod/base.stormdata/triggerlibs/heroeslib-galaxy') }}#libCore_gf_DataXPXPForHero">heroeslib.galaxy — DataXPXPForHero</a>
         <span>base kill XP formula</span>
       </li>
       <li>
-        <a href="{{ get_url(path='gamedata/mods/heroesdata.stormmod/base.stormdata/triggerlibs/heroeslib-galaxy') }}#libCore_gf_DataXPGetMoreGranularBountyXPModifier">heroeslib.galaxy — DataXPGetMoreGranularBountyXPModifier</a>
+        <a rel="nofollow" href="{{ get_url(path='gamedata/mods/heroesdata.stormmod/base.stormdata/triggerlibs/heroeslib-galaxy') }}#libCore_gf_DataXPGetMoreGranularBountyXPModifier">heroeslib.galaxy — DataXPGetMoreGranularBountyXPModifier</a>
         <span>level gap table and min/max</span>
       </li>
     </ul>

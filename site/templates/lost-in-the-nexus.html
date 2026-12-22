@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 
 {% block title %}Lost in the Nexus: 3D Heroes of the Storm Map Viewer | {{ config.title }}{% endblock title %}
+{% block og_title %}Lost in the Nexus: 3D Heroes of the Storm Map Viewer | {{ config.title }}{% endblock og_title %}
 
 {% block head %}
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Lost in the Nexus — 3D Heroes of the Storm Map Viewer","url":{{ page.permalink | json_encode() | safe }},"description":{{ page.description | json_encode() | safe }},"applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript and WebGL","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   {% if config.extra.nexus_assets %}
   <link rel="preconnect" href="{{ config.extra.nexus_assets }}" crossorigin>
   {% endif %}
@@ -65,16 +67,14 @@
     <div class="nexus-status" id="nexus-status">Loading…</div>
     <div class="nexus-gate" id="nexus-gate" hidden>
       <div class="panel nexus-gate__panel">
-        <h2>Heads Up! Heavy Page Ahead</h2>
+        <h2>3D Heroes of the Storm Battleground Viewer</h2>
         <p>
-          This page renders the game's battlegrounds into a 3D viewer.
-          Opening a battleground will download a bundle of files and
-          may tax your CPU, GPU and battery.
+          Explore Heroes of the Storm battlegrounds in interactive 3D directly in your browser, rendered from the game's extracted terrain and models. Switch between free-camera map exploration, the <strong>Lost in the Nexus</strong> photo-matching mini-game, and a <strong>Tactics Board</strong> with hero ability ranges.
         </p>
         <p>
-          <strong>NOTE:</strong> This is a work-in-progress. Cursed Hollow is the most complete map, others may range anywhere from pretty good to a complete mess.
+          <strong>Heads up:</strong> Opening a battleground downloads a bundle of 3D assets and may tax your CPU, GPU, and battery. This viewer is a work-in-progress — Cursed Hollow is the most complete map, while others vary in completeness.
         </p>
-        <button type="button" class="btn btn--primary" id="nexus-gate-load">Load</button>
+        <button type="button" class="btn btn--primary" id="nexus-gate-load">Load 3D Viewer</button>
         <label class="nexus-gate__remember">
           <input type="checkbox" id="nexus-gate-remember">
           Don't ask again on this device

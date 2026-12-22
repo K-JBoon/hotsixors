@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}Library | {{ config.title }}{% endblock title %}
+{% block title %}Heroes of the Storm Mechanics Library | {{ config.title }}{% endblock title %}
+{% block og_title %}Heroes of the Storm Mechanics Library | {{ config.title }}{% endblock og_title %}
 
 {% block content %}
 <div class="library-page">
   <h1>Library</h1>
+  <p class="library-page__intro">Game-data reference for Heroes of the Storm mechanics: status effects, ability effect index, minion and mercenary stats, structure scaling, experience formulas, and raw XML/GalaxyScript files.</p>
 
   <div class="library-grid">
     <section class="panel library-group">

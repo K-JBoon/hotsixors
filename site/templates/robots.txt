@@ -1,0 +1,11 @@
+{%- set build_info = load_data(path="data/build-info.json", required=false) -%}
+{%- if build_info and build_info.is_ptr -%}
+User-agent: *
+Disallow: /
+{%- else -%}
+User-agent: *
+Disallow: /gamedata/mods/
+Allow: /
+
+Sitemap: {{ get_url(path="sitemap.xml") }}
+{%- endif %}

@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 
 {% block title %}{% if page.extra.source == "personal" %}Heroes of the Storm Personal Replay Stats{% else %}Heroes of the Storm Competitive Stats{% endif %} | {{ config.title }}{% endblock title %}
+{% block og_title %}{% if page.extra.source == "personal" %}Heroes of the Storm Personal Replay Stats{% else %}Heroes of the Storm Competitive Stats{% endif %} | {{ config.title }}{% endblock og_title %}
 
 {% block head %}
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":{% if page.extra.source == "personal" %}"Heroes of the Storm Personal Replay Stats"{% else %}"Heroes of the Storm Competitive Stats"{% endif %},"url":{{ page.permalink | json_encode() | safe }},"description":{{ page.description | json_encode() | safe }},"applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   {% set bundles = load_data(path="data/bundles.json") %}
   <link rel="stylesheet" href="{{ get_url(path=bundles['stats/stats.css']) }}">
   {% if config.extra.nexus_assets %}<link rel="preconnect" href="{{ config.extra.nexus_assets }}" crossorigin>{% endif %}
@@ -112,6 +114,12 @@
 
   <div class="stats-view" data-view aria-live="polite"></div>
   <p class="stats-status" data-stats-status></p>
+
+  {% if page.content %}
+  <section class="tool-about">
+    {{ page.content | safe }}
+  </section>
+  {% endif %}
 
 </div>
 {% set battlegrounds = get_section(path="battlegrounds/_index.md") %}

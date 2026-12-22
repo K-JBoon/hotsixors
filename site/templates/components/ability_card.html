@@ -16,7 +16,7 @@
     <div class="ability-card__header">
       <a class="ability-card__name" href="{{ get_url(path='heroes/' ~ entry.heroSlug) }}#ability-{{ id }}">{{ entry.name }}</a>
       {% if label %}<span class="ability-card__type badge badge--type">{{ label }}</span>{% endif %}
-      {% if entry.xmlPath %}<a class="ability-card__xml-link" href="/gamedata/{{ entry.xmlPath }}/{% if entry.anchor %}#{{ entry.anchor }}{% endif %}" data-datamining>XML</a>{% endif %}
+      {% if entry.xmlPath %}<a class="ability-card__xml-link" href="/gamedata/{{ entry.xmlPath }}/{% if entry.anchor %}#{{ entry.anchor }}{% endif %}" data-datamining rel="nofollow">XML</a>{% endif %}
     </div>
     {% if mana or cd %}<p class="ability-card__meta">{% if mana %}<span class="ability-card__meta-item"><span class="ability-card__meta-label">{{ entry | get(key="costKind", default="Mana") }}</span> {{ mana }}</span>{% endif %}{% if cd %}<span class="ability-card__meta-item"><span class="ability-card__meta-label">Cooldown</span> {{ cd }}s</span>{% endif %}</p>{% endif %}
     {% if desc %}<p class="ability-card__desc">{{ desc }}</p>{% endif %}

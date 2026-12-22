@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}Heroes of the Storm Hero List | {{ config.title }}{% endblock title %}
+{% block title %}Heroes of the Storm Hero Roster &amp; Base Stats | {{ config.title }}{% endblock title %}
+{% block og_title %}Heroes of the Storm Hero Roster &amp; Base Stats | {{ config.title }}{% endblock og_title %}
 
 {% block content %}
 {% set heroes_section = get_section(path="heroes/_index.md") %}
-{{<heroes.hero_index pages={heroes_section.pages} show_role={true} />}}
+{{<heroes.hero_index pages={heroes_section.pages} show_role={true} heading="Heroes of the Storm Heroes" intro="Browse every hero by role, compare base health, attack damage, attack speed, range and unit radius in table view, or open any hero for full abilities and the talent builder." />}}
 {% endblock content %}

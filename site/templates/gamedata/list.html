@@ -3,6 +3,9 @@
 {% block title -%}
   {% if section.extra.dir_path %}{{ section.extra.dir_path }} | Game Data{% else %}Heroes of the Storm Datamining: Game Data Explorer{% endif %} | {{ config.title }}
 {%- endblock title %}
+{% block og_title -%}
+  {% if section.extra.dir_path %}{{ section.extra.dir_path }} | Game Data{% else %}Heroes of the Storm Datamining: Game Data Explorer{% endif %} | {{ config.title }}
+{%- endblock og_title %}
 
 {% block main_class %} site-main--flush{% endblock main_class %}
 {% block head %}
@@ -27,7 +30,7 @@
 
   <section class="gd-editor">
     <header class="gd-toolbar" data-gd-file-path="{{ section.extra.dir_path | default(value='') }}">
-      <h1 class="visually-hidden">{% if section.extra.dir_path %}{{ section.extra.dir_path }}{% else %}Game Data{% endif %}</h1>
+      {% if section.extra.dir_path %}<h1 class="visually-hidden">{{ section.extra.dir_path }}</h1>{% endif %}
       <span class="chip is-active gd-filechip" data-ext="dir">{{ dir_name }}</span>
       {{<gd.breadcrumb display_path={dir_path} url_path={dir_path} />}}
       <div class="gd-toolbar__actions" data-gd-actions>
@@ -36,6 +39,12 @@
     </header>
 
     <div class="gd-dir">
+      {% if not section.extra.dir_path %}
+      <div class="gd-dir__intro">
+        <h1>Heroes of the Storm Game Data Explorer</h1>
+        <p>Browse the extracted Heroes of the Storm XML catalogs, GalaxyScript trigger libraries, AI trees, and localized game strings directly in your browser. New to the data layout? Start with the <a href="{{ get_url(path='hero-data') }}">Hero Data Reference</a>.</p>
+      </div>
+      {% endif %}
       {% set folder_count = section.subsections | length %}
       {% set file_count = section.pages | length %}
       <p class="gd-dir__meta">{{ folder_count }} folder{% if folder_count != 1 %}s{% endif %} · {{ file_count }} file{% if file_count != 1 %}s{% endif %}</p>
@@ -43,12 +52,12 @@
         {% for s in section.subsections %}
           {% set sub = get_section(path=s) %}
           <li class="dir-entry dir-entry--dir">
-            <a href="{{ sub.permalink }}"><span class="dir-entry__icon" data-ext="dir"></span>{{ sub.title }}</a>
+            <a href="{{ sub.permalink }}" rel="nofollow"><span class="dir-entry__icon" data-ext="dir"></span>{{ sub.title }}</a>
           </li>
         {% endfor %}
         {% for p in section.pages %}
           <li class="dir-entry dir-entry--file">
-            <a href="{{ p.permalink }}"><span class="dir-entry__icon" data-ext="{{ p.extra.file_ext | default(value='xml') }}"></span>{{ p.title }}</a>
+            <a href="{{ p.permalink }}" rel="nofollow"><span class="dir-entry__icon" data-ext="{{ p.extra.file_ext | default(value='xml') }}"></span>{{ p.title }}</a>
           </li>
         {% endfor %}
       </ul>

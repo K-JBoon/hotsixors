@@ -42,14 +42,14 @@
   <link rel="canonical" href="{{ share_url }}">
   <meta property="og:site_name" content="{{ config.title }}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{{ share_title }}">
+  <meta property="og:title" content="{% block og_title %}{{ share_title }}{% endblock og_title %}">
   <meta property="og:description" content="{{ page_description }}">
   <meta property="og:url" content="{{ share_url }}">
   <meta property="og:image" content="{% block og_image %}{{ get_url(path='og-default.png') }}{% endblock og_image %}">
   <meta name="twitter:card" content="summary_large_image">
   {% set home_url = config.base_url ~ "/" %}
   {% if current_path == "/" %}
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":{{ config.title | json_encode() | safe }},"url":{{ home_url | json_encode() | safe }},"description":{{ page_description | json_encode() | safe }}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":{{ config.title | json_encode() | safe }},"alternateName":["Hotsixors"],"url":{{ home_url | json_encode() | safe }},"description":{{ page_description | json_encode() | safe }},"sameAs":["https://github.com/K-JBoon/hotsixors","https://discord.gg/7c4xrWUtqV","https://www.patreon.com/epixors"]}</script>
   {% elif doc is defined and doc.ancestors | length > 1 %}
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
     {"@type":"ListItem","position":1,"name":{{ config.title | json_encode() | safe }},"item":{{ home_url | json_encode() | safe }}}
@@ -105,7 +105,7 @@
           {% if build_info and build_info.is_ptr %}
           <a class="nav-dropdown__item" href="https://hots.epixors.com">Live site</a>
           {% else %}
-          <a class="nav-dropdown__item" href="https://hots-ptr.epixors.com">PTR site</a>
+          <a class="nav-dropdown__item" href="https://hots-ptr.epixors.com" rel="nofollow">PTR site</a>
           {% endif %}
           <hr class="nav-dropdown__separator">
           <label class="nav-dropdown__item switch datamining-toggle" title="Show XML links, source references, and Game Data navigation">
@@ -135,6 +135,32 @@
     {% block content %}{% endblock content %}
   </main>
   <footer class="site-footer">
+    <nav class="footer-nav" aria-label="Footer">
+      <div class="footer-nav__group">
+        <span class="footer-nav__heading">Tools</span>
+        <a href="{{ get_url(path='@/replay.md') }}">Replay Viewer</a>
+        <a href="{{ get_url(path='@/draft.md') }}">Mock Draft</a>
+        <a href="{{ get_url(path='@/stats.md') }}">Competitive Stats</a>
+        <a href="{{ get_url(path='@/stats-personal.md') }}">Personal Stats</a>
+        <a href="{{ get_url(path='@/lost-in-the-nexus.md') }}">3D Map Viewer</a>
+      </div>
+      <div class="footer-nav__group">
+        <span class="footer-nav__heading">Reference</span>
+        <a href="{{ get_url(path='@/heroes/_index.md') }}">Hero Roster</a>
+        <a href="{{ get_url(path='@/battlegrounds/_index.md') }}">Battlegrounds</a>
+        <a href="{{ get_url(path='library') }}">Library</a>
+        <a href="{{ get_url(path='status-effects') }}">Status Effects</a>
+        <a href="{{ get_url(path='effect-index') }}">Effect Index</a>
+      </div>
+      <div class="footer-nav__group">
+        <span class="footer-nav__heading">Mechanics &amp; Data</span>
+        <a href="{{ get_url(path='minions-and-mercs') }}">Minions &amp; Mercs</a>
+        <a href="{{ get_url(path='structures') }}">Structures</a>
+        <a href="{{ get_url(path='experience') }}">Experience &amp; XP Calculator</a>
+        <a href="{{ get_url(path='gamedata') }}">Game Data</a>
+        <a href="{{ get_url(path='hero-data') }}">Hero Reference</a>
+      </div>
+    </nav>
     <p class="footer-links">
       <a class="footer-link" href="https://www.patreon.com/epixors" rel="noopener">
         <svg class="footer-link__mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

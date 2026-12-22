@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ page.title }} Map Objectives and Timers | {{ config.title }}{% endblock title %}
+{% block og_title %}{{ page.title }} Map Objectives and Timers | {{ config.title }}{% endblock og_title %}
 
 {% block og_image %}{% if page.extra.loading_screen %}{% set card = resize_image(path='images/battlegrounds/' ~ page.extra.battleground_slug ~ '.png', width=1200, height=630, op="fill", format="jpg", quality=82) %}{{ card.url }}{% else %}{{ get_url(path='og-default.png') }}{% endif %}{% endblock og_image %}
 
@@ -147,8 +148,8 @@
             <div class="summon-card__header">
               <h3 class="summon-card__name">{{ e.label }}</h3>
               <code class="summon-ability__id" data-datamining>{{ e.id }}</code>
-              {% if e.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.xmlPath }}" data-datamining>XML</a>{% endif %}
-              {% if e.codePath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.codePath }}" data-datamining>Code</a>{% endif %}
+              {% if e.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.xmlPath }}" data-datamining rel="nofollow">XML</a>{% endif %}
+              {% if e.codePath %}<a class="summon-card__xml-link" href="/gamedata/{{ e.codePath }}" data-datamining rel="nofollow">Code</a>{% endif %}
             </div>
             <dl class="summon-card__stats">
               {% if e.damage %}<dt>Damage</dt><dd>{{ e.damage }}</dd>{% elif e.damagePercent %}<dt>Damage</dt><dd>{{ e.damagePercent }}% of max Health</dd>{% endif %}
@@ -224,7 +225,7 @@
         <h3>Source Files</h3>
         <ul class="bg-xml-list">
           {% for f in bg.xmlFiles %}
-          <li><a href="/gamedata/{{ f.path }}/">{{ f.label }}</a></li>
+          <li><a href="/gamedata/{{ f.path }}/" rel="nofollow">{{ f.label }}</a></li>
           {% endfor %}
         </ul>
       </div>

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+{%- set build_info = load_data(path="data/build-info.json", required=false) %}
 {%- set lastmods = load_data(path="data/lastmod.json") %}
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    {%- if not (build_info and build_info.is_ptr) %}
     {%- for sitemap_entry in entries %}
     {%- if not sitemap_entry.extra.noindex %}
     {%- set url_path = sitemap_entry.permalink | replace(from=config.base_url, to="") %}
@@ -13,4 +15,5 @@
     </url>
     {%- endif %}
     {%- endfor %}
+    {%- endif %}
 </urlset>

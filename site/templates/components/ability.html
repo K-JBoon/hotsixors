@@ -18,7 +18,7 @@
     <a class="shortcode-ability__link"
        href="{{ get_url(path='heroes/' ~ entry.heroSlug) }}#ability-{{ id }}">{{ entry.name }}</a>
     {% if entry.xmlPath %}
-      <a class="shortcode-ability__xml" href="/gamedata/{{ entry.xmlPath }}/{% if entry.anchor %}#{{ entry.anchor }}{% endif %}" data-datamining>[XML]</a>
+      <a class="shortcode-ability__xml" href="/gamedata/{{ entry.xmlPath }}/{% if entry.anchor %}#{{ entry.anchor }}{% endif %}" data-datamining rel="nofollow">[XML]</a>
     {% endif %}
   </span>
 {% else %}

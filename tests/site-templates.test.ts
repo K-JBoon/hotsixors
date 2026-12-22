@@ -42,18 +42,20 @@ function renderedBy(templatePath: string, seen = new Set<string>()): string {
 
 test("base navigation exposes the approved player-first IA", () => {
   const template = readFileSync(new URL("../site/templates/base.html", import.meta.url), "utf-8");
+  const primaryNav = template.match(/<nav class="site-nav"[\s\S]*?<\/nav>/)?.[0] ?? "";
+  assert.ok(primaryNav, "expected primary <nav class=\"site-nav\"> in base.html");
 
-  assert.match(template, /get_url\(path='\/'\)[^>]*>Heroes<\/a>/);
-  assert.match(template, /get_url\(path='guides'\)[^>]*>Guides<\/a>/);
-  assert.match(template, /get_url\(path='@\/battlegrounds\/_index\.md'\)[^>]*>Battlegrounds<\/a>/);
-  assert.match(template, /get_url\(path='library'\)[^>]*>Library<\/a>/);
-  assert.match(template, /get_url\(path='about'\)[^>]*>About<\/a>/);
+  assert.match(primaryNav, /get_url\(path='\/'\)[^>]*>Heroes<\/a>/);
+  assert.match(primaryNav, /get_url\(path='guides'\)[^>]*>Guides<\/a>/);
+  assert.match(primaryNav, /get_url\(path='@\/battlegrounds\/_index\.md'\)[^>]*>Battlegrounds<\/a>/);
+  assert.match(primaryNav, /get_url\(path='library'\)[^>]*>Library<\/a>/);
+  assert.match(primaryNav, /get_url\(path='about'\)[^>]*>About<\/a>/);
 
-  assert.doesNotMatch(template, /get_url\(path='status-effects'\)[^>]*>Status Effects<\/a>/);
-  assert.doesNotMatch(template, /get_url\(path='effect-index'\)[^>]*>Effect Index<\/a>/);
-  assert.doesNotMatch(template, /get_url\(path='minions-and-mercs'\)[^>]*>Minions &amp; Mercs<\/a>/);
-  assert.doesNotMatch(template, /get_url\(path='structures'\)[^>]*>Structures<\/a>/);
-  assert.doesNotMatch(template, /get_url\(path='gamedata'\)[^>]*>Game Data<\/a>/);
+  assert.doesNotMatch(primaryNav, /get_url\(path='status-effects'\)[^>]*>Status Effects<\/a>/);
+  assert.doesNotMatch(primaryNav, /get_url\(path='effect-index'\)[^>]*>Effect Index<\/a>/);
+  assert.doesNotMatch(primaryNav, /get_url\(path='minions-and-mercs'\)[^>]*>Minions &amp; Mercs<\/a>/);
+  assert.doesNotMatch(primaryNav, /get_url\(path='structures'\)[^>]*>Structures<\/a>/);
+  assert.doesNotMatch(primaryNav, /get_url\(path='gamedata'\)[^>]*>Game Data<\/a>/);
 });
 
 test("base navigation exposes mobile menu toggle hooks", () => {
@@ -285,3 +287,76 @@ test("hero and battleground lists expose a filter field plus typeahead hooks", (
   assert.match(styles, /\.select-search-card--match/);
   assert.match(styles, /\.select-search-card--dim/);
 });
+
+test("robots.txt and sitemap protect crawl budget on live and PTR", () => {
+  const robots = readFileSync(new URL("../site/templates/robots.txt", import.meta.url), "utf-8");
+  const sitemap = readFileSync(new URL("../site/templates/sitemap.xml", import.meta.url), "utf-8");
+  const base = readFileSync(new URL("../site/templates/base.html", import.meta.url), "utf-8");
+
+  assert.match(robots, /build_info\.is_ptr/);
+  assert.match(robots, /Disallow: \/gamedata\/mods\//);
+  assert.match(robots, /Sitemap:/);
+  assert.match(sitemap, /not \(build_info and build_info\.is_ptr\)/);
+  assert.match(base, /href="https:\/\/hots-ptr\.epixors\.com" rel="nofollow"/);
+});
+
+test("hidden datamining gamedata links carry rel=nofollow", () => {
+  for (const path of [
+    "../site/templates/heroes/single.html",
+    "../site/templates/components/heroes.html",
+    "../site/templates/components/battlegrounds.html",
+    "../site/templates/battlegrounds/single.html",
+    "../site/templates/experience.html",
+    "../site/templates/minions-and-mercs.html",
+  ]) {
+    const source = readFileSync(new URL(path, import.meta.url), "utf-8");
+    const gdAnchors = source.match(/<a\b[^>]*href="[^"]*gamedata\/[^"]*"[^>]*>/g) ?? [];
+    assert.ok(gdAnchors.length > 0, `expected gamedata anchors in ${path}`);
+    for (const anchor of gdAnchors) {
+      assert.match(anchor, /\brel="nofollow"/, `expected rel="nofollow" on ${anchor} in ${path}`);
+    }
+  }
+});
+
+test("homepage and /heroes/ are differentiated with distinct headings and structured data", () => {
+  const base = readFileSync(new URL("../site/templates/base.html", import.meta.url), "utf-8");
+  const home = readFileSync(new URL("../site/templates/index.html", import.meta.url), "utf-8");
+  const heroesList = readFileSync(new URL("../site/templates/heroes/list.html", import.meta.url), "utf-8");
+  const heroSingle = readFileSync(new URL("../site/templates/heroes/single.html", import.meta.url), "utf-8");
+
+  assert.match(base, /<meta property="og:title" content="\{% block og_title %\}/);
+  assert.match(base, /"sameAs":\[/);
+  assert.match(base, /<nav class="footer-nav" aria-label="Footer">/);
+
+  assert.match(home, /class="panel home-hub"/);
+  assert.match(home, /heading_tag="h2"/);
+  assert.match(heroesList, /heading="Heroes of the Storm Heroes"/);
+  assert.match(heroSingle, /\{% block og_title %\}/);
+});
+
+test("interactive tool pages include WebApplication JSON-LD and descriptive static copy", () => {
+  for (const [templatePath, contentPath] of [
+    ["../site/templates/draft.html", "../site/content/draft.md"],
+    ["../site/templates/stats.html", "../site/content/stats.md"],
+    ["../site/templates/stats.html", "../site/content/stats-personal.md"],
+    ["../site/templates/replay.html", "../site/content/replay.md"],
+  ]) {
+    const tpl = readFileSync(new URL(templatePath, import.meta.url), "utf-8");
+    const md = readFileSync(new URL(contentPath, import.meta.url), "utf-8");
+    assert.match(tpl, /"@type":"WebApplication"/);
+    assert.match(tpl, /page\.content \| safe/);
+    const body = md.split("+++").slice(2).join("+++").trim();
+    assert.ok(body.length > 150, `expected static SEO body copy in ${contentPath}`);
+  }
+
+  const nexus = readFileSync(new URL("../site/templates/lost-in-the-nexus.html", import.meta.url), "utf-8");
+  assert.match(nexus, /"@type":"WebApplication"/);
+
+  const experience = readFileSync(new URL("../site/templates/experience.html", import.meta.url), "utf-8");
+  assert.match(experience, /"@type":"WebApplication"/);
+  assert.doesNotMatch(experience, /I won't repeat it here/);
+
+  const guide = readFileSync(new URL("../site/templates/guides/single.html", import.meta.url), "utf-8");
+  assert.match(guide, /"@type":"TechArticle"/);
+});
+

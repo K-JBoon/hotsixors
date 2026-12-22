@@ -28,7 +28,7 @@
           {% if img %}<img src="{{ img.src }}" width="{{ img.width }}" height="{{ img.height }}" alt="" loading="lazy" decoding="async">{% else %}<span class="bg-units__noimg"></span>{% endif %}
           <div>
             {% if v.count %}{{ v.count }}× {% endif %}{{ v.label }}
-            {% if v.xmlPath or v.weapons %}<span class="bg-unit-note bg-unit-note--line bg-units__ids" data-datamining>{% if v.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ v.xmlPath }}/">XML</a> {% endif %}{% for w in v.weapons %}<code>{{ w }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+            {% if v.xmlPath or v.weapons %}<span class="bg-unit-note bg-unit-note--line bg-units__ids" data-datamining>{% if v.xmlPath %}<a class="summon-card__xml-link" rel="nofollow" href="/gamedata/{{ v.xmlPath }}/">XML</a> {% endif %}{% for w in v.weapons %}<code>{{ w }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
             {% if v.armor %}<span class="bg-unit-note bg-unit-note--line">Armor {{ v.armor }}</span>{% endif %}
             {% if v.abilities %}<span class="bg-unit-note bg-unit-note--line bg-units__narrow">{% for ab in v.abilities %}<a href="#{{ pre }}{{ ab.nameId }}">{{ ab.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
           </div>
@@ -48,8 +48,8 @@
       <td>
         Reward: {{ r.label }}
         {% if r.xmlPath or r.codePath %}<span class="bg-unit-note bg-unit-note--line" data-datamining>
-          {%- if r.xmlPath %}<a class="summon-card__xml-link" href="/gamedata/{{ r.xmlPath }}">XML</a>{% endif %}
-          {% if r.codePath %}<a class="summon-card__xml-link" href="/gamedata/{{ r.codePath }}">Code</a>{% endif -%}
+          {%- if r.xmlPath %}<a class="summon-card__xml-link" rel="nofollow" href="/gamedata/{{ r.xmlPath }}">XML</a>{% endif %}
+          {% if r.codePath %}<a class="summon-card__xml-link" rel="nofollow" href="/gamedata/{{ r.codePath }}">Code</a>{% endif -%}
         </span>{% endif %}
       </td>
       <td colspan="6" class="bg-unit-note bg-unit-facts">

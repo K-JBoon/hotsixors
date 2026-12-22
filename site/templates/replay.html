@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Heroes of the Storm Replay Viewer | {{ config.title }}{% endblock title %}
+{% block og_title %}Heroes of the Storm Replay Viewer | {{ config.title }}{% endblock og_title %}
 
 {% block head %}
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Heroes of the Storm Replay Viewer","url":{{ page.permalink | json_encode() | safe }},"description":{{ page.description | json_encode() | safe }},"applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
@@ -12,7 +13,7 @@
 
 {% block content %}
 <div class="replay-page">
-  <h1 class="replay-page__title">Replay Viewer</h1>
+  <h1 class="replay-page__title">Heroes of the Storm Replay Viewer</h1>
   <!-- Outside #replay-root so the viewer's re-renders never detach it: the sidebar's
        add button and the drop zone both point at this input by id. -->
   <input type="file" id="replay-file-input" accept=".StormReplay" multiple data-file-input hidden>

@@ -1,5 +1,5 @@
 {% component xml_file(path: string, anchor = "") %}
-<a class="shortcode-xml-file" href="{{ get_url(path='gamedata/' ~ path) }}{% if anchor %}#{{ anchor }}{% endif %}" data-datamining>
+<a class="shortcode-xml-file" href="{{ get_url(path='gamedata/' ~ path) }}{% if anchor %}#{{ anchor }}{% endif %}" data-datamining rel="nofollow">
   📄 {{ path | split(pat="/") | last }}{% if anchor %} <code>#{{ anchor }}</code>{% endif %}
 </a>
 {% endcomponent xml_file %}

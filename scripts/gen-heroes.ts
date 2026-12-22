@@ -610,7 +610,14 @@ async function resolveSummons(
   return out;
 }
 
-function heroPage(hero: HeroData, heroName: string, slug: string, displayName: string, gs: Gamestrings): string {
+function heroPage(hero: HeroData, heroName: string, slug: string, displayName: string, gs: Gamestrings, patchVersion = ""): string {
+  const inGameRole = gs.hero.expandedRole?.[heroName] ?? "";
+  const franchise = hero.franchise ?? "";
+  const traits = [inGameRole, franchise].filter(Boolean).join(", ");
+  const subject = traits ? `${displayName} (${traits})` : displayName;
+  const shortPatch = patchVersion.replace(/\.\d{5,}$/, "");
+  const patchClause = shortPatch ? ` for HotS Patch ${shortPatch}` : " in Heroes of the Storm";
+  const metaDescription = `${subject} talent builder, abilities and stats${patchClause}. Scale by level and copy in-game build codes.`;
   return frontmatter(
     {
       title: displayName,
@@ -623,14 +630,14 @@ function heroPage(hero: HeroData, heroName: string, slug: string, displayName: s
       hero_id: hero.hyperlinkId,
       internal_name: heroName,
       unit_id: hero.unitId,
-      franchise: hero.franchise ?? "",
+      franchise,
       role: getRoleFromPlaystyles(hero.playstyles ?? []),
-      in_game_role: gs.hero.expandedRole?.[heroName] ?? "",
+      in_game_role: inGameRole,
       rarity: hero.rarity ?? "",
       release_date: hero.releaseDate ?? "",
       ratings: hero.ratings ?? {},
       portraits: hero.portraits ?? {},
-      meta_description: `${displayName} talents, abilities and stats in Heroes of the Storm (HotS).`,
+      meta_description: metaDescription,
     },
   );
 }
@@ -672,7 +679,8 @@ async function addGamedataAliases(aliases: Record<string, string[]>): Promise<vo
 }
 
 async function main(): Promise<void> {
-  console.log(`gen-heroes: using version ${gameVersion(await readHdpInfo())}`);
+  const patchVersion = gameVersion(await readHdpInfo());
+  console.log(`gen-heroes: using version ${patchVersion}`);
   const parsedHeroData = (await loadDataFile<Record<string, HeroData>>("herodata")).items;
   const parsedGs = (await loadGamestrings<Gamestrings>()).items;
   const unitData = (await loadDataFile<Record<string, SummonUnitData>>("unitdata")).items;
@@ -749,7 +757,7 @@ async function main(): Promise<void> {
       entry.notes = [...(ticks.get(entry.nameId) ?? []).map(tickNote), ...(notes.get(entry.nameId) ?? [])];
     }
 
-    await writeText(path.join(SITE_CONTENT_HEROES, `${slug}.md`), heroPage(hero, heroName, slug, displayName, gs));
+    await writeText(path.join(SITE_CONTENT_HEROES, `${slug}.md`), heroPage(hero, heroName, slug, displayName, gs, patchVersion));
     console.log(`gen-heroes: wrote ${slug}.md`);
 
     const stats = buildHeroStats(hero, catalog);
