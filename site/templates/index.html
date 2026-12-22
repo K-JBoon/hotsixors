@@ -10,18 +10,18 @@
   <div class="home-hub__copy">
     <h1 class="home-hub__title">HotSixors <span class="home-hub__sub">Heroes of the Storm Tools &amp; Reference</span></h1>
     <p class="home-hub__desc">
-      Free, open-source HotS talent builder, browser replay viewer, mock draft simulator, battleground objective timers, competitive stats, and game data{% if build_info %} — updated for Patch {{ build_info.game_version }}{% endif %}.
+      Free, open-source HotS talent builder, browser replay viewer, mock draft simulator, battleground objective timers, competitive stats, and game data{% if build_info %} (Patch {{ build_info.game_version }}){% endif %}.
     </p>
   </div>
-  <div class="home-hub__tools" aria-label="Featured tools">
-    <a class="chip home-hub__tool" href="{{ get_url(path='@/replay.md') }}">Replay Viewer</a>
-    <a class="chip home-hub__tool" href="{{ get_url(path='@/draft.md') }}">Mock Draft</a>
-    <a class="chip home-hub__tool" href="{{ get_url(path='@/battlegrounds/_index.md') }}">Battlegrounds</a>
-    <a class="chip home-hub__tool" href="{{ get_url(path='@/stats.md') }}">Competitive Stats</a>
-    <a class="chip home-hub__tool" href="{{ get_url(path='effect-index') }}">Effect Index</a>
-    <a class="chip home-hub__tool" href="{{ get_url(path='@/lost-in-the-nexus.md') }}">3D Map Viewer</a>
-    <a class="chip home-hub__tool" href="{{ get_url(path='library') }}">Mechanics Library</a>
-  </div>
+  <nav class="home-hub__tools" aria-label="Featured tools">
+    <a class="home-hub__tool" href="{{ get_url(path='@/replay.md') }}">Replay Viewer</a>
+    <a class="home-hub__tool" href="{{ get_url(path='@/draft.md') }}">Mock Draft</a>
+    <a class="home-hub__tool" href="{{ get_url(path='@/battlegrounds/_index.md') }}">Battlegrounds</a>
+    <a class="home-hub__tool" href="{{ get_url(path='@/stats.md') }}">Competitive Stats</a>
+    <a class="home-hub__tool" href="{{ get_url(path='effect-index') }}">Effect Index</a>
+    <a class="home-hub__tool" href="{{ get_url(path='@/lost-in-the-nexus.md') }}">3D Map Viewer</a>
+    <a class="home-hub__tool" href="{{ get_url(path='library') }}">Mechanics Library</a>
+  </nav>
 </section>
 {{<heroes.hero_index pages={heroes_section.pages} heading="Heroes" heading_tag="h2" />}}
 {% endblock content %}

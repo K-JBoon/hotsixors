@@ -53,16 +53,22 @@
 .home-hub__tools {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2xs);
+  gap: var(--space-xs) var(--space-md);
   align-items: center;
 }
 .home-hub__tool {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent-blue);
   text-decoration: none;
 }
 .home-hub__tool:hover {
-  text-decoration: none;
-  border-color: var(--accent-gold);
   color: var(--accent-gold);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .tool-about {
