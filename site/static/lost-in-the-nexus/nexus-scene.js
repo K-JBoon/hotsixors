@@ -843,6 +843,26 @@ export async function createNexusScene({ view, assets = '', pitch = 55, hotkeys 
            #endif`
         );
       };
+    } else if (emissiveTeam && source.userData.diffuseFresnel) {
+      // Fresnel-faded team crystals (e.g. Heaven crystals) store a green
+      // diffuse map designed to combine with blue team light into cyan; on
+      // vertical facets at top-down angles the diffuse overpowers emissive, so
+      // add the team colour proportional to the painted value to keep them cyan
+      // while preserving crevices, lighting, specular, and reflections.
+      keyProgram(material, `teamCrystal:${team}`);
+      const before = material.onBeforeCompile;
+      material.onBeforeCompile = (shader, renderer) => {
+        before?.call(material, shader, renderer);
+        shader.uniforms.teamColour = { value: TEAM_COLOURS[team] };
+        shader.fragmentShader = 'uniform vec3 teamColour;\n' + shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+           #ifdef USE_MAP
+             float crystalVal = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
+             diffuseColor.rgb = diffuseColor.rgb * 1.15 + teamColour * ( crystalVal * 1.65 );
+           #endif`
+        );
+      };
     }
     material.needsUpdate = true;
     teamMaterials.set(key, material);
